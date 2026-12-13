@@ -27,3 +27,9 @@ coverage/
 .eslintcache
 .turbo
 .swc
+
+# AI-assistant skill packs installed by tools (not product code)
+.agents/
+.windsurf/
+skills-lock.json
+**/.claude/skills/
