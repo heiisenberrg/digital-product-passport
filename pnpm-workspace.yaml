@@ -1,10 +1,12 @@
 packages:
   - "apps/*"
+# Install scripts we have checked and don't need (the packages work without them).
 ignoredBuiltDependencies:
+  - esbuild
   - sharp
   - unrs-resolver
 # Packages allowed to run their install scripts (pnpm 10 blocks them by default).
-# Prisma's set up its migration engine binary for the current platform.
+# Prisma's scripts set up its migration engine binary for the current platform.
 onlyBuiltDependencies:
   - "@prisma/engines"
   - prisma

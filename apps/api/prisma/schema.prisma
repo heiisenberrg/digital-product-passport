@@ -1,13 +1,61 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// The database schema. Tables are added one feature slice at a time.
+// CHECK constraints can't be written in this file, so they live in the migration
+// SQL files (look for "Hand-written").
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  // Lets a unique rule ignore soft-deleted rows: @@unique(..., where: { deletedAt: null }).
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+/// A company using the platform. Every business table belongs to one organization.
+model Organization {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  /// URL-safe name, e.g. "acme-outdoor": lowercase letters, digits, single hyphens.
+  slug       String   @unique
+  website    String?
+  /// Colour used on the public passport page, as "#RRGGBB".
+  brandColor String?  @map("brand_color") @db.Char(7)
+  /// IANA time zone, e.g. "Europe/Rome". Analytics start "today" at local midnight.
+  timezone   String   @default("UTC")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  categories Category[]
+
+  @@map("organizations")
+}
+
+/// ISO 3166-1 countries. Reference data: filled by the seed, never edited in the app.
+model Country {
+  /// Two-letter code, e.g. "IT". The code itself is the primary key.
+  code String @id @db.Char(2)
+  name String
+
+  @@map("countries")
+}
+
+/// Product categories. Each organization manages its own list.
+model Category {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// Soft delete. When set, the category is archived: hidden from pickers,
+  /// but products that already use it keep it.
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  /// Names are unique among an organization's live categories, so an archived name can be reused.
+  /// This index also serves "list this organization's categories".
+  @@unique([organizationId, name], where: { deletedAt: null })
+  @@map("categories")
 }
