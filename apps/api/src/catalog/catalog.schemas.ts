@@ -33,6 +33,11 @@ export const categorySchema = z
     id: z.uuid(),
     name: z.string().meta({ example: 'Footwear' }),
     createdAt: z.iso.datetime(),
+    productCount: z
+      .number()
+      .int()
+      .nonnegative()
+      .describe('Live products in the category; deleted ones are not counted.'),
     archivedAt: z.iso
       .datetime()
       .nullable()

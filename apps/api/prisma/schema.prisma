@@ -29,6 +29,7 @@ model Organization {
 
   categories Category[]
   users      User[]
+  products   Product[]
 
   @@map("organizations")
 }
@@ -38,6 +39,8 @@ model Country {
   /// Two-letter code, e.g. "IT". The code itself is the primary key.
   code String @id @db.Char(2)
   name String
+
+  products Product[]
 
   @@map("countries")
 }
@@ -54,6 +57,7 @@ model Category {
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  products     Product[]
 
   /// Names are unique among an organization's live categories, so an archived name can be reused.
   /// This index also serves "list this organization's categories".
@@ -91,6 +95,8 @@ model User {
 
   organization         Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   refreshTokenFamilies RefreshTokenFamily[]
+  productsCreated      Product[]            @relation("ProductCreatedBy")
+  productsUpdated      Product[]            @relation("ProductUpdatedBy")
 
   /// "This organization's users", for the Users page.
   @@index([organizationId])
@@ -136,4 +142,52 @@ model RefreshToken {
 
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+/// DRAFT until the first publish. Publishing sets PUBLISHED; the public page
+/// always shows the last published version, never the draft.
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+
+  @@map("product_status")
+}
+
+/// One serialised item: its SKU and serial number together identify it, so each
+/// product gets exactly one passport. Deleting is a soft delete (deletedAt): the
+/// row stays for scan history, and the SKU and serial number can be used again.
+model Product {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String        @map("organization_id") @db.Uuid
+  /// Required to save. A product keeps its category when the category is archived.
+  categoryId        String        @map("category_id") @db.Uuid
+  name              String
+  sku               String
+  serialNumber      String        @map("serial_number")
+  /// Plain language for consumers. Needed to publish.
+  description       String?
+  /// A calendar day, with no time or zone. Needed to publish.
+  productionDate    DateTime?     @map("production_date") @db.Date
+  /// Needed to publish.
+  originCountryCode String?       @map("origin_country_code") @db.Char(2)
+  status            ProductStatus @default(DRAFT)
+  createdById       String        @map("created_by") @db.Uuid
+  updatedById       String        @map("updated_by") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category      Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  originCountry Country?     @relation(fields: [originCountryCode], references: [code], onDelete: Restrict)
+  createdBy     User         @relation("ProductCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy     User         @relation("ProductUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  /// One live product per SKU and serial number in an organization.
+  @@unique([organizationId, sku, serialNumber], where: { deletedAt: null })
+  /// The products list and the dashboard's counts by status.
+  @@index([organizationId, status])
+  /// Product counts on the Categories page.
+  @@index([categoryId])
+  @@map("products")
 }

@@ -10,6 +10,7 @@ import { type Env, validateEnv } from './config/env.schema.js';
 import { loggerConfig } from './config/logger.config.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ProductsModule } from './products/products.module.js';
 
 /** The root module: everything the API is made of is imported here. */
 @Module({
@@ -33,6 +34,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     // Global guards: every route needs a signed-in user unless marked @Public().
     AuthModule,
     CatalogModule,
+    ProductsModule,
     HealthModule,
   ],
   providers: [

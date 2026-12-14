@@ -13,6 +13,7 @@ const CATEGORY_FIELDS = {
   name: true,
   createdAt: true,
   deletedAt: true,
+  _count: { select: { products: { where: { deletedAt: null } } } },
 } as const satisfies Prisma.CategorySelect;
 
 type CategoryRow = Prisma.CategoryGetPayload<{
@@ -142,6 +143,7 @@ function toView(row: CategoryRow): CategoryView {
     id: row.id,
     name: row.name,
     createdAt: row.createdAt.toISOString(),
+    productCount: row._count.products,
     archivedAt: row.deletedAt?.toISOString() ?? null,
   };
 }

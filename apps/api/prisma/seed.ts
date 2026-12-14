@@ -6,6 +6,7 @@ import { validateEnv } from '../src/config/env.schema.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { COUNTRIES } from './data/countries.js';
 import { DEFAULT_CATEGORIES, ORGANIZATION } from './data/organization.js';
+import { SEED_PRODUCTS } from './data/products.js';
 import { SEED_USERS } from './data/users.js';
 
 /** The seed's own settings: the first passwords of the seeded people. */
@@ -23,7 +24,9 @@ const seedEnvSchema = z.object({
  * - default categories go only to an organization that has never had any, so a category
  *   an admin archived is not brought back;
  * - each seeded person is created once, with the password from SEED_*_PASSWORD. After
- *   that their account is left alone, so a password changed in the app is kept.
+ *   that their account is left alone, so a password changed in the app is kept;
+ * - sample products (drafts, created by the seeded admin) go only to an organization
+ *   that has never had any, so a product someone deleted is not brought back.
  */
 async function main(): Promise<void> {
   const env = validateEnv(process.env);
@@ -93,6 +96,41 @@ async function main(): Promise<void> {
         },
       });
       console.log(`user: created ${person.email} (${person.role})`);
+    }
+
+    // Counts deleted products too: an organization that has any has been used already.
+    const products = await prisma.product.count({
+      where: { organizationId: organization.id },
+    });
+    if (products === 0) {
+      const admin = await prisma.user.findUniqueOrThrow({
+        where: {
+          email: SEED_USERS.find((person) => person.role === 'ADMIN')!.email,
+        },
+        select: { id: true },
+      });
+      const categories = await prisma.category.findMany({
+        where: { organizationId: organization.id, deletedAt: null },
+        select: { id: true, name: true },
+      });
+      const categoryId = new Map(categories.map((c) => [c.name, c.id]));
+      const { count } = await prisma.product.createMany({
+        data: SEED_PRODUCTS.filter((product) =>
+          categoryId.has(product.category),
+        ).map(({ category, productionDate, ...product }) => ({
+          ...product,
+          organizationId: organization.id,
+          categoryId: categoryId.get(category)!,
+          productionDate: productionDate
+            ? new Date(`${productionDate}T00:00:00.000Z`)
+            : null,
+          createdById: admin.id,
+          updatedById: admin.id,
+        })),
+      });
+      console.log(`products: created ${count}`);
+    } else {
+      console.log(`products: kept the existing ${products}`);
     }
   } finally {
     await prisma.$disconnect();

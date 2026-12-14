@@ -107,9 +107,40 @@ describe('Catalog (e2e)', () => {
         id: expect.any(String),
         name: 'Apparel',
         createdAt: '2026-12-01T10:01:00.000Z',
+        productCount: 0,
         archivedAt: null,
       });
       expect(body.data[2].archivedAt).toBe('2026-12-01T10:20:00.000Z');
+    });
+
+    it('counts each category’s live products', async () => {
+      const { organization, admin, editor } = await organizationWithPeople();
+      const apparel = await prisma.category.create({
+        data: { organizationId: organization.id, name: 'Apparel' },
+      });
+      const add = (sku: string) =>
+        http()
+          .post('/products')
+          .set(editor)
+          .send({
+            name: 'Jacket',
+            sku,
+            serialNumber: 'S',
+            categoryId: apparel.id,
+          })
+          .expect(201);
+      await add('A');
+      const deleted = await add('B');
+      await http()
+        .delete(`/products/${(deleted.body as { id: string }).id}`)
+        .set(admin)
+        .expect(204);
+
+      const response = await http().get('/categories').set(editor).expect(200);
+
+      expect(response.body).toMatchObject({
+        data: [{ name: 'Apparel', productCount: 1 }],
+      });
     });
 
     it('shows only the signed-in user’s organization', async () => {
