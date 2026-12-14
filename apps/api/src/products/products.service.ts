@@ -145,6 +145,17 @@ export class ProductsService {
     if (count === 0) throw new NotFoundError('Product');
   }
 
+  /**
+   * For a product's own lists and sections (materials, sustainability): a 404
+   * unless the product is live in this organization.
+   */
+  async assertLive(organizationId: string, id: string): Promise<void> {
+    const found = await this.prisma.product.count({
+      where: { id, organizationId, deletedAt: null },
+    });
+    if (!found) throw new NotFoundError('Product');
+  }
+
   private async find(organizationId: string, id: string): Promise<ProductRow> {
     const row = await this.prisma.product.findFirst({
       where: { id, organizationId, deletedAt: null },

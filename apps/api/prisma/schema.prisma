@@ -40,7 +40,8 @@ model Country {
   code String @id @db.Char(2)
   name String
 
-  products Product[]
+  products  Product[]
+  materials Material[]
 
   @@map("countries")
 }
@@ -183,6 +184,9 @@ model Product {
   createdBy     User         @relation("ProductCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   updatedBy     User         @relation("ProductUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
 
+  materials      Material[]
+  sustainability ProductSustainability?
+
   /// One live product per SKU and serial number in an organization.
   @@unique([organizationId, sku, serialNumber], where: { deletedAt: null })
   /// The products list and the dashboard's counts by status.
@@ -190,4 +194,45 @@ model Product {
   /// Product counts on the Categories page.
   @@index([categoryId])
   @@map("products")
+}
+
+/// What a product is made of, in the order the editor shows. Optional; when a
+/// product has any, they can't total more than 100%, and publishing needs
+/// exactly 100%. Removing one from the list deletes it: published passports
+/// keep their own copy.
+model Material {
+  id                String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId         String  @map("product_id") @db.Uuid
+  /// Shown on the passport exactly as written.
+  name              String
+  /// The product's share made of this material: above 0, up to 100, two decimals.
+  percentage        Decimal @db.Decimal(5, 2)
+  originCountryCode String? @map("origin_country_code") @db.Char(2)
+  isRecyclable      Boolean @default(false) @map("is_recyclable")
+  /// Position in the list, from 0.
+  sortOrder         Int     @map("sort_order")
+
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  originCountry Country? @relation(fields: [originCountryCode], references: [code], onDelete: Restrict)
+
+  @@unique([productId, sortOrder])
+  @@map("materials")
+}
+
+/// A product's sustainability figures, at most one row per product. A draft
+/// can save some of them; publishing needs all five.
+model ProductSustainability {
+  productId              String   @id @map("product_id") @db.Uuid
+  carbonFootprintKgCo2e  Decimal? @map("carbon_footprint_kg_co2e") @db.Decimal(10, 2)
+  waterConsumptionLiters Decimal? @map("water_consumption_liters") @db.Decimal(12, 2)
+  /// Share of recycled material in the product, 0–100.
+  recycledContentPct     Decimal? @map("recycled_content_pct") @db.Decimal(5, 2)
+  /// 0–10, one decimal.
+  repairabilityScore     Decimal? @map("repairability_score") @db.Decimal(3, 1)
+  isRecyclable           Boolean? @map("is_recyclable")
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_sustainability")
 }

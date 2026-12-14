@@ -858,6 +858,319 @@
         ]
       }
     },
+    "/products/{id}/materials": {
+      "get": {
+        "operationId": "Materials_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a product’s materials",
+        "tags": [
+          "Products"
+        ]
+      },
+      "put": {
+        "description": "Saves the whole list in the order sent; materials left out are removed. Materials are optional, but together they can’t total more than 100% (422); publishing needs exactly 100% when there are any. 422 also when a country isn’t in GET /countries.",
+        "operationId": "Materials_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceMaterialsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Breaks a business rule: `errors` lists the fields at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace a product’s materials",
+        "tags": [
+          "Products"
+        ]
+      }
+    },
+    "/products/{id}/sustainability": {
+      "get": {
+        "description": "Every figure is null until it is first saved.",
+        "operationId": "Sustainability_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sustainability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a product’s sustainability figures",
+        "tags": [
+          "Products"
+        ]
+      },
+      "put": {
+        "description": "All five, null for one not known yet: a draft can save some of them, and publishing needs all five.",
+        "operationId": "Sustainability_save",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSustainabilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sustainability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save a product’s sustainability figures",
+        "tags": [
+          "Products"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "Health_check",
@@ -1471,6 +1784,196 @@
             "pattern": "^[A-Z]{2}$"
           }
         }
+      },
+      "MaterialList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Material"
+            },
+            "description": "In the editor’s order."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "Material": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "example": "Recycled polyamide (face fabric)"
+          },
+          "percentage": {
+            "type": "number",
+            "example": 62
+          },
+          "originCountry": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "isRecyclable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "percentage",
+          "originCountry",
+          "isRecyclable"
+        ],
+        "additionalProperties": false
+      },
+      "ReplaceMaterialsRequest": {
+        "type": "object",
+        "properties": {
+          "materials": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialInput"
+            },
+            "description": "Replaces the saved list. Together they can’t total more than 100%. An empty list removes them all."
+          }
+        },
+        "required": [
+          "materials"
+        ]
+      },
+      "MaterialInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Shown on the passport exactly as written.",
+            "example": "Recycled polyamide (face fabric)"
+          },
+          "percentage": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 100,
+            "description": "The product’s share made of this material, up to 2 decimals.",
+            "example": 62
+          },
+          "originCountryCode": {
+            "nullable": true,
+            "description": "ISO 3166-1 code from GET /countries.",
+            "example": "TW",
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "isRecyclable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "percentage",
+          "originCountryCode",
+          "isRecyclable"
+        ]
+      },
+      "Sustainability": {
+        "type": "object",
+        "properties": {
+          "carbonFootprintKgCo2e": {
+            "nullable": true,
+            "example": 14.2,
+            "type": "number"
+          },
+          "waterConsumptionLiters": {
+            "nullable": true,
+            "example": 86,
+            "type": "number"
+          },
+          "recycledContentPct": {
+            "nullable": true,
+            "example": 76,
+            "type": "number"
+          },
+          "repairabilityScore": {
+            "nullable": true,
+            "example": 8.4,
+            "type": "number"
+          },
+          "isRecyclable": {
+            "nullable": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "carbonFootprintKgCo2e",
+          "waterConsumptionLiters",
+          "recycledContentPct",
+          "repairabilityScore",
+          "isRecyclable"
+        ],
+        "additionalProperties": false
+      },
+      "SaveSustainabilityRequest": {
+        "type": "object",
+        "properties": {
+          "carbonFootprintKgCo2e": {
+            "nullable": true,
+            "description": "kg CO₂e over the product’s life.",
+            "example": 14.2,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "waterConsumptionLiters": {
+            "nullable": true,
+            "description": "Litres used to make the product.",
+            "example": 86,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999.99
+          },
+          "recycledContentPct": {
+            "nullable": true,
+            "description": "Share of recycled material, 0–100.",
+            "example": 76,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "repairabilityScore": {
+            "nullable": true,
+            "description": "0–10, one decimal.",
+            "example": 8.4,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "isRecyclable": {
+            "nullable": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "carbonFootprintKgCo2e",
+          "waterConsumptionLiters",
+          "recycledContentPct",
+          "repairabilityScore",
+          "isRecyclable"
+        ]
       },
       "HealthStatus": {
         "type": "object",

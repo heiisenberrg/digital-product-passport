@@ -105,3 +105,69 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = [
     originCountryCode: 'CN',
   },
 ];
+
+/** A sample product's materials and sustainability figures, found by SKU and serial number. */
+export interface SeedComposition {
+  sku: string;
+  serialNumber: string;
+  materials: {
+    name: string;
+    percentage: number;
+    originCountryCode: string | null;
+    isRecyclable: boolean;
+  }[];
+  sustainability: {
+    carbonFootprintKgCo2e: number;
+    waterConsumptionLiters: number;
+    recycledContentPct: number;
+    repairabilityScore: number;
+    isRecyclable: boolean;
+  };
+}
+
+/** The design's figures for the Arctic Trail Shell Jacket: complete, totalling 100%. */
+export const SEED_COMPOSITIONS: readonly SeedComposition[] = [
+  {
+    sku: 'NVK-JKT-2041',
+    serialNumber: 'NV2041-00087',
+    materials: [
+      {
+        name: 'Recycled polyamide (face fabric)',
+        percentage: 62,
+        originCountryCode: 'TW',
+        isRecyclable: true,
+      },
+      {
+        name: 'ePTFE membrane',
+        percentage: 18,
+        originCountryCode: 'JP',
+        isRecyclable: false,
+      },
+      {
+        name: 'Recycled polyester (lining)',
+        percentage: 14,
+        originCountryCode: 'PT',
+        isRecyclable: true,
+      },
+      {
+        name: 'Zips & trims (metal, POM)',
+        percentage: 4,
+        originCountryCode: 'JP',
+        isRecyclable: false,
+      },
+      {
+        name: 'Elastane (cuffs)',
+        percentage: 2,
+        originCountryCode: 'IT',
+        isRecyclable: false,
+      },
+    ],
+    sustainability: {
+      carbonFootprintKgCo2e: 14.2,
+      waterConsumptionLiters: 86,
+      recycledContentPct: 76,
+      repairabilityScore: 8.4,
+      isRecyclable: true,
+    },
+  },
+];

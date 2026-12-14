@@ -6,7 +6,7 @@ import { validateEnv } from '../src/config/env.schema.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { COUNTRIES } from './data/countries.js';
 import { DEFAULT_CATEGORIES, ORGANIZATION } from './data/organization.js';
-import { SEED_PRODUCTS } from './data/products.js';
+import { SEED_COMPOSITIONS, SEED_PRODUCTS } from './data/products.js';
 import { SEED_USERS } from './data/users.js';
 
 /** The seed's own settings: the first passwords of the seeded people. */
@@ -27,6 +27,7 @@ const seedEnvSchema = z.object({
  *   that their account is left alone, so a password changed in the app is kept;
  * - sample products (drafts, created by the seeded admin) go only to an organization
  *   that has never had any, so a product someone deleted is not brought back.
+ * - sample materials and sustainability figures go to a sample product that has none.
  */
 async function main(): Promise<void> {
   const env = validateEnv(process.env);
@@ -131,6 +132,44 @@ async function main(): Promise<void> {
       console.log(`products: created ${count}`);
     } else {
       console.log(`products: kept the existing ${products}`);
+    }
+
+    // Per sample product, and only where nothing has been entered yet: an
+    // older database gets the figures, and someone's edits are never overwritten.
+    for (const composition of SEED_COMPOSITIONS) {
+      const product = await prisma.product.findFirst({
+        where: {
+          organizationId: organization.id,
+          sku: composition.sku,
+          serialNumber: composition.serialNumber,
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          name: true,
+          sustainability: { select: { productId: true } },
+          _count: { select: { materials: true } },
+        },
+      });
+      if (!product) continue;
+      if (product._count.materials === 0) {
+        await prisma.material.createMany({
+          data: composition.materials.map((material, sortOrder) => ({
+            ...material,
+            productId: product.id,
+            sortOrder,
+          })),
+        });
+        console.log(
+          `materials: created ${composition.materials.length} for ${product.name}`,
+        );
+      }
+      if (!product.sustainability) {
+        await prisma.productSustainability.create({
+          data: { productId: product.id, ...composition.sustainability },
+        });
+        console.log(`sustainability: created for ${product.name}`);
+      }
     }
   } finally {
     await prisma.$disconnect();
