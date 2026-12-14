@@ -1,3 +1,4 @@
+import BusinessOutlined from '@mui/icons-material/BusinessOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
@@ -36,6 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
     adminOnly: true,
     items: [
       { label: 'Categories', href: '/categories', icon: LocalOfferOutlined },
+      { label: 'Organization', href: '/organization', icon: BusinessOutlined },
     ],
   },
   { label: 'Account', items: [] },

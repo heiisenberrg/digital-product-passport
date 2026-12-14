@@ -12,12 +12,11 @@ import Typography from '@mui/material/Typography';
 import {
   type ChangeEvent,
   type FormEvent,
-  useEffect,
   useId,
-  useReducer,
   useRef,
   useState,
 } from 'react';
+import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
@@ -136,25 +135,7 @@ function DocumentsForm({
   };
   const titleError = (doc: ProductDocument) =>
     tried && !titleOf(doc).trim() ? 'Enter a title.' : undefined;
-  /**
-   * Where focus goes once React has drawn the change: the element may not
-   * exist yet, or still be disabled by the request that just ended.
-   */
-  const focusTarget = useRef<string | null>(null);
-  // A render even when nothing else changed, so the effect below runs.
-  const [, rerender] = useReducer((count: number) => count + 1, 0);
-  const focus = (id: string) => {
-    focusTarget.current = id;
-    rerender();
-  };
-  useEffect(() => {
-    const element = focusTarget.current
-      ? document.getElementById(focusTarget.current)
-      : null;
-    if (!element || element.matches(':disabled')) return;
-    focusTarget.current = null;
-    element.focus();
-  });
+  const focus = useFocusAfterRender();
 
   const pick = (kind: DocumentKind) => {
     picking.current = kind;

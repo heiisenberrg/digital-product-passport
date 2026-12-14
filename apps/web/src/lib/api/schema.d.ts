@@ -149,6 +149,54 @@ export interface paths {
         patch: operations["Categories_rename"];
         trace?: never;
     };
+    "/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization
+         * @description The signed-in user’s organization: the profile public passports show, its time zone and where public passports live.
+         */
+        get: operations["Organization_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update the organization
+         * @description Administrators only. Send only what changes. Published passports show the new profile once they are published again.
+         */
+        patch: operations["Organization_update"];
+        trace?: never;
+    };
+    "/organization/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the logo
+         * @description Administrators only. multipart/form-data. A JPEG, PNG or WebP image (read from its bytes; 415 otherwise) up to 5 MB (413). Replaces any logo there was; the old file stays for passports that show it.
+         */
+        post: operations["Organization_setLogo"];
+        /**
+         * Remove the logo
+         * @description Administrators only. Removing a logo when there is none changes nothing.
+         */
+        delete: operations["Organization_removeLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/{fileId}": {
         parameters: {
             query?: never;
@@ -519,6 +567,73 @@ export interface components {
             /** @example Headwear */
             name: string;
         };
+        Organization: {
+            /** Format: uuid */
+            id: string;
+            /** @example Nordvik Outdoor */
+            name: string;
+            /**
+             * @description Set when the organization was created; not editable.
+             * @example nordvik-outdoor
+             */
+            slug: string;
+            /** @example https://nordvik.example */
+            website: string | null;
+            /**
+             * @description Used on public passports.
+             * @example #2F3281
+             */
+            brandColor: string | null;
+            /** @example Europe/Rome */
+            timezone: string;
+            /** @description Shown on public passports. Null when there is none. */
+            logo: components["schemas"]["FileSummary"] | null;
+            /**
+             * @description Where public passports live; passport links and QR codes start with it. Set by the deployment (PUBLIC_BASE_URL), not editable.
+             * @example https://dpp.example.com
+             */
+            publicBaseUrl: string;
+        };
+        FileSummary: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description The file’s name on the uploader’s computer.
+             * @example arctic-trail-front.jpg
+             */
+            name: string;
+            /**
+             * @description Detected from the file’s bytes.
+             * @example image/jpeg
+             */
+            contentType: string;
+            /** @example 1677721 */
+            sizeBytes: number;
+            /**
+             * @description Relative to the API’s base URL. Served to signed-in users of the organization only.
+             * @example /files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b
+             */
+            url: string;
+        };
+        UpdateOrganizationRequest: {
+            /** @example Nordvik Outdoor */
+            name?: string;
+            /**
+             * @description http or https. Empty or null removes it.
+             * @example https://nordvik.example
+             */
+            website?: string | null;
+            /**
+             * @description "#RRGGBB", stored in capitals. Empty or null removes it.
+             * @example #2F3281
+             */
+            brandColor?: string | null;
+            /**
+             * @description An IANA name. Analytics days start at midnight here, and certifications expire by its calendar.
+             * @example Europe/Rome
+             */
+            timezone?: string;
+        };
         ProductList: {
             /** @description The organization’s products, most recently updated first. */
             data: components["schemas"]["ProductSummary"][];
@@ -718,27 +833,6 @@ export interface components {
             /** @example Glacier-blue shell jacket, front view */
             altText: string | null;
             file: components["schemas"]["FileSummary"];
-        };
-        FileSummary: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description The file’s name on the uploader’s computer.
-             * @example arctic-trail-front.jpg
-             */
-            name: string;
-            /**
-             * @description Detected from the file’s bytes.
-             * @example image/jpeg
-             */
-            contentType: string;
-            /** @example 1677721 */
-            sizeBytes: number;
-            /**
-             * @description Relative to the API’s base URL. Served to signed-in users of the organization only.
-             * @example /files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b
-             */
-            url: string;
         };
         ReorderImagesRequest: {
             /** @description Every gallery image, once each, in the new order. */
@@ -1175,6 +1269,194 @@ export interface operations {
             };
             /** @description Already exists, or clashes with its current state. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Organization_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Organization"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Organization_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrganizationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Organization"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Organization_setLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description A JPEG, PNG or WebP image up to 5 MB. The type is read from the bytes.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Organization"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file is larger than this upload allows. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file’s content isn’t an accepted type (checked from its bytes). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Organization_removeLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
