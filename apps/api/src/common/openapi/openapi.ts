@@ -24,6 +24,10 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       ].join('\n'),
     )
     .setVersion('1.0.0')
+    // Swagger UI: paste the accessToken from POST /auth/login into "Authorize".
+    .addBearerAuth()
+    // What the web app uses: the httpOnly cookie POST /auth/login sets.
+    .addCookieAuth('access_token')
     .build();
 
   return SwaggerModule.createDocument(app, config, {

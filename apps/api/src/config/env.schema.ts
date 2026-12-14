@@ -16,6 +16,19 @@ export const envSchema = z.object({
    * Requests that change data are accepted from this origin (CSRF check).
    */
   APP_ORIGIN: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
+  /**
+   * Signs the access tokens (HS256). At least 32 characters: generate one with
+   * `openssl rand -base64 32`. Changing it signs everyone out.
+   */
+  JWT_SECRET: z
+    .string()
+    .min(32, 'must be at least 32 characters (openssl rand -base64 32)'),
+  /**
+   * Which proxies in front of the API to believe about the client's IP
+   * (X-Forwarded-For), in Express "trust proxy" syntax. The web app's /api
+   * rewrite is one: on one machine it is "loopback".
+   */
+  TRUST_PROXY: z.string().min(1).default('loopback'),
   /** How much the API logs. "silent" turns logging off (the tests use it). */
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

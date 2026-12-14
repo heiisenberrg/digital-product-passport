@@ -1,0 +1,81 @@
+import { Injectable } from '@nestjs/common';
+import {
+  AuthenticationError,
+  PasswordHasher,
+  type TokenPair,
+  TokenService,
+} from '@nestjs/authentication';
+import { AuthUsersRepository } from './auth-users.repository.js';
+import type { CurrentUserProfile } from './auth.schemas.js';
+
+/** The one answer to every failed sign-in: it never says whether the email or the password was wrong. */
+export const INVALID_CREDENTIALS = 'Email or password is incorrect.';
+
+/**
+ * Sign-in, token refresh and sign-out. Tokens come from TokenService
+ * (@nestjs/authentication): a 15-minute JWT, and a single-use refresh token that
+ * rotates on every refresh. A refresh token presented twice means two parties hold
+ * it, so its whole sign-in is revoked.
+ */
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly users: AuthUsersRepository,
+    private readonly passwords: PasswordHasher,
+    private readonly tokens: TokenService,
+  ) {}
+
+  async signIn(
+    email: string,
+    password: string,
+  ): Promise<{ tokens: TokenPair; user: CurrentUserProfile }> {
+    const found = await this.users.findCredentials(email);
+    // Hashes even when the email is unknown (against a dummy hash), so the response
+    // time doesn't reveal which emails have an account.
+    const valid = await this.passwords.verify(password, found?.passwordHash);
+    if (!found || !valid || !found.isActive) {
+      throw new AuthenticationError(INVALID_CREDENTIALS, {
+        code: 'invalid_credentials',
+      });
+    }
+
+    const tokens = await this.tokens.issue(found.id, { method: 'password' });
+    // While the plaintext is at hand: re-hash if the cost was raised since this hash was made.
+    const rehashed = this.passwords.needsRehash(found.passwordHash)
+      ? await this.passwords.hash(password)
+      : undefined;
+    await this.users.recordSignIn(found.id, rehashed);
+
+    return { tokens, user: await this.profile(found.id) };
+  }
+
+  /** A new token pair for a refresh token. Refused once the account is deactivated. */
+  refresh(refreshToken: string): Promise<TokenPair> {
+    return this.tokens.refresh(refreshToken, {
+      // Runs before the token is spent: throwing refuses the refresh.
+      claims: async (current, userId) => {
+        if (!(await this.users.findActive(userId))) {
+          throw new AuthenticationError('This account is no longer active.', {
+            code: 'inactive_user',
+          });
+        }
+        return current;
+      },
+    });
+  }
+
+  /** Ends this device's sign-in. Unknown or spent tokens are ignored, not reported. */
+  async signOut(refreshToken: string | undefined): Promise<void> {
+    if (refreshToken) await this.tokens.revoke(refreshToken);
+  }
+
+  async profile(userId: string): Promise<CurrentUserProfile> {
+    const user = await this.users.profile(userId);
+    if (!user) {
+      throw new AuthenticationError('Unknown or deactivated user', {
+        code: 'invalid_token',
+      });
+    }
+    return user;
+  }
+}

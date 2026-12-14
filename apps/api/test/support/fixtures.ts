@@ -1,0 +1,60 @@
+import { randomUUID } from 'node:crypto';
+import { PasswordHasher } from '@nestjs/authentication';
+import type { Response } from 'supertest';
+import type { UserRole } from '../../src/generated/prisma/client.js';
+import type { PrismaService } from '../../src/prisma/prisma.service.js';
+
+/** Same cost as the app uses under NODE_ENV=test (see AuthModule). */
+const hasher = new PasswordHasher({ logN: 10 });
+
+/** Every test user's password. */
+export const TEST_PASSWORD = 'correct horse battery staple';
+
+/** A fresh organization, so each test file works on its own data. */
+export function createOrganization(prisma: PrismaService) {
+  return prisma.organization.create({
+    data: { name: 'Test Org', slug: `test-${randomUUID()}` },
+  });
+}
+
+/** A user with a unique email and TEST_PASSWORD. */
+export async function createUser(
+  prisma: PrismaService,
+  organizationId: string,
+  options: { role?: UserRole; isActive?: boolean; name?: string } = {},
+) {
+  return prisma.user.create({
+    data: {
+      organizationId,
+      name: options.name ?? 'Test User',
+      email: `user-${randomUUID()}@test.example`,
+      role: options.role ?? 'EDITOR',
+      isActive: options.isActive ?? true,
+      passwordHash: await hasher.hash(TEST_PASSWORD),
+    },
+  });
+}
+
+/** The `Set-Cookie` lines of a response, one per cookie. */
+export function setCookies(response: Response): string[] {
+  const header = response.headers['set-cookie'] as unknown;
+  if (Array.isArray(header)) return header as string[];
+  return typeof header === 'string' ? [header] : [];
+}
+
+/** The `Set-Cookie` line that sets `name`, or undefined. */
+export function setCookie(
+  response: Response,
+  name: string,
+): string | undefined {
+  return setCookies(response).find((line) => line.startsWith(`${name}=`));
+}
+
+/** The value a response set for cookie `name` ('' when it was cleared). */
+export function cookieValue(
+  response: Response,
+  name: string,
+): string | undefined {
+  const line = setCookie(response, name);
+  return line?.slice(name.length + 1).split(';')[0];
+}

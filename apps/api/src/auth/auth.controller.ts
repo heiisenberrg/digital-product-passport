@@ -1,0 +1,150 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  AuthenticationError,
+  CurrentUser,
+  Public,
+} from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
+import type { Env } from '../config/env.schema.js';
+import {
+  AuthCookies,
+  REFRESH_TOKEN_COOKIE,
+  readCookie,
+} from './auth-cookies.js';
+import {
+  type AccessTokenResponse,
+  accessTokenSchema,
+  type CurrentUserProfile,
+  currentUserSchema,
+  type SignInBody,
+  signInBodySchema,
+  type SignInResponse,
+  signInResponseSchema,
+} from './auth.schemas.js';
+import { AuthService } from './auth.service.js';
+import type { AuthUser } from './authenticated-user.js';
+import { SignInThrottlerGuard } from './sign-in-throttler.guard.js';
+
+@ApiTags('Auth')
+@Controller('auth')
+export class AuthController {
+  private readonly cookies: AuthCookies;
+
+  constructor(
+    private readonly auth: AuthService,
+    config: ConfigService<Env, true>,
+  ) {
+    const appOrigin = new URL(config.get('APP_ORIGIN', { infer: true }));
+    this.cookies = new AuthCookies(appOrigin.protocol === 'https:');
+  }
+
+  @Public()
+  @UseGuards(SignInThrottlerGuard)
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Sign in with email and password',
+    description:
+      'Sets the `access_token` and `refresh_token` httpOnly cookies, and returns the access token for API clients. ' +
+      'Every failure answers the same 401, whichever of the email or the password was wrong. ' +
+      'Limited to 5 attempts a minute per IP and email (429 after that).',
+  })
+  @ApiOkResponse({ standardSchema: signInResponseSchema })
+  @ApiErrorResponses(400, 401, 429)
+  async login(
+    @Body({ schema: signInBodySchema }) body: SignInBody,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<SignInResponse> {
+    const { tokens, user } = await this.auth.signIn(body.email, body.password);
+    this.cookies.set(response, tokens);
+    return {
+      accessToken: tokens.accessToken,
+      expiresIn: tokens.expiresIn,
+      user,
+    };
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Trade the refresh token cookie for a new token pair',
+    description:
+      'The refresh token is single use: this replaces both cookies. A token used twice ' +
+      'revokes its whole sign-in (someone else holds it). On any failure the cookies are cleared.',
+  })
+  @ApiOkResponse({ standardSchema: accessTokenSchema })
+  @ApiErrorResponses(401)
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AccessTokenResponse> {
+    const token = readCookie(request.headers.cookie, REFRESH_TOKEN_COOKIE);
+    if (!token) {
+      throw new AuthenticationError('No refresh token', {
+        code: 'missing_credentials',
+      });
+    }
+    try {
+      const tokens = await this.auth.refresh(token);
+      this.cookies.set(response, tokens);
+      return { accessToken: tokens.accessToken, expiresIn: tokens.expiresIn };
+    } catch (error) {
+      // A spent, expired or revoked token will never work again: stop the browser sending it.
+      if (error instanceof AuthenticationError) this.cookies.clear(response);
+      throw error;
+    }
+  }
+
+  @Public()
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Sign out this device',
+    description:
+      'Revokes the sign-in the refresh token cookie belongs to and clears both cookies. ' +
+      'Works with an expired access token, and answers 204 even without cookies.',
+  })
+  @ApiNoContentResponse()
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    await this.auth.signOut(
+      readCookie(request.headers.cookie, REFRESH_TOKEN_COOKIE),
+    );
+    this.cookies.clear(response);
+  }
+
+  @Can.Anyone()
+  @Get('me')
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'The signed-in user' })
+  @ApiOkResponse({ standardSchema: currentUserSchema })
+  @ApiErrorResponses(401)
+  me(@CurrentUser() user: AuthUser): Promise<CurrentUserProfile> {
+    return this.auth.profile(user.id);
+  }
+}

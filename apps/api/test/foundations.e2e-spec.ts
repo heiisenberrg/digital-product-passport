@@ -1,4 +1,5 @@
 import { Body, Controller, Post } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { z } from 'zod';
@@ -10,6 +11,7 @@ const echoSchema = z.object({
 });
 
 /** A test-only route, to check the validation pipe and error format end to end. */
+@Public()
 @Controller('test-echo')
 class EchoController {
   @Post()

@@ -11,6 +11,13 @@ export function configureApp(app: NestExpressApplication): void {
   const appOrigin = new URL(config.get('APP_ORIGIN', { infer: true }));
   const servedOverHttps = appOrigin.protocol === 'https:';
 
+  // Which proxies to believe about the client's address (X-Forwarded-For), so
+  // `req.ip` is the browser and not the web app's /api rewrite. Rate limits use it.
+  app.set(
+    'trust proxy',
+    parseTrustProxy(config.get('TRUST_PROXY', { infer: true })),
+  );
+
   // Security response headers with helmet's defaults (CSP, nosniff, frame-ancestors …),
   // and no `X-Powered-By`. Built into Nest 12.6. Two defaults only make sense over
   // https, so they stay off for http://localhost: HSTS, and the CSP directive that
@@ -33,4 +40,12 @@ export function configureApp(app: NestExpressApplication): void {
 
   // On Ctrl+C or `docker stop`, run onModuleDestroy hooks (e.g. close DB connections).
   app.enableShutdownHooks();
+}
+
+/** Express "trust proxy": `true`/`false`, a hop count, or addresses and presets ("loopback"). */
+function parseTrustProxy(value: string): boolean | number | string {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value;
 }

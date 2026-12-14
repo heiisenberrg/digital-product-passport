@@ -1,4 +1,5 @@
 import { Controller, Get, HttpStatus, Logger, Res } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -29,6 +30,8 @@ export type HealthStatus = z.infer<typeof healthStatusSchema>;
  * tell "API up, database down" apart from "API unreachable".
  */
 @ApiTags('Health')
+// Open to anyone: load balancers, Docker and the System status page call it signed out.
+@Public()
 @Controller('health')
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);

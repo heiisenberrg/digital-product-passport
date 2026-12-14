@@ -28,6 +28,7 @@ model Organization {
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   categories Category[]
+  users      User[]
 
   @@map("organizations")
 }
@@ -58,4 +59,81 @@ model Category {
   /// This index also serves "list this organization's categories".
   @@unique([organizationId, name], where: { deletedAt: null })
   @@map("categories")
+}
+
+/// What a user may do. Both roles edit and publish products; admins also manage
+/// users, categories and the organization, and delete products.
+enum UserRole {
+  ADMIN
+  EDITOR
+
+  @@map("user_role")
+}
+
+/// People who sign in to the back office. Never deleted, only deactivated (isActive),
+/// so their name stays on what they created and published.
+model User {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  /// Stored lowercase (a CHECK enforces it), so lookups are exact and
+  /// "Elena@…" and "elena@…" can't be two accounts.
+  email          String    @unique
+  name           String
+  role           UserRole
+  /// scrypt, from PasswordHasher in @nestjs/authentication. The value names its own
+  /// salt and cost ("$scrypt$ln=17,r=8,p=1$…"), so the cost can be raised later.
+  passwordHash   String    @map("password_hash")
+  /// A deactivated user can't sign in, and requests with their tokens are refused.
+  isActive       Boolean   @default(true) @map("is_active")
+  lastLoginAt    DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization         Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  refreshTokenFamilies RefreshTokenFamily[]
+
+  /// "This organization's users", for the Users page.
+  @@index([organizationId])
+  @@map("users")
+}
+
+/// One sign-in on one device. Every refresh token it rotates into belongs to the
+/// family; revoking the family signs that device out, including tokens saved later.
+model RefreshTokenFamily {
+  /// Made by TokenService (32 hex characters), so text rather than uuid.
+  id        String    @id
+  userId    String    @map("user_id") @db.Uuid
+  /// The sign-in can't be extended past this, however often it rotates.
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens RefreshToken[]
+
+  /// "Sign this user out everywhere".
+  @@index([userId])
+  /// Finds the expired families to delete.
+  @@index([expiresAt])
+  @@map("refresh_token_families")
+}
+
+/// Refresh tokens, single use. Only a SHA-256 of each is stored: a leaked table
+/// can't be used to sign in.
+model RefreshToken {
+  /// SHA-256 of the token.
+  id        String    @id
+  familyId  String    @map("family_id")
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Set once, when the token is exchanged for the next one. Using it again
+  /// means two parties hold it, and revokes the family.
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  /// Claims every access token of the family carries (amr, auth_time, …).
+  claims    Json?     @db.JsonB
+
+  family RefreshTokenFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("refresh_tokens")
 }
