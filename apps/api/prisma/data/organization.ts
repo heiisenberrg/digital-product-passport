@@ -5,10 +5,10 @@ import type { Prisma } from '../../src/generated/prisma/client.js';
  * Fictional. `.example` is a domain reserved for documentation, so the link goes nowhere real.
  */
 export const ORGANIZATION = {
-  name: 'Acme Outdoor Co.',
-  slug: 'acme-outdoor',
-  website: 'https://acme-outdoor.example',
-  brandColor: '#2E7D32',
+  name: 'Nordvik Outdoor',
+  slug: 'nordvik-outdoor',
+  website: 'https://nordvik.example',
+  brandColor: '#2F3281',
   timezone: 'Europe/Rome',
 } satisfies Prisma.OrganizationCreateInput;
 

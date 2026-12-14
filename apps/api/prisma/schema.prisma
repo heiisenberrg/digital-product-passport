@@ -17,7 +17,7 @@ datasource db {
 model Organization {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name       String
-  /// URL-safe name, e.g. "acme-outdoor": lowercase letters, digits, single hyphens.
+  /// URL-safe name, e.g. "nordvik-outdoor": lowercase letters, digits, single hyphens.
   slug       String   @unique
   website    String?
   /// Colour used on the public passport page, as "#RRGGBB".

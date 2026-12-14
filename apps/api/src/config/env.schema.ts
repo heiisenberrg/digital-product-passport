@@ -20,10 +20,10 @@ export type Env = z.infer<typeof envSchema>;
 export function validateEnv(config: Record<string, unknown>): Env {
   const result = envSchema.safeParse(config);
   if (!result.success) {
-    const problems = result.error.issues
+    const errors = result.error.issues
       .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
       .join('\n');
-    throw new Error(`Invalid environment configuration:\n${problems}`);
+    throw new Error(`Invalid environment configuration:\n${errors}`);
   }
   return result.data;
 }
