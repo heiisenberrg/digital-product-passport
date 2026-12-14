@@ -40,6 +40,15 @@ export function formatShortDate(date: Date): string {
 }
 
 /**
+ * A calendar day from the API, "2026-03-02", as "2 Mar 2026". Read from the
+ * text, not through Date, so no time zone can move it to the 1st.
+ */
+export function formatDay(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return `${date} ${SHORT_MONTHS[(month ?? 1) - 1]} ${year}`;
+}
+
+/**
  * "11 Dec" for a date this year, "11 Dec 2025" for an older one: the design's
  * "Edited 11 Dec". `now` is a parameter so tests can fix it.
  */

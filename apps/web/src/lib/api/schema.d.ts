@@ -325,6 +325,51 @@ export interface paths {
         patch: operations["Images_update"];
         trace?: never;
     };
+    "/products/{id}/certifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a product’s certifications */
+        get: operations["Certifications_list"];
+        put?: never;
+        /**
+         * Add a certification with its PDF
+         * @description multipart/form-data. The certificate must be a PDF (read from its bytes; 415 otherwise) up to 20 MB (413). The expiry date, if any, must be after the issue date (422).
+         */
+        post: operations["Certifications_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/certifications/{certificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a certification
+         * @description Its PDF stays for any published passport that links to it.
+         */
+        delete: operations["Certifications_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a certification
+         * @description multipart/form-data. Send the fields that change and, to replace the certificate, a new PDF. The old PDF stays for any published passport that links to it.
+         */
+        patch: operations["Certifications_update"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -661,6 +706,37 @@ export interface components {
              */
             altText: string | null;
         };
+        CertificationList: {
+            /** @description In the order they were added. */
+            data: components["schemas"]["Certification"][];
+        };
+        Certification: {
+            /** Format: uuid */
+            id: string;
+            /** @example Global Recycled Standard (GRS) */
+            name: string;
+            /** @example Textile Exchange */
+            issuingAuthority: string;
+            /**
+             * Format: date
+             * @example 2026-06-10
+             */
+            issueDate: string;
+            /**
+             * Format: date
+             * @description Null when the certificate doesn’t expire.
+             * @example 2027-06-09
+             */
+            expiryDate: string | null;
+            status: components["schemas"]["CertificationStatus"];
+            /** @description The certificate, a PDF. */
+            file: components["schemas"]["FileSummary"];
+        };
+        /**
+         * @description Expired once the expiry date has passed where the organization is. An expired certification stays on the passport, marked Expired.
+         * @enum {string}
+         */
+        CertificationStatus: "valid" | "expired";
         HealthStatus: {
             /** @enum {string} */
             status: "ok" | "error";
@@ -1863,6 +1939,301 @@ export interface operations {
             };
             /** @description Not found (or it belongs to another organization). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Certifications_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificationList"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Certifications_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The certificate: a PDF up to 20 MB. The type is read from the bytes.
+                     */
+                    file: string;
+                    /** @example Global Recycled Standard (GRS) */
+                    name: string;
+                    /** @example Textile Exchange */
+                    issuingAuthority: string;
+                    /**
+                     * Format: date
+                     * @example 2026-06-10
+                     */
+                    issueDate: string;
+                    /**
+                     * @description YYYY-MM-DD, after the issue date (422 otherwise). Blank or left out: it doesn’t expire.
+                     * @example 2027-06-09
+                     */
+                    expiryDate?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Certification"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file is larger than this upload allows. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file’s content isn’t an accepted type (checked from its bytes). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Certifications_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Certifications_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                certificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The certificate: a PDF up to 20 MB. The type is read from the bytes. Optional: replaces the current one.
+                     */
+                    file?: string;
+                    /** @example Global Recycled Standard (GRS) */
+                    name?: string;
+                    /** @example Textile Exchange */
+                    issuingAuthority?: string;
+                    /**
+                     * Format: date
+                     * @example 2026-06-10
+                     */
+                    issueDate?: string;
+                    /**
+                     * @description YYYY-MM-DD, after the issue date (422 otherwise). Blank: it doesn’t expire. Left out: unchanged.
+                     * @example 2027-06-09
+                     */
+                    expiryDate?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Certification"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file is larger than this upload allows. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file’s content isn’t an accepted type (checked from its bytes). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

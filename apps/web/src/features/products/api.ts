@@ -20,6 +20,7 @@ export type SaveSustainabilityRequest =
 export type ProductImage = components['schemas']['ProductImage'];
 export type ProductImages = components['schemas']['ProductImages'];
 export type ImageKind = ProductImage['kind'];
+export type Certification = components['schemas']['Certification'];
 
 /** Every product query starts with this, so one invalidation reaches them all. */
 const productsRoot = ['products'] as const;
@@ -31,6 +32,8 @@ const materialsKey = (id: string) => [...productKey(id), 'materials'] as const;
 const sustainabilityKey = (id: string) =>
   [...productKey(id), 'sustainability'] as const;
 const imagesKey = (id: string) => [...productKey(id), 'images'] as const;
+const certificationsKey = (id: string) =>
+  [...productKey(id), 'certifications'] as const;
 
 /**
  * A file URL from the API (relative to the API) as the browser loads it:
@@ -283,5 +286,107 @@ export function useSaveImageEdits(id: string) {
     // Some edits may have been saved before the failure: show what's saved.
     onError: () =>
       void queryClient.invalidateQueries({ queryKey: imagesKey(id) }),
+  });
+}
+
+export function useCertifications(id: string) {
+  return useQuery({
+    queryKey: certificationsKey(id),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/products/{id}/certifications', {
+          params: { path: { id } },
+        }),
+      ).data,
+  });
+}
+
+/** As `useImagesChanged`, for the certifications. */
+function useCertificationsChanged(id: string) {
+  const queryClient = useQueryClient();
+  return (change: (list: Certification[]) => Certification[]) => {
+    queryClient.setQueryData<Certification[]>(
+      certificationsKey(id),
+      (list) => list && change(list),
+    );
+    void queryClient.invalidateQueries({ queryKey: productListKey });
+    void queryClient.invalidateQueries({
+      queryKey: productKey(id),
+      exact: true,
+    });
+  };
+}
+
+/** What the certification dialog sends. Blank expiry: it doesn't expire. */
+export interface CertificationInput {
+  name: string;
+  issuingAuthority: string;
+  issueDate: string;
+  expiryDate: string;
+  /** Required to add one; when editing, only to replace the PDF. */
+  file: File | null;
+}
+
+/** Adds a certification, or edits one when `certificationId` is given. */
+export function useSaveCertification(id: string) {
+  const changed = useCertificationsChanged(id);
+  return useMutation({
+    mutationFn: async ({
+      certificationId,
+      input,
+    }: {
+      certificationId?: string;
+      input: CertificationInput;
+    }) => {
+      const form = new FormData();
+      form.append('name', input.name);
+      form.append('issuingAuthority', input.issuingAuthority);
+      form.append('issueDate', input.issueDate);
+      form.append('expiryDate', input.expiryDate);
+      if (input.file) form.append('file', input.file);
+      // The schema types the multipart fields; they travel as FormData.
+      const body = form as unknown as {
+        file: string;
+        name: string;
+        issuingAuthority: string;
+        issueDate: string;
+      };
+      const bodySerializer = (value: unknown) => value as FormData;
+      return unwrap(
+        certificationId
+          ? await api.PATCH('/products/{id}/certifications/{certificationId}', {
+              params: { path: { id, certificationId } },
+              body,
+              bodySerializer,
+            })
+          : await api.POST('/products/{id}/certifications', {
+              params: { path: { id } },
+              body,
+              bodySerializer,
+            }),
+      );
+    },
+    onSuccess: (saved) =>
+      changed((list) =>
+        list.some((item) => item.id === saved.id)
+          ? list.map((item) => (item.id === saved.id ? saved : item))
+          : [...list, saved],
+      ),
+  });
+}
+
+export function useRemoveCertification(id: string) {
+  const changed = useCertificationsChanged(id);
+  return useMutation({
+    mutationFn: async (certificationId: string) => {
+      unwrap(
+        await api.DELETE('/products/{id}/certifications/{certificationId}', {
+          params: { path: { id, certificationId } },
+        }),
+      );
+      return certificationId;
+    },
+    onSuccess: (certificationId) =>
+      changed((list) => list.filter((item) => item.id !== certificationId)),
   });
 }

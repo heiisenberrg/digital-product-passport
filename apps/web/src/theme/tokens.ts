@@ -18,7 +18,7 @@ export interface DppTokens {
   borderStrong: string;
   /** Inputs, secondary buttons, radio cards, dashed placeholders. `--cBDBDBD` */
   inputBorder: string;
-  /** "Deactivated" chip background. `--cF2F2F2` */
+  /** "Deactivated" chip, and file rows (a certificate's PDF). `--cF2F2F2` */
   deactivatedBg: string;
   /** Progress-bar track. `--cF4F3F3` */
   progressTrack: string;

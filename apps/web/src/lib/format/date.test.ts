@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatDayMonth, formatLongDate, formatShortDate } from './date';
+import {
+  formatDay,
+  formatDayMonth,
+  formatLongDate,
+  formatShortDate,
+} from './date';
 
 describe('formatLongDate', () => {
   it('writes the weekday, a comma, then day, month and year', () => {
@@ -32,5 +37,12 @@ describe('formatDayMonth', () => {
 
   it('adds the year for an older date', () => {
     expect(formatDayMonth(new Date(2025, 2, 4), now)).toBe('4 Mar 2025');
+  });
+});
+
+describe('formatDay', () => {
+  it('writes an API day as day, short month and year', () => {
+    expect(formatDay('2026-03-02')).toBe('2 Mar 2026');
+    expect(formatDay('2027-09-30')).toBe('30 Sep 2027');
   });
 });
