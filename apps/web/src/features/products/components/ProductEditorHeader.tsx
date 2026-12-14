@@ -22,6 +22,7 @@ const SECTIONS = [
   { key: 'materials', label: 'Materials', path: '/materials' },
   { key: 'sustainability', label: 'Sustainability', path: '/sustainability' },
   { key: 'certifications', label: 'Certifications', path: '/certifications' },
+  { key: 'documents', label: 'Documents', path: '/documents' },
   { key: 'images', label: 'Images', path: '/images' },
 ] as const;
 export type EditorSection = (typeof SECTIONS)[number]['key'];

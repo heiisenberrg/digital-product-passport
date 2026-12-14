@@ -17,6 +17,7 @@ import { type EditorSection, ProductEditorHeader } from './ProductEditorHeader';
 import { PassportStatusCard } from './PassportStatusCard';
 import { ProductGeneralForm } from './ProductGeneralForm';
 import { CertificationsSection } from './CertificationsForm';
+import { DocumentsSection } from './DocumentsForm';
 import { ImagesSection } from './ImagesForm';
 import { MaterialsSection } from './MaterialsForm';
 import { SustainabilitySection } from './SustainabilityForm';
@@ -76,6 +77,9 @@ function Editor({
         )}
         {section === 'certifications' && (
           <CertificationsSection key={product.id} product={product} />
+        )}
+        {section === 'documents' && (
+          <DocumentsSection key={product.id} product={product} />
         )}
         {section === 'images' && (
           <ImagesSection key={product.id} product={product} />

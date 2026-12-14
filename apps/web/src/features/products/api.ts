@@ -21,6 +21,8 @@ export type ProductImage = components['schemas']['ProductImage'];
 export type ProductImages = components['schemas']['ProductImages'];
 export type ImageKind = ProductImage['kind'];
 export type Certification = components['schemas']['Certification'];
+export type ProductDocument = components['schemas']['ProductDocument'];
+export type DocumentKind = ProductDocument['kind'];
 
 /** Every product query starts with this, so one invalidation reaches them all. */
 const productsRoot = ['products'] as const;
@@ -34,6 +36,7 @@ const sustainabilityKey = (id: string) =>
 const imagesKey = (id: string) => [...productKey(id), 'images'] as const;
 const certificationsKey = (id: string) =>
   [...productKey(id), 'certifications'] as const;
+const documentsKey = (id: string) => [...productKey(id), 'documents'] as const;
 
 /**
  * A file URL from the API (relative to the API) as the browser loads it:
@@ -388,5 +391,110 @@ export function useRemoveCertification(id: string) {
     },
     onSuccess: (certificationId) =>
       changed((list) => list.filter((item) => item.id !== certificationId)),
+  });
+}
+
+/** The passport's download slots, in the order it shows them. */
+export const DOCUMENT_KINDS: readonly DocumentKind[] = [
+  'user_manual',
+  'warranty',
+  'technical_datasheet',
+];
+
+export function useDocuments(id: string) {
+  return useQuery({
+    queryKey: documentsKey(id),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/products/{id}/documents', {
+          params: { path: { id } },
+        }),
+      ).data,
+  });
+}
+
+/** As `useImagesChanged`, for the documents. */
+function useDocumentsChanged(id: string) {
+  const queryClient = useQueryClient();
+  return (change: (list: ProductDocument[]) => ProductDocument[]) => {
+    queryClient.setQueryData<ProductDocument[]>(
+      documentsKey(id),
+      (list) => list && change(list),
+    );
+    void queryClient.invalidateQueries({ queryKey: productListKey });
+    void queryClient.invalidateQueries({
+      queryKey: productKey(id),
+      exact: true,
+    });
+  };
+}
+
+/** Fills a slot, or replaces its PDF (the title stays). */
+export function useUploadDocument(id: string) {
+  const changed = useDocumentsChanged(id);
+  return useMutation({
+    mutationFn: async ({ kind, file }: { kind: DocumentKind; file: File }) => {
+      const form = new FormData();
+      form.append('kind', kind);
+      form.append('file', file);
+      return unwrap(
+        await api.POST('/products/{id}/documents', {
+          params: { path: { id } },
+          // The schema types the multipart fields; they travel as FormData.
+          body: form as unknown as { file: string; kind: DocumentKind },
+          bodySerializer: (body) => body as unknown as FormData,
+        }),
+      );
+    },
+    onSuccess: (saved) =>
+      changed((list) =>
+        [...list.filter((item) => item.kind !== saved.kind), saved].sort(
+          (a, b) =>
+            DOCUMENT_KINDS.indexOf(a.kind) - DOCUMENT_KINDS.indexOf(b.kind),
+        ),
+      ),
+  });
+}
+
+export function useRemoveDocument(id: string) {
+  const changed = useDocumentsChanged(id);
+  return useMutation({
+    mutationFn: async (documentId: string) => {
+      unwrap(
+        await api.DELETE('/products/{id}/documents/{documentId}', {
+          params: { path: { id, documentId } },
+        }),
+      );
+      return documentId;
+    },
+    onSuccess: (documentId) =>
+      changed((list) => list.filter((item) => item.id !== documentId)),
+  });
+}
+
+/** Saves edited titles one by one, then shows the documents as saved. */
+export function useSaveDocumentTitles(id: string) {
+  const queryClient = useQueryClient();
+  const changed = useDocumentsChanged(id);
+  return useMutation({
+    mutationFn: async (titles: { documentId: string; title: string }[]) => {
+      for (const { documentId, title } of titles) {
+        unwrap(
+          await api.PATCH('/products/{id}/documents/{documentId}', {
+            params: { path: { id, documentId } },
+            body: { title },
+          }),
+        );
+      }
+      return unwrap(
+        await api.GET('/products/{id}/documents', {
+          params: { path: { id } },
+        }),
+      ).data;
+    },
+    onSuccess: (list) => changed(() => list),
+    // Some titles may have been saved before the failure: show what's saved.
+    onError: () =>
+      void queryClient.invalidateQueries({ queryKey: documentsKey(id) }),
   });
 }
