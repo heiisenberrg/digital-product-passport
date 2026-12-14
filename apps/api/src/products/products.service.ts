@@ -282,6 +282,22 @@ function blankToNull(text: string | null | undefined): string | null {
   return text ? text : null;
 }
 
+/**
+ * Records that a user edited the product (its updatedAt moves too), inside
+ * the transaction that saved one of its sections. The products list sorts by
+ * "last edited", and materials, figures, images and files are part of the product.
+ */
+export async function touchProduct(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  userId: string,
+): Promise<void> {
+  await tx.product.update({
+    where: { id: productId },
+    data: { updatedById: userId },
+  });
+}
+
 function fieldRule(path: string, message: string): BusinessRuleError {
   return new BusinessRuleError(message, [{ path, message }]);
 }

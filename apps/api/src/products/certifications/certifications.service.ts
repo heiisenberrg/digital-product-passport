@@ -13,7 +13,7 @@ import {
 import { FilesService } from '../../files/files.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService } from '../products.service.js';
+import { ProductsService, touchProduct } from '../products.service.js';
 import { certificationStatus, datesError } from './certification-rules.js';
 import type {
   CertificationList,
@@ -87,7 +87,7 @@ export class CertificationsService {
         },
         select: CERTIFICATION_FIELDS,
       });
-      await touch(tx, productId, user);
+      await touchProduct(tx, productId, user.id);
       return created;
     });
     return toView(row, await this.today(user.organizationId));
@@ -150,7 +150,7 @@ export class CertificationsService {
         data: changes,
         select: CERTIFICATION_FIELDS,
       });
-      await touch(tx, productId, user);
+      await touchProduct(tx, productId, user.id);
       return updated;
     });
     return toView(row, await this.today(user.organizationId));
@@ -165,7 +165,7 @@ export class CertificationsService {
     await this.find(productId, certificationId);
     await this.prisma.$transaction(async (tx) => {
       await tx.certification.delete({ where: { id: certificationId } });
-      await touch(tx, productId, user);
+      await touchProduct(tx, productId, user.id);
     });
   }
 
@@ -198,18 +198,6 @@ function assertDates(issueDate: string, expiryDate: string | null): void {
       { path: 'expiryDate', message: error },
     ]);
   }
-}
-
-/** Records who edited the product last (its updatedAt moves too). */
-async function touch(
-  tx: Prisma.TransactionClient,
-  productId: string,
-  user: AuthUser,
-): Promise<void> {
-  await tx.product.update({
-    where: { id: productId },
-    data: { updatedById: user.id },
-  });
 }
 
 function toView(row: CertificationRow, today: string): CertificationView {

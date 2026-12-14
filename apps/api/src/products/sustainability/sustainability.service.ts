@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../auth/authenticated-user.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService } from '../products.service.js';
+import { ProductsService, touchProduct } from '../products.service.js';
 import type {
   SaveSustainabilityBody,
   SustainabilityView,
@@ -63,11 +63,7 @@ export class SustainabilityService {
         update: body,
         select: SUSTAINABILITY_FIELDS,
       });
-      // The products list sorts by "last edited", and these figures are part of the product.
-      await tx.product.update({
-        where: { id: productId },
-        data: { updatedById: user.id },
-      });
+      await touchProduct(tx, productId, user.id);
       return row;
     });
     return toView(saved);

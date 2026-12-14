@@ -12,7 +12,7 @@ import {
 import { FilesService } from '../../files/files.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService } from '../products.service.js';
+import { ProductsService, touchProduct } from '../products.service.js';
 import {
   IMAGE_LIMITS,
   type ProductImagesView,
@@ -98,7 +98,7 @@ export class ImagesService {
         },
         select: IMAGE_FIELDS,
       });
-      await touch(tx, productId, user);
+      await touchProduct(tx, productId, user.id);
       return image;
     });
     return toView(row);
@@ -121,7 +121,7 @@ export class ImagesService {
         data: { altText },
         select: IMAGE_FIELDS,
       });
-      await touch(tx, productId, user);
+      await touchProduct(tx, productId, user.id);
       return image;
     });
     return toView(row);
@@ -136,7 +136,7 @@ export class ImagesService {
     await this.find(productId, imageId);
     await this.prisma.$transaction(async (tx) => {
       await tx.productImage.delete({ where: { id: imageId } });
-      await touch(tx, productId, user);
+      await touchProduct(tx, productId, user.id);
     });
   }
 
@@ -177,7 +177,7 @@ export class ImagesService {
             data: { sortOrder: index },
           });
         }
-        await touch(tx, productId, user);
+        await touchProduct(tx, productId, user.id);
       });
     }
     return this.list(user.organizationId, productId);
@@ -215,18 +215,6 @@ export function orderError(
 function galleryFull(): BusinessRuleError {
   const message = `A gallery can have up to ${IMAGE_LIMITS.gallery} images. Remove one to add another.`;
   return new BusinessRuleError(message, [{ path: 'file', message }]);
-}
-
-/** Records who edited the product last (its updatedAt moves too). */
-async function touch(
-  tx: Prisma.TransactionClient,
-  productId: string,
-  user: AuthUser,
-): Promise<void> {
-  await tx.product.update({
-    where: { id: productId },
-    data: { updatedById: user.id },
-  });
 }
 
 function blankToNull(text: string | null | undefined): string | null {

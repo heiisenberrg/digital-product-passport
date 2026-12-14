@@ -3,7 +3,7 @@ import type { AuthUser } from '../../auth/authenticated-user.js';
 import { BusinessRuleError } from '../../common/errors/domain-errors.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService } from '../products.service.js';
+import { ProductsService, touchProduct } from '../products.service.js';
 import { overTotalError } from './material-rules.js';
 import type {
   MaterialView,
@@ -82,11 +82,7 @@ export class MaterialsService {
       await tx.material.createMany({
         data: next.map((material) => ({ ...material, productId })),
       });
-      // The products list sorts by "last edited", and a material is part of the product.
-      await tx.product.update({
-        where: { id: productId },
-        data: { updatedById: user.id },
-      });
+      await touchProduct(tx, productId, user.id);
       return tx.material.findMany({
         where: { productId },
         orderBy: { sortOrder: 'asc' },

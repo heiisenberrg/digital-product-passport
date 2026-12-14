@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module.js';
 import { CertificationsController } from './certifications/certifications.controller.js';
 import { CertificationsService } from './certifications/certifications.service.js';
+import { DocumentsController } from './documents/documents.controller.js';
+import { DocumentsService } from './documents/documents.service.js';
 import { ImagesController } from './images/images.controller.js';
 import { ImagesService } from './images/images.service.js';
 import { MaterialsController } from './materials/materials.controller.js';
@@ -13,8 +15,8 @@ import { SustainabilityController } from './sustainability/sustainability.contro
 import { SustainabilityService } from './sustainability/sustainability.service.js';
 
 /**
- * Products: general information, materials, sustainability, images and
- * certifications.
+ * Products: general information, materials, sustainability, images,
+ * certifications and documents.
  * Publishing builds on it.
  */
 @Module({
@@ -25,6 +27,7 @@ import { SustainabilityService } from './sustainability/sustainability.service.j
     SustainabilityController,
     ImagesController,
     CertificationsController,
+    DocumentsController,
   ],
   providers: [
     ProductsService,
@@ -33,6 +36,7 @@ import { SustainabilityService } from './sustainability/sustainability.service.j
     SustainabilityService,
     ImagesService,
     CertificationsService,
+    DocumentsService,
   ],
   exports: [ProductsService],
 })
