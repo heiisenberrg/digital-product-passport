@@ -29,6 +29,11 @@ export const envSchema = z.object({
    * rewrite is one: on one machine it is "loopback".
    */
   TRUST_PROXY: z.string().min(1).default('loopback'),
+  /**
+   * Where uploaded files are kept: a folder, relative to apps/api or absolute.
+   * Created at startup. In production it is a mounted volume.
+   */
+  UPLOADS_DIR: z.string().min(1).default('uploads'),
   /** How much the API logs. "silent" turns logging off (the tests use it). */
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

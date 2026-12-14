@@ -13,6 +13,7 @@ import type {
   ProductView,
   UpdateProductBody,
 } from './products.schemas.js';
+import { fileUrl } from '../files/files.schemas.js';
 
 const SUMMARY_FIELDS = {
   id: true,
@@ -23,6 +24,11 @@ const SUMMARY_FIELDS = {
   updatedAt: true,
   category: { select: { id: true, name: true, deletedAt: true } },
   originCountry: { select: { code: true, name: true } },
+  images: {
+    where: { kind: 'COVER' },
+    select: { fileId: true, altText: true },
+    take: 1,
+  },
 } as const satisfies Prisma.ProductSelect;
 
 const PRODUCT_FIELDS = {
@@ -304,6 +310,7 @@ function identityTakenOr(error: unknown): unknown {
 }
 
 function toSummary(row: SummaryRow): ProductSummary {
+  const [cover] = row.images;
   return {
     id: row.id,
     name: row.name,
@@ -316,6 +323,9 @@ function toSummary(row: SummaryRow): ProductSummary {
       archived: row.category.deletedAt !== null,
     },
     originCountry: row.originCountry,
+    coverImage: cover
+      ? { url: fileUrl(cover.fileId), altText: cover.altText }
+      : null,
     updatedAt: row.updatedAt.toISOString(),
   };
 }

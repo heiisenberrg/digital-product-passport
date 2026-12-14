@@ -9,6 +9,8 @@ const DESCRIPTIONS = {
   404: 'Not found (or it belongs to another organization).',
   409: 'Already exists, or clashes with its current state.',
   410: 'Gone: it existed but was withdrawn.',
+  413: 'The file is larger than this upload allows.',
+  415: 'The file’s content isn’t an accepted type (checked from its bytes).',
   422: 'Breaks a business rule: `errors` lists the fields at fault.',
   429: 'Too many requests: wait and try again.',
 } as const;

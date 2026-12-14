@@ -92,6 +92,17 @@ export const productCategorySchema = z
   })
   .meta({ id: 'ProductCategory' });
 
+/** The cover image, for a thumbnail: GET /products/:id/images has the rest. */
+export const coverImageSchema = z
+  .object({
+    url: z
+      .string()
+      .describe('Relative to the API’s base URL, like FileSummary.url.')
+      .meta({ example: '/files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b' }),
+    altText: z.string().nullable(),
+  })
+  .meta({ id: 'CoverImage' });
+
 /** One row of the products list. */
 export const productSummarySchema = z
   .object({
@@ -102,6 +113,9 @@ export const productSummarySchema = z
     status: productStatusSchema,
     category: productCategorySchema,
     originCountry: countrySchema.nullable(),
+    coverImage: coverImageSchema
+      .nullable()
+      .describe('Null until one is uploaded. Needed to publish.'),
     updatedAt: z.iso.datetime(),
   })
   .meta({ id: 'ProductSummary' });

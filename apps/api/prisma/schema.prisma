@@ -30,6 +30,7 @@ model Organization {
   categories Category[]
   users      User[]
   products   Product[]
+  files      File[]
 
   @@map("organizations")
 }
@@ -98,6 +99,7 @@ model User {
   refreshTokenFamilies RefreshTokenFamily[]
   productsCreated      Product[]            @relation("ProductCreatedBy")
   productsUpdated      Product[]            @relation("ProductUpdatedBy")
+  filesUploaded        File[]
 
   /// "This organization's users", for the Users page.
   @@index([organizationId])
@@ -186,6 +188,7 @@ model Product {
 
   materials      Material[]
   sustainability ProductSustainability?
+  images         ProductImage[]
 
   /// One live product per SKU and serial number in an organization.
   @@unique([organizationId, sku, serialNumber], where: { deletedAt: null })
@@ -235,4 +238,64 @@ model ProductSustainability {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@map("product_sustainability")
+}
+
+/// An uploaded file's metadata. The bytes are in storage (a local folder now,
+/// S3 later) under `storageKey`, never in the database. Rows are immutable and
+/// never deleted: replacing an image adds a new file, so a published passport
+/// that shows the old one keeps working.
+model File {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  /// Random, from the upload: never built from the client's file name.
+  storageKey     String   @unique @map("storage_key")
+  /// The name on the uploader's computer, shown in the editor and used for downloads.
+  originalName   String   @map("original_name")
+  /// Detected from the file's bytes, not taken from the client.
+  mimeType       String   @map("mime_type")
+  sizeBytes      Int      @map("size_bytes")
+  /// Hex SHA-256 of the bytes, for integrity checks and the passport's verification hash.
+  sha256         String   @db.Char(64)
+  uploadedById   String   @map("uploaded_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  uploadedBy    User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  productImages ProductImage[]
+
+  @@index([organizationId])
+  @@map("files")
+}
+
+enum ImageKind {
+  /// Shown in the passport header and the products list. One per product.
+  COVER
+  /// Optional extra pictures, in order.
+  GALLERY
+
+  @@map("image_kind")
+}
+
+/// A product's pictures: at most one cover, and an ordered gallery. Removing
+/// one deletes the row, not the file.
+model ProductImage {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId String    @map("product_id") @db.Uuid
+  fileId    String    @map("file_id") @db.Uuid
+  kind      ImageKind
+  /// What the picture shows, for screen readers. Optional.
+  altText   String?   @map("alt_text")
+  /// Gallery position, from 0. Null for the cover (a CHECK enforces both).
+  sortOrder Int?      @map("sort_order")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  file    File    @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  /// One cover per product.
+  @@unique([productId], map: "product_images_one_cover", where: { kind: "COVER" })
+  /// Gallery positions don't repeat (the cover's null never clashes).
+  @@unique([productId, sortOrder])
+  @@index([fileId])
+  @@map("product_images")
 }
