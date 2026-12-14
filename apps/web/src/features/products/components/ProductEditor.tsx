@@ -16,6 +16,7 @@ import { type Product, useProduct } from '../api';
 import { type EditorSection, ProductEditorHeader } from './ProductEditorHeader';
 import { PassportStatusCard } from './PassportStatusCard';
 import { ProductGeneralForm } from './ProductGeneralForm';
+import { ImagesSection } from './ImagesForm';
 import { MaterialsSection } from './MaterialsForm';
 import { SustainabilitySection } from './SustainabilityForm';
 
@@ -71,6 +72,9 @@ function Editor({
         )}
         {section === 'sustainability' && (
           <SustainabilitySection key={product.id} product={product} />
+        )}
+        {section === 'images' && (
+          <ImagesSection key={product.id} product={product} />
         )}
       </EditorColumns>
     </Stack>

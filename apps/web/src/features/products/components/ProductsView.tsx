@@ -35,7 +35,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useCurrentUser } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { formatDayMonth } from '@/lib/format/date';
-import { type ProductSummary, useProducts } from '../api';
+import { fileSrc, type ProductSummary, useProducts } from '../api';
 import { DeleteProductDialog } from './DeleteProductDialog';
 
 type SortKey = 'name' | 'sku' | 'status';
@@ -158,7 +158,7 @@ export function ProductsView() {
                 {rows.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell>
-                      <Thumb size={48} />
+                      <Thumb cover={product.coverImage} size={48} />
                     </TableCell>
                     <TableCell>
                       <Stack sx={{ gap: 0.5 }}>
@@ -300,8 +300,36 @@ function ProductLink({
   );
 }
 
-/** Where the cover image goes; images arrive with the Images tab. */
-function Thumb({ size }: { size: number }) {
+/**
+ * The cover image, or a placeholder until there is one. Decorative: the
+ * product's name sits beside it.
+ */
+function Thumb({
+  cover,
+  size,
+}: {
+  cover: ProductSummary['coverImage'];
+  size: number;
+}) {
+  if (cover) {
+    return (
+      <Box
+        component="img"
+        src={fileSrc(cover.url)}
+        alt=""
+        loading="lazy"
+        sx={{
+          width: size,
+          height: size,
+          flex: 'none',
+          borderRadius: '8px',
+          objectFit: 'cover',
+          bgcolor: 'dpp.neutral',
+          display: 'block',
+        }}
+      />
+    );
+  }
   return (
     <Box
       aria-hidden
@@ -419,7 +447,7 @@ function ProductCard({ product, isAdmin, onDelete }: ActionProps) {
       component="li"
       sx={{ p: 3, display: 'flex', gap: 3, alignItems: 'center' }}
     >
-      <Thumb size={56} />
+      <Thumb cover={product.coverImage} size={56} />
       <Stack sx={{ flex: 1, minWidth: 0, gap: 1 }}>
         <ProductLink product={product} fontSize={15} />
         <Typography

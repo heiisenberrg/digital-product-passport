@@ -20,3 +20,17 @@ export function hasAtMostDecimals(value: number, places: number): boolean {
 export function formatNumber(value: number): string {
   return value.toLocaleString('en', { maximumFractionDigits: 2 });
 }
+
+const KB = 1024;
+const MB = 1024 * 1024;
+
+/**
+ * A file size as the editor shows it, 1 MB being 1024 × 1024 bytes like the
+ * API's limits: 1677721 → "1.6 MB", 7549747 → "7.2 MB", 421888 → "412 KB".
+ */
+export function formatFileSize(bytes: number): string {
+  if (bytes >= MB) {
+    return `${(bytes / MB).toLocaleString('en', { maximumFractionDigits: 1 })} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / KB))} KB`;
+}

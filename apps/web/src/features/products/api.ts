@@ -17,6 +17,9 @@ export type MaterialInput = components['schemas']['MaterialInput'];
 export type Sustainability = components['schemas']['Sustainability'];
 export type SaveSustainabilityRequest =
   components['schemas']['SaveSustainabilityRequest'];
+export type ProductImage = components['schemas']['ProductImage'];
+export type ProductImages = components['schemas']['ProductImages'];
+export type ImageKind = ProductImage['kind'];
 
 /** Every product query starts with this, so one invalidation reaches them all. */
 const productsRoot = ['products'] as const;
@@ -27,6 +30,15 @@ export const productKey = (id: string) =>
 const materialsKey = (id: string) => [...productKey(id), 'materials'] as const;
 const sustainabilityKey = (id: string) =>
   [...productKey(id), 'sustainability'] as const;
+const imagesKey = (id: string) => [...productKey(id), 'images'] as const;
+
+/**
+ * A file URL from the API (relative to the API) as the browser loads it:
+ * through this app's /api, so the session cookie goes with it.
+ */
+export function fileSrc(url: string): string {
+  return `/api${url}`;
+}
 
 /** The organization's products, most recently updated first. */
 export function useProducts() {
@@ -157,5 +169,119 @@ export function useSaveSustainability(id: string) {
         exact: true,
       });
     },
+  });
+}
+
+export function useImages(id: string) {
+  return useQuery({
+    queryKey: imagesKey(id),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/products/{id}/images', { params: { path: { id } } }),
+      ),
+  });
+}
+
+/**
+ * Applies an image change to the cached cover and gallery, and refreshes
+ * what shows the cover or the "edited" time: the product and the list.
+ */
+function useImagesChanged(id: string) {
+  const queryClient = useQueryClient();
+  return (change: (images: ProductImages) => ProductImages) => {
+    queryClient.setQueryData<ProductImages>(
+      imagesKey(id),
+      (images) => images && change(images),
+    );
+    void queryClient.invalidateQueries({ queryKey: productListKey });
+    void queryClient.invalidateQueries({
+      queryKey: productKey(id),
+      exact: true,
+    });
+  };
+}
+
+/** Uploads one image. A new cover replaces the current one. */
+export function useUploadImage(id: string) {
+  const changed = useImagesChanged(id);
+  return useMutation({
+    mutationFn: async ({ file, kind }: { file: File; kind: ImageKind }) => {
+      const form = new FormData();
+      form.append('kind', kind);
+      form.append('file', file);
+      return unwrap(
+        await api.POST('/products/{id}/images', {
+          params: { path: { id } },
+          // The schema types the multipart fields; they travel as FormData.
+          body: form as unknown as { file: string; kind: ImageKind },
+          bodySerializer: (body) => body as unknown as FormData,
+        }),
+      );
+    },
+    onSuccess: (image) =>
+      changed((images) =>
+        image.kind === 'cover'
+          ? { ...images, cover: image }
+          : { ...images, gallery: [...images.gallery, image] },
+      ),
+  });
+}
+
+/** Removes the cover or a gallery image at once. */
+export function useRemoveImage(id: string) {
+  const changed = useImagesChanged(id);
+  return useMutation({
+    mutationFn: async (imageId: string) => {
+      unwrap(
+        await api.DELETE('/products/{id}/images/{imageId}', {
+          params: { path: { id, imageId } },
+        }),
+      );
+      return imageId;
+    },
+    onSuccess: (imageId) =>
+      changed((images) => ({
+        cover: images.cover?.id === imageId ? null : images.cover,
+        gallery: images.gallery.filter((image) => image.id !== imageId),
+      })),
+  });
+}
+
+export interface ImageEdits {
+  altTexts: { imageId: string; altText: string | null }[];
+  /** The whole gallery in its new order, or null when it didn't move. */
+  order: string[] | null;
+}
+
+/** Saves edited alt texts, then the gallery order, and reads back the result. */
+export function useSaveImageEdits(id: string) {
+  const queryClient = useQueryClient();
+  const changed = useImagesChanged(id);
+  return useMutation({
+    mutationFn: async ({ altTexts, order }: ImageEdits) => {
+      for (const { imageId, altText } of altTexts) {
+        unwrap(
+          await api.PATCH('/products/{id}/images/{imageId}', {
+            params: { path: { id, imageId } },
+            body: { altText },
+          }),
+        );
+      }
+      if (order) {
+        return unwrap(
+          await api.PATCH('/products/{id}/images/order', {
+            params: { path: { id } },
+            body: { imageIds: order },
+          }),
+        );
+      }
+      return unwrap(
+        await api.GET('/products/{id}/images', { params: { path: { id } } }),
+      );
+    },
+    onSuccess: (images) => changed(() => images),
+    // Some edits may have been saved before the failure: show what's saved.
+    onError: () =>
+      void queryClient.invalidateQueries({ queryKey: imagesKey(id) }),
   });
 }

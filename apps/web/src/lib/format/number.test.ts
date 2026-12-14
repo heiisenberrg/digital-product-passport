@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatNumber, hasAtMostDecimals, parseDecimal } from './number';
+import {
+  formatFileSize,
+  formatNumber,
+  hasAtMostDecimals,
+  parseDecimal,
+} from './number';
 
 describe('parseDecimal', () => {
   it('reads a point or a comma as the decimal separator', () => {
@@ -35,5 +40,15 @@ describe('formatNumber', () => {
     expect(formatNumber(14.2)).toBe('14.2');
     expect(formatNumber(86)).toBe('86');
     expect(formatNumber(1234.5)).toBe('1,234.5');
+  });
+});
+
+describe('formatFileSize', () => {
+  it('shows megabytes with one decimal, smaller files in kilobytes', () => {
+    expect(formatFileSize(1_677_721)).toBe('1.6 MB');
+    expect(formatFileSize(7_549_747)).toBe('7.2 MB');
+    expect(formatFileSize(5 * 1024 * 1024)).toBe('5 MB');
+    expect(formatFileSize(421_888)).toBe('412 KB');
+    expect(formatFileSize(70)).toBe('1 KB');
   });
 });

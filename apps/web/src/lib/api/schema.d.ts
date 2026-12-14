@@ -149,6 +149,26 @@ export interface paths {
         patch: operations["Categories_rename"];
         trace?: never;
     };
+    "/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a file
+         * @description Streams one of the organization’s files, drafts included, for the back office. Images open inline; other types download. A file never changes, so browsers may keep it (ETag and a long private cache).
+         */
+        get: operations["Files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -241,6 +261,68 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a product’s cover and gallery */
+        get: operations["Images_list"];
+        put?: never;
+        /**
+         * Upload a cover or gallery image
+         * @description multipart/form-data. The type is read from the file’s bytes: JPEG, PNG or WebP (415 otherwise, SVG included), up to 5 MB (413). A new cover replaces the current one, whose file stays for any published passport that shows it. A gallery holds up to 12 images (422).
+         */
+        post: operations["Images_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/images/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Reorder the gallery
+         * @description Send every gallery image once, in the new order (422 if the list doesn’t match the gallery, e.g. it changed in another tab).
+         */
+        patch: operations["Images_reorder"];
+        trace?: never;
+    };
+    "/products/{id}/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an image
+         * @description The cover or a gallery image. Its file stays for any published passport that shows it.
+         */
+        delete: operations["Images_remove"];
+        options?: never;
+        head?: never;
+        /** Change an image’s alt text */
+        patch: operations["Images_update"];
         trace?: never;
     };
     "/health": {
@@ -363,6 +445,8 @@ export interface components {
             status: components["schemas"]["ProductStatus"];
             category: components["schemas"]["ProductCategory"];
             originCountry: components["schemas"]["Country"] | null;
+            /** @description Null until one is uploaded. Needed to publish. */
+            coverImage: components["schemas"]["CoverImage"] | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -377,6 +461,14 @@ export interface components {
             /** @example Apparel */
             name: string;
             archived: boolean;
+        };
+        CoverImage: {
+            /**
+             * @description Relative to the API’s base URL, like FileSummary.url.
+             * @example /files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b
+             */
+            url: string;
+            altText: string | null;
         };
         CreateProductRequest: {
             /** @example Arctic Trail Shell Jacket */
@@ -416,6 +508,8 @@ export interface components {
             status: components["schemas"]["ProductStatus"];
             category: components["schemas"]["ProductCategory"];
             originCountry: components["schemas"]["Country"] | null;
+            /** @description Null until one is uploaded. Needed to publish. */
+            coverImage: components["schemas"]["CoverImage"] | null;
             /** Format: date-time */
             updatedAt: string;
             description: string | null;
@@ -519,6 +613,53 @@ export interface components {
              */
             repairabilityScore: number | null;
             isRecyclable: boolean | null;
+        };
+        ProductImages: {
+            /** @description Shown in the passport header and the products list. Needed to publish. */
+            cover: components["schemas"]["ProductImage"] | null;
+            /** @description In display order. Optional, up to 12. */
+            gallery: components["schemas"]["ProductImage"][];
+        };
+        ProductImage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "cover" | "gallery";
+            /** @example Glacier-blue shell jacket, front view */
+            altText: string | null;
+            file: components["schemas"]["FileSummary"];
+        };
+        FileSummary: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description The file’s name on the uploader’s computer.
+             * @example arctic-trail-front.jpg
+             */
+            name: string;
+            /**
+             * @description Detected from the file’s bytes.
+             * @example image/jpeg
+             */
+            contentType: string;
+            /** @example 1677721 */
+            sizeBytes: number;
+            /**
+             * @description Relative to the API’s base URL. Served to signed-in users of the organization only.
+             * @example /files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b
+             */
+            url: string;
+        };
+        ReorderImagesRequest: {
+            /** @description Every gallery image, once each, in the new order. */
+            imageIds: string[];
+        };
+        UpdateImageRequest: {
+            /**
+             * @description What the picture shows, for screen readers. Blank for none.
+             * @example Glacier-blue shell jacket, front view
+             */
+            altText: string | null;
         };
         HealthStatus: {
             /** @enum {string} */
@@ -896,6 +1037,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file’s bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                    "image/webp": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                    "image/webp": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                    "image/webp": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1341,6 +1539,308 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Sustainability"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Images_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImages"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Images_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description JPEG, PNG or WebP, up to 5 MB. The type is read from the bytes; SVG is refused.
+                     */
+                    file: string;
+                    /**
+                     * @description A new cover replaces the current one; gallery images go last.
+                     * @enum {string}
+                     */
+                    kind: "cover" | "gallery";
+                    /** @description What the picture shows, for screen readers. Optional. */
+                    altText?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImage"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file is larger than this upload allows. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file’s content isn’t an accepted type (checked from its bytes). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Images_reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderImagesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImages"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Images_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Images_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateImageRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImage"];
                 };
             };
             /** @description Invalid input: `errors` lists each field at fault. */
