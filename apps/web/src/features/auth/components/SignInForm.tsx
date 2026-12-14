@@ -63,7 +63,13 @@ export function SignInForm() {
     event.preventDefault();
     signIn.mutate(
       { email: email.trim(), password },
-      { onSuccess: () => router.replace('/dashboard') },
+      {
+        onSuccess: () => {
+          // Next keeps this page in the document, hidden: don't leave the password in it.
+          setPassword('');
+          router.replace('/dashboard');
+        },
+      },
     );
   };
 

@@ -12,6 +12,8 @@ interface AppDialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Before the title, e.g. the red bin of "Delete Arctic Trail Shell Jacket?". */
+  icon?: ReactNode;
   /** `alertdialog` for confirmations ("Archive Footwear?"). */
   role?: 'dialog' | 'alertdialog';
   /** The design's widths: 480 confirmations, 500 category dialogs, 520 forms. */
@@ -37,6 +39,7 @@ export function AppDialog({
   open,
   onClose,
   title,
+  icon,
   role = 'dialog',
   maxWidth = 520,
   top = 80,
@@ -60,7 +63,10 @@ export function AppDialog({
       !focused ||
       focused === document.body ||
       Boolean(rootRef.current?.contains(focused));
-    const heading = document.querySelector<HTMLElement>('main h1');
+    // Pages Next keeps after you leave them are still in <main>, hidden.
+    const heading = [...document.querySelectorAll<HTMLElement>('main h1')].find(
+      (h1) => h1.getClientRects().length > 0,
+    );
     if (!stranded || !heading) return;
     heading.tabIndex = -1;
     heading.focus();
@@ -77,7 +83,10 @@ export function AppDialog({
           p: '12px 12px 0 24px',
         }}
       >
-        <DialogTitle sx={{ p: 0, pt: 2 }}>{title}</DialogTitle>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 4 }}>
+          {icon}
+          <DialogTitle sx={{ p: 0, pt: 2 }}>{title}</DialogTitle>
+        </Box>
         <IconButton
           size="large"
           aria-label="Close"

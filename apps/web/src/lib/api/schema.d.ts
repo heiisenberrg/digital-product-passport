@@ -149,6 +149,55 @@ export interface paths {
         patch: operations["Categories_rename"];
         trace?: never;
     };
+    "/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List products
+         * @description All of the organization’s products, most recently updated first. Deleted products are left out.
+         */
+        get: operations["Products_list"];
+        put?: never;
+        /**
+         * Create a product
+         * @description Saves a draft. Name, SKU, serial number and an active category are required; the other fields can follow. 409 when a live product already has this SKU and serial number, ignoring case. 422 when the category or country can’t be used.
+         */
+        post: operations["Products_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a product’s general information */
+        get: operations["Products_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a product
+         * @description Administrators only. The product leaves the app and its SKU and serial number can be used again. 404 when it was already deleted.
+         */
+        delete: operations["Products_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a product’s general information
+         * @description Only the fields sent change; null clears an optional field. A product keeps a category that was archived, but can’t be moved into one (422). A published product’s passport doesn’t change until it is published again.
+         */
+        patch: operations["Products_update"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -241,6 +290,8 @@ export interface components {
             name: string;
             /** Format: date-time */
             createdAt: string;
+            /** @description Live products in the category; deleted ones are not counted. */
+            productCount: number;
             /**
              * Format: date-time
              * @description When it was archived; null while it is active. Archived categories are hidden from pickers, and products that use one keep it.
@@ -250,6 +301,109 @@ export interface components {
         CategoryNameRequest: {
             /** @example Headwear */
             name: string;
+        };
+        ProductList: {
+            /** @description The organization’s products, most recently updated first. */
+            data: components["schemas"]["ProductSummary"][];
+        };
+        ProductSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example Arctic Trail Shell Jacket */
+            name: string;
+            /** @example NVK-JKT-2041 */
+            sku: string;
+            /** @example NV2041-00087 */
+            serialNumber: string;
+            status: components["schemas"]["ProductStatus"];
+            category: components["schemas"]["ProductCategory"];
+            originCountry: components["schemas"]["Country"] | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description DRAFT until the first publish.
+         * @enum {string}
+         */
+        ProductStatus: "DRAFT" | "PUBLISHED";
+        ProductCategory: {
+            /** Format: uuid */
+            id: string;
+            /** @example Apparel */
+            name: string;
+            archived: boolean;
+        };
+        CreateProductRequest: {
+            /** @example Arctic Trail Shell Jacket */
+            name: string;
+            /** @example NVK-JKT-2041 */
+            sku: string;
+            /** @example NV2041-00087 */
+            serialNumber: string;
+            /**
+             * Format: uuid
+             * @description An active category of the organization.
+             */
+            categoryId: string;
+            /** @description Plain language for consumers. Blank clears it. Needed to publish. */
+            description?: string | null;
+            /**
+             * Format: date
+             * @description A calendar day, YYYY-MM-DD. Needed to publish.
+             * @example 2026-09-14
+             */
+            productionDate?: string | null;
+            /**
+             * @description ISO 3166-1 code from GET /countries. Needed to publish.
+             * @example PT
+             */
+            originCountryCode?: string | null;
+        };
+        Product: {
+            /** Format: uuid */
+            id: string;
+            /** @example Arctic Trail Shell Jacket */
+            name: string;
+            /** @example NVK-JKT-2041 */
+            sku: string;
+            /** @example NV2041-00087 */
+            serialNumber: string;
+            status: components["schemas"]["ProductStatus"];
+            category: components["schemas"]["ProductCategory"];
+            originCountry: components["schemas"]["Country"] | null;
+            /** Format: date-time */
+            updatedAt: string;
+            description: string | null;
+            /** Format: date */
+            productionDate: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UpdateProductRequest: {
+            /** @example Arctic Trail Shell Jacket */
+            name?: string;
+            /** @example NVK-JKT-2041 */
+            sku?: string;
+            /** @example NV2041-00087 */
+            serialNumber?: string;
+            /**
+             * Format: uuid
+             * @description An active category of the organization.
+             */
+            categoryId?: string;
+            /** @description Plain language for consumers. Blank clears it. Needed to publish. */
+            description?: string | null;
+            /**
+             * Format: date
+             * @description A calendar day, YYYY-MM-DD. Needed to publish.
+             * @example 2026-09-14
+             */
+            productionDate?: string | null;
+            /**
+             * @description ISO 3166-1 code from GET /countries. Needed to publish.
+             * @example PT
+             */
+            originCountryCode?: string | null;
         };
         HealthStatus: {
             /** @enum {string} */
@@ -622,6 +776,269 @@ export interface operations {
             };
             /** @description Already exists, or clashes with its current state. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Products_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductList"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Products_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    /** @description The new product, /products/{id}. */
+                    Location?: unknown;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already exists, or clashes with its current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Products_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Products_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Products_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already exists, or clashes with its current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -110,7 +110,10 @@ export function CategoriesView() {
           <Table>
             <TableHead>
               <TableRow>
-                <TableCell sx={{ width: '60%' }}>Name</TableCell>
+                <TableCell sx={{ width: '50%' }}>Name</TableCell>
+                <TableCell sx={{ ...WIDE_ONLY, width: '22%' }}>
+                  Products
+                </TableCell>
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
             </TableHead>
@@ -123,6 +126,13 @@ export function CategoriesView() {
                     sx={{ fontWeight: 500 }}
                   >
                     {category.name}
+                    {/* On phones the count sits under the name: no room for a column. */}
+                    <Box component="span" sx={NARROW_ONLY}>
+                      {productCountLabel(category.productCount)}
+                    </Box>
+                  </TableCell>
+                  <TableCell sx={WIDE_ONLY}>
+                    {productCountLabel(category.productCount)}
                   </TableCell>
                   <TableCell align="right">
                     <Box sx={{ display: 'inline-flex', gap: 1.5 }}>
@@ -175,6 +185,21 @@ export function CategoriesView() {
       )}
     </Stack>
   );
+}
+
+/** The Products column shows from 600px (MUI `sm`); below, the count goes under the name. */
+const WIDE_ONLY = { display: { xs: 'none', sm: 'table-cell' } } as const;
+const NARROW_ONLY = {
+  display: { xs: 'block', sm: 'none' },
+  mt: '2px',
+  fontSize: 12,
+  fontWeight: 400,
+  color: 'text.secondary',
+} as const;
+
+/** "18 products", "1 product". */
+function productCountLabel(count: number): string {
+  return `${count} ${count === 1 ? 'product' : 'products'}`;
 }
 
 /** "8 categories", "1 category". */
@@ -239,7 +264,8 @@ function TableSkeleton() {
       <Table>
         <TableHead>
           <TableRow>
-            <TableCell sx={{ width: '60%' }}>Name</TableCell>
+            <TableCell sx={{ width: '50%' }}>Name</TableCell>
+            <TableCell sx={{ ...WIDE_ONLY, width: '22%' }}>Products</TableCell>
             <TableCell align="right">Actions</TableCell>
           </TableRow>
         </TableHead>
@@ -248,6 +274,9 @@ function TableSkeleton() {
             <TableRow key={width}>
               <TableCell sx={{ py: 3.5 }}>
                 <Skeleton width={width} height={14} />
+              </TableCell>
+              <TableCell sx={{ ...WIDE_ONLY, py: 3.5 }}>
+                <Skeleton width={72} height={14} />
               </TableCell>
               <TableCell align="right" sx={{ py: 3.5 }}>
                 <Skeleton

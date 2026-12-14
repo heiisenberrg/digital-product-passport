@@ -7,10 +7,12 @@ import type { ReactNode } from 'react';
 interface FormFieldProps {
   /** The input's id: the label points at it, and the messages are `${id}-error` / `${id}-hint`. */
   id: string;
-  label: string;
+  /** Usually text; can carry a tag such as "Needed to publish". */
+  label: ReactNode;
   /** Shown under the input in red, announced, and turns the input's border red. */
   error?: string;
-  hint?: string;
+  /** Grey help under the input; can hold a link. */
+  hint?: ReactNode;
   required?: boolean;
   /** Space between label, input and messages, in theme units (4px). The design uses 6px, 8px on sign-in. */
   gap?: number;
@@ -19,7 +21,7 @@ interface FormFieldProps {
 }
 
 /** The ids of a field's messages, for the input's aria-describedby. */
-export function describedBy(id: string, error?: string, hint?: string) {
+export function describedBy(id: string, error?: string, hint?: ReactNode) {
   return (
     [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') ||
     undefined

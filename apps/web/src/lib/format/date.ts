@@ -38,3 +38,14 @@ const SHORT_MONTHS = [
 export function formatShortDate(date: Date): string {
   return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
+
+/**
+ * "11 Dec" for a date this year, "11 Dec 2025" for an older one: the design's
+ * "Edited 11 Dec". `now` is a parameter so tests can fix it.
+ */
+export function formatDayMonth(date: Date, now: Date = new Date()): string {
+  const dayMonth = `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
+  return date.getFullYear() === now.getFullYear()
+    ? dayMonth
+    : `${dayMonth} ${date.getFullYear()}`;
+}

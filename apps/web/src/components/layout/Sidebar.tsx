@@ -8,7 +8,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useId } from 'react';
+import { Suspense, useId } from 'react';
 import { LogoMark } from '@/components/brand/LogoMark';
 import {
   initials,
@@ -34,8 +34,8 @@ interface SidebarProps {
  * Administration group.
  */
 export function Sidebar({ onNavigate }: SidebarProps) {
-  const pathname = usePathname();
   const { data: user } = useCurrentUser();
+  const groups = visibleNavGroups(user?.role);
 
   return (
     <Box
@@ -101,15 +101,13 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       </Box>
 
       <Box component="nav" aria-label="Main">
-        {visibleNavGroups(user?.role).map((group, index) => (
-          <NavSection
-            key={group.label}
-            group={group}
-            first={index === 0}
-            pathname={pathname}
-            onNavigate={onNavigate}
-          />
-        ))}
+        {/* Where the path is known only per request (/products/{id}/edit), the
+            links show at once and the current one is marked when it streams in. */}
+        <Suspense
+          fallback={<NavGroups groups={groups} onNavigate={onNavigate} />}
+        >
+          <CurrentNavGroups groups={groups} onNavigate={onNavigate} />
+        </Suspense>
       </Box>
 
       <Box
@@ -122,6 +120,32 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   );
 }
 
+interface NavGroupsProps {
+  groups: NavGroup[];
+  onNavigate?: () => void;
+}
+
+function CurrentNavGroups(props: NavGroupsProps) {
+  return <NavGroups {...props} pathname={usePathname()} />;
+}
+
+/** Without a pathname, no link is marked current. */
+function NavGroups({
+  groups,
+  pathname,
+  onNavigate,
+}: NavGroupsProps & { pathname?: string }) {
+  return groups.map((group, index) => (
+    <NavSection
+      key={group.label}
+      group={group}
+      first={index === 0}
+      pathname={pathname}
+      onNavigate={onNavigate}
+    />
+  ));
+}
+
 function NavSection({
   group,
   first,
@@ -130,7 +154,7 @@ function NavSection({
 }: {
   group: NavGroup;
   first: boolean;
-  pathname: string;
+  pathname?: string;
   onNavigate?: () => void;
 }) {
   // The sidebar renders twice on small screens (page and drawer): ids must differ.
@@ -165,7 +189,7 @@ function NavSection({
         }}
       >
         {group.items.map(({ label, href, icon: Icon }) => {
-          const active = isActive(pathname, href);
+          const active = pathname !== undefined && isActive(pathname, href);
           return (
             <li key={href}>
               <Box
