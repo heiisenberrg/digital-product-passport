@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { ErrorResponseFilter } from './common/http/error-response.filter.js';
 import { RequestValidationException } from './common/http/request-validation.exception.js';
 import { type Env, validateEnv } from './config/env.schema.js';
@@ -31,6 +32,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PrismaModule,
     // Global guards: every route needs a signed-in user unless marked @Public().
     AuthModule,
+    CatalogModule,
     HealthModule,
   ],
   providers: [

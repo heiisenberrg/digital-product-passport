@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PasswordHasher } from '@nestjs/authentication';
-import type { Response } from 'supertest';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request, { type Response } from 'supertest';
 import type { UserRole } from '../../src/generated/prisma/client.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 
@@ -33,6 +34,25 @@ export async function createUser(
       passwordHash: await hasher.hash(TEST_PASSWORD),
     },
   });
+}
+
+/**
+ * Signs in a new user of `organizationId` through POST /auth/login and returns
+ * the header that authenticates their requests.
+ */
+export async function bearerFor(
+  app: NestExpressApplication,
+  prisma: PrismaService,
+  organizationId: string,
+  role: UserRole,
+): Promise<{ Authorization: string }> {
+  const user = await createUser(prisma, organizationId, { role });
+  const response = await request(app.getHttpServer())
+    .post('/auth/login')
+    .send({ email: user.email, password: TEST_PASSWORD })
+    .expect(200);
+  const { accessToken } = response.body as { accessToken: string };
+  return { Authorization: `Bearer ${accessToken}` };
 }
 
 /** The `Set-Cookie` lines of a response, one per cookie. */
