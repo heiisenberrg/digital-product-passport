@@ -489,6 +489,259 @@
         ]
       }
     },
+    "/organization": {
+      "get": {
+        "description": "The signed-in user’s organization: the profile public passports show, its time zone and where public passports live.",
+        "operationId": "Organization_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the organization",
+        "tags": [
+          "Organization"
+        ]
+      },
+      "patch": {
+        "description": "Administrators only. Send only what changes. Published passports show the new profile once they are published again.",
+        "operationId": "Organization_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrganizationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the organization",
+        "tags": [
+          "Organization"
+        ]
+      }
+    },
+    "/organization/logo": {
+      "post": {
+        "description": "Administrators only. multipart/form-data. A JPEG, PNG or WebP image (read from its bytes; 415 otherwise) up to 5 MB (413). Replaces any logo there was; the old file stays for passports that show it.",
+        "operationId": "Organization_setLogo",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A JPEG, PNG or WebP image up to 5 MB. The type is read from the bytes."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than this upload allows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The file’s content isn’t an accepted type (checked from its bytes).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the logo",
+        "tags": [
+          "Organization"
+        ]
+      },
+      "delete": {
+        "description": "Administrators only. Removing a logo when there is none changes nothing.",
+        "operationId": "Organization_removeLogo",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the logo",
+        "tags": [
+          "Organization"
+        ]
+      }
+    },
     "/files/{fileId}": {
       "get": {
         "description": "Streams one of the organization’s files, drafts included, for the back office. Images open inline; other types download. A file never changes, so browsers may keep it (ETag and a long private cache).",
@@ -2883,6 +3136,134 @@
           "name"
         ]
       },
+      "Organization": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nordvik Outdoor"
+          },
+          "slug": {
+            "type": "string",
+            "description": "Set when the organization was created; not editable.",
+            "example": "nordvik-outdoor"
+          },
+          "website": {
+            "nullable": true,
+            "example": "https://nordvik.example",
+            "type": "string"
+          },
+          "brandColor": {
+            "nullable": true,
+            "description": "Used on public passports.",
+            "example": "#2F3281",
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Europe/Rome"
+          },
+          "logo": {
+            "nullable": true,
+            "description": "Shown on public passports. Null when there is none.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FileSummary"
+              }
+            ]
+          },
+          "publicBaseUrl": {
+            "type": "string",
+            "description": "Where public passports live; passport links and QR codes start with it. Set by the deployment (PUBLIC_BASE_URL), not editable.",
+            "example": "https://dpp.example.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "website",
+          "brandColor",
+          "timezone",
+          "logo",
+          "publicBaseUrl"
+        ],
+        "additionalProperties": false
+      },
+      "FileSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "description": "The file’s name on the uploader’s computer.",
+            "example": "arctic-trail-front.jpg"
+          },
+          "contentType": {
+            "type": "string",
+            "description": "Detected from the file’s bytes.",
+            "example": "image/jpeg"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "example": 1677721
+          },
+          "url": {
+            "type": "string",
+            "description": "Relative to the API’s base URL. Served to signed-in users of the organization only.",
+            "example": "/files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "contentType",
+          "sizeBytes",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateOrganizationRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Nordvik Outdoor"
+          },
+          "website": {
+            "description": "http or https. Empty or null removes it.",
+            "example": "https://nordvik.example",
+            "nullable": true,
+            "type": "string",
+            "maxLength": 255
+          },
+          "brandColor": {
+            "description": "\"#RRGGBB\", stored in capitals. Empty or null removes it.",
+            "example": "#2F3281",
+            "nullable": true,
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "An IANA name. Analytics days start at midnight here, and certifications expire by its calendar.",
+            "example": "Europe/Rome"
+          }
+        }
+      },
       "ProductList": {
         "type": "object",
         "properties": {
@@ -3442,45 +3823,6 @@
           "kind",
           "altText",
           "file"
-        ],
-        "additionalProperties": false
-      },
-      "FileSummary": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "name": {
-            "type": "string",
-            "description": "The file’s name on the uploader’s computer.",
-            "example": "arctic-trail-front.jpg"
-          },
-          "contentType": {
-            "type": "string",
-            "description": "Detected from the file’s bytes.",
-            "example": "image/jpeg"
-          },
-          "sizeBytes": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "example": 1677721
-          },
-          "url": {
-            "type": "string",
-            "description": "Relative to the API’s base URL. Served to signed-in users of the organization only.",
-            "example": "/files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "contentType",
-          "sizeBytes",
-          "url"
         ],
         "additionalProperties": false
       },

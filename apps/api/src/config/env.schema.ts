@@ -17,6 +17,15 @@ export const envSchema = z.object({
    */
   APP_ORIGIN: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
   /**
+   * Where the public passport pages live, e.g. "https://dpp.example.com".
+   * Passport links and QR codes start with it, never with the organization's
+   * own website. The Organization page shows it read-only.
+   */
+  PUBLIC_BASE_URL: z
+    .url({ protocol: /^https?$/ })
+    .transform((url) => url.replace(/\/+$/, ''))
+    .default('http://localhost:3000'),
+  /**
    * Signs the access tokens (HS256). At least 32 characters: generate one with
    * `openssl rand -base64 32`. Changing it signs everyone out.
    */

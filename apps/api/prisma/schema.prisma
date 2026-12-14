@@ -24,14 +24,18 @@ model Organization {
   brandColor String?  @map("brand_color") @db.Char(7)
   /// IANA time zone, e.g. "Europe/Rome". Analytics start "today" at local midnight.
   timezone   String   @default("UTC")
+  /// Shown on public passports. A replaced or removed logo's file stays stored.
+  logoFileId String?  @map("logo_file_id") @db.Uuid
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  logoFile   File?      @relation("OrganizationLogo", fields: [logoFileId], references: [id], onDelete: Restrict)
   categories Category[]
   users      User[]
   products   Product[]
-  files      File[]
+  files      File[]     @relation("OrganizationFiles")
 
+  @@index([logoFileId])
   @@map("organizations")
 }
 
@@ -261,8 +265,9 @@ model File {
   uploadedById   String   @map("uploaded_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization   Organization      @relation("OrganizationFiles", fields: [organizationId], references: [id], onDelete: Restrict)
   uploadedBy     User              @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  logoOf         Organization[]    @relation("OrganizationLogo")
   productImages  ProductImage[]
   certifications Certification[]
   documents      ProductDocument[]

@@ -10,6 +10,7 @@ import { RequestValidationException } from './common/http/request-validation.exc
 import { type Env, validateEnv } from './config/env.schema.js';
 import { loggerConfig } from './config/logger.config.js';
 import { HealthModule } from './health/health.module.js';
+import { OrganizationModule } from './organization/organization.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 
@@ -35,6 +36,7 @@ import { ProductsModule } from './products/products.module.js';
     // Global guards: every route needs a signed-in user unless marked @Public().
     AuthModule,
     CatalogModule,
+    OrganizationModule,
     FilesModule,
     ProductsModule,
     HealthModule,
