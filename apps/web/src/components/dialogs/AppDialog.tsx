@@ -1,0 +1,123 @@
+'use client';
+
+import CloseOutlined from '@mui/icons-material/CloseOutlined';
+import Box from '@mui/material/Box';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import { type FormEvent, type ReactNode, useRef } from 'react';
+
+interface AppDialogProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  /** `alertdialog` for confirmations ("Archive Footwear?"). */
+  role?: 'dialog' | 'alertdialog';
+  /** The design's widths: 480 confirmations, 500 category dialogs, 520 forms. */
+  maxWidth?: number;
+  /** Distance from the top of the screen: 80, 96 or 120. */
+  top?: number;
+  /** The id of the text that explains the dialog. */
+  describedBy?: string;
+  /** Makes the dialog a form, so Enter submits it. */
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+  /** While saving: Esc, the backdrop and Close don't close it. */
+  busy?: boolean;
+  /** The footer buttons: Cancel first, the confirming one last. */
+  actions: ReactNode;
+  children: ReactNode;
+}
+
+/**
+ * The design's dialog: near the top of the screen, a title with a Close
+ * button, the content, and a grey footer for the buttons.
+ */
+export function AppDialog({
+  open,
+  onClose,
+  title,
+  role = 'dialog',
+  maxWidth = 520,
+  top = 80,
+  describedBy,
+  onSubmit,
+  busy = false,
+  actions,
+  children,
+}: AppDialogProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const close = () => {
+    if (!busy) onClose();
+  };
+
+  // MUI gives focus back to the button that opened the dialog. When that
+  // button is gone (archiving moves its row away), focus would be left on
+  // the page itself, so it goes to the page's heading instead.
+  const settleFocus = () => {
+    const focused = document.activeElement;
+    const stranded =
+      !focused ||
+      focused === document.body ||
+      Boolean(rootRef.current?.contains(focused));
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (!stranded || !heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+  };
+
+  const content = (
+    <>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 4,
+          p: '12px 12px 0 24px',
+        }}
+      >
+        <DialogTitle sx={{ p: 0, pt: 2 }}>{title}</DialogTitle>
+        <IconButton
+          size="large"
+          aria-label="Close"
+          onClick={close}
+          disabled={busy}
+        >
+          <CloseOutlined />
+        </IconButton>
+      </Box>
+      {children}
+      <DialogActions>{actions}</DialogActions>
+    </>
+  );
+
+  return (
+    <Dialog
+      ref={rootRef}
+      open={open}
+      onClose={close}
+      role={role}
+      aria-describedby={describedBy}
+      maxWidth={false}
+      sx={{ '& .MuiDialog-container': { pt: `${top}px` } }}
+      slotProps={{
+        paper: { sx: { maxWidth } },
+        transition: { onExited: settleFocus },
+      }}
+    >
+      {onSubmit ? (
+        <Box
+          component="form"
+          noValidate
+          onSubmit={onSubmit}
+          sx={{ display: 'contents' }}
+        >
+          {content}
+        </Box>
+      ) : (
+        content
+      )}
+    </Dialog>
+  );
+}

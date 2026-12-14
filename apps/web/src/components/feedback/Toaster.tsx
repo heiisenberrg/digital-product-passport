@@ -1,0 +1,240 @@
+'use client';
+
+import CheckOutlined from '@mui/icons-material/CheckOutlined';
+import CloseOutlined from '@mui/icons-material/CloseOutlined';
+import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Typography from '@mui/material/Typography';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { ApiError } from '@/lib/api/error';
+import { CopyButton } from './CopyButton';
+
+type ToastContent =
+  | { kind: 'success'; message: string }
+  | { kind: 'error'; title: string; reference?: string };
+type Toast = ToastContent & { id: number };
+
+interface ToastApi {
+  /** "Changes saved": dark, disappears after 4 seconds. */
+  success(message: string): void;
+  /**
+   * A failure: stays until dismissed and shows the API's request id as a
+   * copyable reference. Without a title, a duplicate, a conflict or a missing
+   * record shows the API's own sentence; anything else says to try again.
+   */
+  error(cause: unknown, title?: string): void;
+}
+
+const ToastContext = createContext<ToastApi | null>(null);
+
+/**
+ * A duplicate, a conflict or a missing record comes with a sentence written
+ * for people ("Archived categories can’t be renamed."), and trying again won't
+ * change it. Anything else is worth another try.
+ */
+function errorTitle(cause: unknown): string {
+  if (
+    cause instanceof ApiError &&
+    (cause.status === 404 || cause.status === 409) &&
+    cause.body.detail
+  ) {
+    return cause.body.detail;
+  }
+  return 'Couldn’t save your changes. Try again.';
+}
+
+const SUCCESS_MS = 4000;
+
+/** Toasts stacked at the top right, newest first. Wraps the whole app. */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const nextId = useRef(0);
+
+  const dismiss = useCallback((id: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  const api = useMemo<ToastApi>(() => {
+    const push = (toast: ToastContent) => {
+      const id = ++nextId.current;
+      setToasts((current) => [{ ...toast, id }, ...current]);
+    };
+    return {
+      success: (message) => push({ kind: 'success', message }),
+      error: (cause, title = errorTitle(cause)) =>
+        push({
+          kind: 'error',
+          title,
+          reference:
+            cause instanceof ApiError && cause.body.requestId
+              ? cause.body.requestId
+              : undefined,
+        }),
+    };
+  }, []);
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <Box
+        sx={{
+          position: 'fixed',
+          top: 24,
+          right: 24,
+          zIndex: 'snackbar',
+          width: 380,
+          maxWidth: 'calc(100% - 48px)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 3,
+        }}
+      >
+        {toasts.map((toast) =>
+          toast.kind === 'success' ? (
+            <SuccessToast key={toast.id} toast={toast} onDismiss={dismiss} />
+          ) : (
+            <ErrorToast key={toast.id} toast={toast} onDismiss={dismiss} />
+          ),
+        )}
+      </Box>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast(): ToastApi {
+  const api = useContext(ToastContext);
+  if (!api) throw new Error('useToast() needs a <ToastProvider> above it.');
+  return api;
+}
+
+const DISMISS = { width: 32, height: 32, borderRadius: '6px', flex: 'none' };
+
+function SuccessToast({
+  toast,
+  onDismiss,
+}: {
+  toast: Extract<Toast, { kind: 'success' }>;
+  onDismiss: (id: number) => void;
+}) {
+  useEffect(() => {
+    const timer = setTimeout(() => onDismiss(toast.id), SUCCESS_MS);
+    return () => clearTimeout(timer);
+  }, [toast.id, onDismiss]);
+
+  return (
+    <Box
+      role="status"
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 2.5,
+        py: 2,
+        pl: 4,
+        pr: 2,
+        borderRadius: '10px',
+        bgcolor: 'inverse.main',
+        color: 'inverse.contrastText',
+        fontSize: 14,
+        fontWeight: 500,
+      }}
+    >
+      <CheckOutlined sx={{ fontSize: 18 }} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>{toast.message}</Box>
+      <IconButton
+        aria-label="Dismiss"
+        onClick={() => onDismiss(toast.id)}
+        sx={{
+          ...DISMISS,
+          color: 'inherit',
+          '& .MuiSvgIcon-root': { fontSize: 20 },
+          '&:hover': { bgcolor: 'transparent', color: 'inherit', opacity: 0.8 },
+        }}
+      >
+        <CloseOutlined />
+      </IconButton>
+    </Box>
+  );
+}
+
+function ErrorToast({
+  toast,
+  onDismiss,
+}: {
+  toast: Extract<Toast, { kind: 'error' }>;
+  onDismiss: (id: number) => void;
+}) {
+  return (
+    <Box
+      role="alert"
+      sx={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: 2.5,
+        py: 3.5,
+        pl: 4,
+        pr: 2,
+        borderRadius: '10px',
+        bgcolor: 'background.paper',
+        border: 1,
+        borderColor: 'dpp.errorBorder',
+        fontSize: 14,
+      }}
+    >
+      <ErrorOutlineOutlined
+        sx={{ fontSize: 16, mt: '2px', color: 'error.main' }}
+      />
+      <Box
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+        }}
+      >
+        <Box sx={{ fontWeight: 600 }}>{toast.title}</Box>
+        {toast.reference && (
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              fontSize: 12,
+              color: 'text.secondary',
+            }}
+          >
+            Reference
+            <Typography
+              variant="mono"
+              sx={{ fontSize: 12, color: 'text.primary', userSelect: 'all' }}
+            >
+              {toast.reference}
+            </Typography>
+            <CopyButton
+              value={toast.reference}
+              label="Copy reference"
+              size={28}
+            />
+          </Box>
+        )}
+      </Box>
+      <IconButton
+        aria-label="Dismiss"
+        onClick={() => onDismiss(toast.id)}
+        sx={{ ...DISMISS, mt: '-6px', '& .MuiSvgIcon-root': { fontSize: 20 } }}
+      >
+        <CloseOutlined />
+      </IconButton>
+    </Box>
+  );
+}

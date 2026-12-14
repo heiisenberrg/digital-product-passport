@@ -1,14 +1,12 @@
 'use client';
 
-import CheckOutlined from '@mui/icons-material/CheckOutlined';
-import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import RefreshOutlined from '@mui/icons-material/RefreshOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
-import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { CopyButton } from '@/components/feedback/CopyButton';
 import { StandaloneHeader } from '@/components/layout/StandaloneHeader';
 import { ApiError } from '@/lib/api/error';
 
@@ -92,24 +90,6 @@ function referenceOf(error: unknown): string | undefined {
 }
 
 function ReferencePill({ reference }: { reference: string }) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(reference);
-      setCopied(true);
-    } catch {
-      // No clipboard (an http page, or permission refused): the reference
-      // stays on screen and can be selected by hand.
-    }
-  };
-
   return (
     <Box
       sx={{
@@ -123,37 +103,19 @@ function ReferencePill({ reference }: { reference: string }) {
         border: 1,
         borderColor: 'divider',
         bgcolor: 'dpp.surfaceMuted',
+        color: 'text.secondary',
       }}
     >
       <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
         Reference
       </Typography>
-      <Typography variant="mono" sx={{ px: 1.5, userSelect: 'all' }}>
+      <Typography
+        variant="mono"
+        sx={{ px: 1.5, color: 'text.primary', userSelect: 'all' }}
+      >
         {reference}
       </Typography>
-      <IconButton
-        aria-label={copied ? 'Reference copied' : 'Copy reference'}
-        onClick={copy}
-      >
-        {copied ? (
-          <CheckOutlined sx={{ fontSize: 16 }} />
-        ) : (
-          <ContentCopyOutlined sx={{ fontSize: 16 }} />
-        )}
-      </IconButton>
-      <Box role="status" sx={VISUALLY_HIDDEN}>
-        {copied ? 'Reference copied' : ''}
-      </Box>
+      <CopyButton value={reference} label="Copy reference" />
     </Box>
   );
 }
-
-// px strings: in sx, a width or height of 1 means 100%.
-const VISUALLY_HIDDEN = {
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  overflow: 'hidden',
-  clip: 'rect(0 0 0 0)',
-  whiteSpace: 'nowrap',
-} as const;

@@ -1,4 +1,5 @@
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
+import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
 import type { SvgIconProps } from '@mui/material/SvgIcon';
 import type { ComponentType } from 'react';
 import type { UserRole } from '@/features/auth/session';
@@ -28,7 +29,13 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Dashboard', href: '/dashboard', icon: DashboardOutlined },
     ],
   },
-  { label: 'Administration', adminOnly: true, items: [] },
+  {
+    label: 'Administration',
+    adminOnly: true,
+    items: [
+      { label: 'Categories', href: '/categories', icon: LocalOfferOutlined },
+    ],
+  },
   { label: 'Account', items: [] },
 ];
 

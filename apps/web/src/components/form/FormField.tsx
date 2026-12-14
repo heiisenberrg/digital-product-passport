@@ -58,7 +58,12 @@ export function FormField({
           {error}
         </FormHelperText>
       )}
-      {hint && <FormHelperText id={`${id}-hint`}>{hint}</FormHelperText>}
+      {hint && (
+        // A hint stays grey when the field is in error: only the error is red.
+        <FormHelperText id={`${id}-hint`} error={false}>
+          {hint}
+        </FormHelperText>
+      )}
     </FormControl>
   );
 }
