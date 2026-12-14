@@ -13,6 +13,8 @@ export const healthStatusSchema = z
   .object({
     status: z.enum(['ok', 'error']),
     database: z.enum(['up', 'down']),
+    /** How long the database check (`SELECT 1`) took; null when it failed. */
+    databaseLatencyMs: z.number().int().nonnegative().nullable(),
   })
   .meta({ id: 'HealthStatus' });
 
@@ -46,13 +48,18 @@ export class HealthController {
   async check(
     @Res({ passthrough: true }) response: Response,
   ): Promise<HealthStatus> {
+    const started = performance.now();
     try {
       await this.prisma.$queryRaw`SELECT 1`;
-      return { status: 'ok', database: 'up' };
+      return {
+        status: 'ok',
+        database: 'up',
+        databaseLatencyMs: Math.round(performance.now() - started),
+      };
     } catch (error) {
       this.logger.warn(`Database health check failed: ${describeError(error)}`);
       response.status(HttpStatus.SERVICE_UNAVAILABLE);
-      return { status: 'error', database: 'down' };
+      return { status: 'error', database: 'down', databaseLatencyMs: null };
     }
   }
 }

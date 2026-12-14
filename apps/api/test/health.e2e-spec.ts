@@ -21,6 +21,12 @@ describe('GET /health (e2e)', () => {
     await request(app.getHttpServer())
       .get('/health')
       .expect(200)
-      .expect({ status: 'ok', database: 'up' });
+      .expect((response) => {
+        expect(response.body).toEqual({
+          status: 'ok',
+          database: 'up',
+          databaseLatencyMs: expect.any(Number),
+        });
+      });
   });
 });

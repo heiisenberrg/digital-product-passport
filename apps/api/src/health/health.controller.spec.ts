@@ -31,6 +31,7 @@ describe('HealthController', () => {
     await expect(controller.check(response)).resolves.toEqual({
       status: 'ok',
       database: 'up',
+      databaseLatencyMs: expect.any(Number),
     });
     expect(status).not.toHaveBeenCalled();
   });
@@ -43,6 +44,7 @@ describe('HealthController', () => {
     await expect(controller.check(response)).resolves.toEqual({
       status: 'error',
       database: 'down',
+      databaseLatencyMs: null,
     });
     expect(status).toHaveBeenCalledWith(503);
   });
