@@ -1,0 +1,45 @@
+import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
+import type { SvgIconProps } from '@mui/material/SvgIcon';
+import type { ComponentType } from 'react';
+import type { UserRole } from '@/features/auth/session';
+
+export interface NavItem {
+  label: string;
+  href: string;
+  icon: ComponentType<SvgIconProps>;
+}
+
+export interface NavGroup {
+  label: string;
+  /** Hidden, label and all, from editors. */
+  adminOnly?: boolean;
+  items: NavItem[];
+}
+
+/**
+ * The sidebar's links. Each page adds its item here when it lands: Products,
+ * Product Passports and Analytics under Workspace; Users, Categories and
+ * Organization under Administration; Settings under Account.
+ */
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Workspace',
+    items: [
+      { label: 'Dashboard', href: '/dashboard', icon: DashboardOutlined },
+    ],
+  },
+  { label: 'Administration', adminOnly: true, items: [] },
+  { label: 'Account', items: [] },
+];
+
+/** The groups this role sees, without empty ones. Unknown role (still loading): no admin group. */
+export function visibleNavGroups(role: UserRole | undefined): NavGroup[] {
+  return NAV_GROUPS.filter(
+    (group) => group.items.length > 0 && (!group.adminOnly || role === 'ADMIN'),
+  );
+}
+
+/** A link is active on its own page and on the pages under it (/products/123 → Products). */
+export function isActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

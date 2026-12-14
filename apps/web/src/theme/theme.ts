@@ -193,11 +193,20 @@ export const theme = createTheme({
             },
           ],
         }),
-        // A disabled button looks inert: grey fill, grey text.
         contained: ({ theme }) => ({
-          '&.Mui-disabled': {
+          // A disabled button looks inert: grey fill, grey text.
+          '&.Mui-disabled:not(.MuiButton-loading)': {
             backgroundColor: theme.vars.palette.dpp.neutral,
             color: theme.vars.palette.text.disabled,
+          },
+          // A loading one is busy, not unavailable (the design has no loading
+          // state): it keeps its fill, and a spinner takes the label's place.
+          '&.MuiButton-loading': {
+            backgroundColor: 'var(--variant-containedBg)',
+            color: 'transparent',
+            '& .MuiButton-loadingIndicator': {
+              color: 'var(--variant-containedColor)',
+            },
           },
         }),
       },

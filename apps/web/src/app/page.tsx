@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-/** Until the signed-in app exists, the home page is the System status page. */
+/** The home page is the Dashboard (signed out, the route guard sends you to sign-in first). */
 export default function Home() {
-  redirect('/status');
+  redirect('/dashboard');
 }

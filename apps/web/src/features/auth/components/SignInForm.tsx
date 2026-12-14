@@ -1,0 +1,252 @@
+'use client';
+
+import AccessTimeOutlined from '@mui/icons-material/AccessTimeOutlined';
+import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
+import LockOutlined from '@mui/icons-material/LockOutlined';
+import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
+import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import OutlinedInput from '@mui/material/OutlinedInput';
+import Typography from '@mui/material/Typography';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { type FormEvent, Suspense, useEffect, useState } from 'react';
+import { describedBy, FormField } from '@/components/form/FormField';
+import { ApiError } from '@/lib/api/client';
+import { useSignIn } from '../session';
+import { STACKED } from './SignInHero';
+
+/** Sign-in inputs are taller than the back office's (48 vs 44) and use 15px text. */
+const SIGN_IN_INPUT = {
+  '& .MuiOutlinedInput-input': { height: 48, px: '14px', fontSize: 15 },
+} as const;
+
+/** The design's sign-in states, plus "failed" for an answer it didn't plan (500, offline). */
+type Failure = 'wrong-credentials' | 'too-many-attempts' | 'failed' | null;
+
+function failureOf(error: unknown): Failure {
+  if (!error) return null;
+  if (error instanceof ApiError) {
+    if (error.status === 401) return 'wrong-credentials';
+    if (error.status === 429) return 'too-many-attempts';
+    if (error.status === 400) return null; // shown under the fields
+  }
+  return 'failed';
+}
+
+/** The right half of the sign-in page. On success, opens the Dashboard. */
+export function SignInForm() {
+  const router = useRouter();
+  const signIn = useSignIn();
+  const { reset } = signIn;
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const failure = failureOf(signIn.error);
+  const apiError = signIn.error instanceof ApiError ? signIn.error : null;
+  const emailError = apiError?.fieldError('email');
+  const passwordError = apiError?.fieldError('password');
+
+  // "Try again in a minute": the button comes back after one.
+  useEffect(() => {
+    if (failure !== 'too-many-attempts') return;
+    const timer = setTimeout(reset, 60_000);
+    return () => clearTimeout(timer);
+  }, [failure, reset]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    signIn.mutate(
+      { email: email.trim(), password },
+      { onSuccess: () => router.replace('/dashboard') },
+    );
+  };
+
+  return (
+    <Box
+      component="main"
+      sx={{
+        flex: '1 1 480px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        px: 6,
+        py: 12,
+        [STACKED]: { alignItems: 'flex-start', py: 8 },
+      }}
+    >
+      <Box
+        component="form"
+        noValidate
+        onSubmit={submit}
+        sx={{
+          width: '100%',
+          maxWidth: 400,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+        }}
+      >
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Typography variant="h1">Sign in</Typography>
+          <Typography
+            sx={{ fontSize: 15, lineHeight: '22px', color: 'text.secondary' }}
+          >
+            Use your work email to access the back office.
+          </Typography>
+        </Box>
+
+        {failure === 'wrong-credentials' && (
+          <Alert
+            severity="error"
+            icon={<ErrorOutlineOutlined fontSize="inherit" />}
+          >
+            Email or password is incorrect.
+          </Alert>
+        )}
+        {failure === 'too-many-attempts' && (
+          <Alert
+            severity="warning"
+            icon={<AccessTimeOutlined fontSize="inherit" />}
+          >
+            Too many sign-in attempts. Try again in a minute.
+          </Alert>
+        )}
+        {failure === 'failed' && (
+          <Alert
+            severity="error"
+            icon={<ErrorOutlineOutlined fontSize="inherit" />}
+          >
+            Couldn’t sign in: the server didn’t answer. Try again in a moment.
+          </Alert>
+        )}
+        {signIn.isIdle && (
+          // Reads the URL, which isn't known while the page is prerendered.
+          <Suspense fallback={null}>
+            <SessionEndedNotice />
+          </Suspense>
+        )}
+
+        <FormField id="email" label="Email" error={emailError} gap={2}>
+          <OutlinedInput
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            inputProps={{
+              'aria-describedby': describedBy('email', emailError),
+            }}
+            sx={SIGN_IN_INPUT}
+          />
+        </FormField>
+
+        <FormField id="password" label="Password" error={passwordError} gap={2}>
+          <OutlinedInput
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            // A wrong password marks this field only: the email isn't called wrong.
+            error={Boolean(passwordError) || failure === 'wrong-credentials'}
+            inputProps={{
+              'aria-describedby': describedBy('password', passwordError),
+            }}
+            sx={{ ...SIGN_IN_INPUT, pr: '2px' }}
+            endAdornment={
+              <InputAdornment position="end">
+                <IconButton
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((shown) => !shown)}
+                  size="large"
+                  sx={{ color: 'text.secondary' }}
+                >
+                  {showPassword ? (
+                    <VisibilityOffOutlined />
+                  ) : (
+                    <VisibilityOutlined />
+                  )}
+                </IconButton>
+              </InputAdornment>
+            }
+          />
+        </FormField>
+
+        <Typography
+          sx={{
+            mt: -2,
+            fontSize: 13,
+            lineHeight: '20px',
+            color: 'text.secondary',
+          }}
+        >
+          Forgot your password? Ask an administrator to reset it.
+        </Typography>
+
+        <Button
+          type="submit"
+          fullWidth
+          loading={signIn.isPending}
+          disabled={failure === 'too-many-attempts'}
+          sx={{ minHeight: 48, fontSize: 15, fontWeight: 600 }}
+        >
+          Sign in
+        </Button>
+
+        <Box
+          sx={{
+            display: 'flex',
+            gap: 3,
+            px: 4,
+            py: 3.5,
+            borderRadius: '10px',
+            bgcolor: 'background.paper',
+            border: 1,
+            borderColor: 'divider',
+            fontSize: 13,
+            lineHeight: '20px',
+            color: 'dpp.textBody',
+          }}
+        >
+          <VerifiedUserOutlined
+            sx={{ fontSize: 20, mt: '1px', color: 'text.primary' }}
+          />
+          <span>
+            Access is role-based. <RoleWord>Administrators</RoleWord> manage
+            users and settings; <RoleWord>Editors</RoleWord> create and publish
+            product passports.
+          </span>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+function RoleWord({ children }: { children: string }) {
+  return (
+    <Box component="strong" sx={{ fontWeight: 600, color: 'text.primary' }}>
+      {children}
+    </Box>
+  );
+}
+
+/** "Your session ended": shown when the app sent the user here because their session ran out. */
+function SessionEndedNotice() {
+  const reason = useSearchParams().get('reason');
+  if (reason !== 'session-ended') return null;
+  return (
+    <Alert
+      severity="info"
+      role="status"
+      icon={<LockOutlined fontSize="inherit" />}
+    >
+      Your session ended. Sign in again.
+    </Alert>
+  );
+}
