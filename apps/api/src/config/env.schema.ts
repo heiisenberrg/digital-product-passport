@@ -11,6 +11,15 @@ export const envSchema = z.object({
     .default('development'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /**
+   * The web app's origin as the browser sees it, e.g. "http://localhost:3000".
+   * Requests that change data are accepted from this origin (CSRF check).
+   */
+  APP_ORIGIN: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
+  /** How much the API logs. "silent" turns logging off (the tests use it). */
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+    .default('info'),
 });
 
 /** The validated config's type, inferred from the schema so the two can never drift apart. */

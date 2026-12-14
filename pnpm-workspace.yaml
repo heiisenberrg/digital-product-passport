@@ -2,6 +2,8 @@ packages:
   - "apps/*"
 # Install scripts we have checked and don't need (the packages work without them).
 ignoredBuiltDependencies:
+  # Swagger UI's install-time usage telemetry: never needed.
+  - "@scarf/scarf"
   - esbuild
   - sharp
   - unrs-resolver

@@ -1,6 +1,11 @@
-import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { validateEnv } from './config/env.schema.js';
+import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { LoggerModule } from 'nestjs-pino';
+import { ErrorResponseFilter } from './common/http/error-response.filter.js';
+import { RequestValidationException } from './common/http/request-validation.exception.js';
+import { type Env, validateEnv } from './config/env.schema.js';
+import { loggerConfig } from './config/logger.config.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -13,8 +18,29 @@ import { PrismaModule } from './prisma/prisma.module.js';
       cache: true,
       validate: validateEnv,
     }),
+    // One JSON log line per request, with a request id (see logger.config.ts).
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        loggerConfig({
+          NODE_ENV: config.get('NODE_ENV', { infer: true }),
+          LOG_LEVEL: config.get('LOG_LEVEL', { infer: true }),
+        }),
+    }),
     PrismaModule,
     HealthModule,
+  ],
+  providers: [
+    // Every body, query and param declared with `{ schema }` is checked against its Zod
+    // schema before the handler runs. A mismatch becomes a 400 with one error per field.
+    {
+      provide: APP_PIPE,
+      useValue: new StandardSchemaValidationPipe({
+        exceptionFactory: (issues) => new RequestValidationException(issues),
+      }),
+    },
+    // Every error leaves the API as RFC 9457 problem+json.
+    { provide: APP_FILTER, useClass: ErrorResponseFilter },
   ],
 })
 export class AppModule {}

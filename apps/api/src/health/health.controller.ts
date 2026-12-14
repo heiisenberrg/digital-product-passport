@@ -1,22 +1,32 @@
+import { Controller, Get, HttpStatus, Logger, Res } from '@nestjs/common';
 import {
-  Controller,
-  Get,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+  ApiOkResponse,
+  ApiOperation,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { Response } from 'express';
+import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-export interface HealthStatus {
-  status: 'ok' | 'error';
-  database: 'up' | 'down';
-}
+export const healthStatusSchema = z
+  .object({
+    status: z.enum(['ok', 'error']),
+    database: z.enum(['up', 'down']),
+  })
+  .meta({ id: 'HealthStatus' });
+
+export type HealthStatus = z.infer<typeof healthStatusSchema>;
 
 /**
  * GET /health: is the API alive, and can it reach the database?
  *
- * Docker (web waits for api to be healthy) and hosting platforms call this.
- * They read the HTTP status code: 200 = healthy, 503 = unhealthy.
+ * Docker (web waits for api to be healthy), hosting platforms and the web app's
+ * System status page call this. They read the HTTP status code: 200 = healthy,
+ * 503 = unhealthy. The body has the same shape either way, so the status page can
+ * tell "API up, database down" apart from "API unreachable".
  */
+@ApiTags('Health')
 @Controller('health')
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);
@@ -24,14 +34,25 @@ export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  async check(): Promise<HealthStatus> {
+  @ApiOperation({ summary: 'Check that the API and its database are up' })
+  @ApiOkResponse({
+    description: 'API and database are up.',
+    standardSchema: healthStatusSchema,
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The API is up but cannot reach the database.',
+    standardSchema: healthStatusSchema,
+  })
+  async check(
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<HealthStatus> {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       return { status: 'ok', database: 'up' };
     } catch (error) {
       this.logger.warn(`Database health check failed: ${describeError(error)}`);
-      const body: HealthStatus = { status: 'error', database: 'down' };
-      throw new ServiceUnavailableException(body);
+      response.status(HttpStatus.SERVICE_UNAVAILABLE);
+      return { status: 'error', database: 'down' };
     }
   }
 }
