@@ -44,6 +44,15 @@ export const IMAGE_UPLOAD: UploadRule = {
   sizeMessage: 'Images can be up to 5 MB.',
 };
 
+/** Certificates and product documents. */
+export const PDF_UPLOAD: UploadRule = {
+  contentTypes: ['application/pdf'],
+  maxBytes: 20 * MB,
+  keyPrefix: 'pdfs',
+  typeMessage: 'Only PDF files are accepted.',
+  sizeMessage: 'PDFs can be up to 20 MB.',
+};
+
 const UPLOAD_RULE = 'dpp:upload-rule';
 
 /**
@@ -94,6 +103,19 @@ export function parseUpload<T>(
     issues.unshift({ path: ['file'], message: 'Choose a file to upload.' });
   }
   if (!file || !parsed.success) throw new RequestValidationException(issues);
+  return { upload: file, fields: parsed.data };
+}
+
+/** As `parseUpload`, for routes where sending a file is optional (an edit). */
+export function parseOptionalUpload<T>(
+  file: StoredUpload | undefined,
+  body: unknown,
+  fields: z.ZodType<T>,
+): { upload: StoredUpload | undefined; fields: T } {
+  const parsed = fields.safeParse(body ?? {});
+  if (!parsed.success) {
+    throw new RequestValidationException([...parsed.error.issues]);
+  }
   return { upload: file, fields: parsed.data };
 }
 

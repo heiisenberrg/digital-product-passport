@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/authenticated-user.js';
+import { isoDay, toDate } from '../common/dates.js';
 import {
   BusinessRuleError,
   DuplicateError,
@@ -279,15 +280,6 @@ function tidy(text: string): string {
 /** Blank text means "not set". */
 function blankToNull(text: string | null | undefined): string | null {
   return text ? text : null;
-}
-
-/** "2026-09-14" → that day at 00:00 UTC, which a Postgres DATE stores as 2026-09-14. */
-function toDate(day: string | null): Date | null {
-  return day === null ? null : new Date(`${day}T00:00:00.000Z`);
-}
-
-function isoDay(date: Date | null): string | null {
-  return date ? date.toISOString().slice(0, 10) : null;
 }
 
 function fieldRule(path: string, message: string): BusinessRuleError {

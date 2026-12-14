@@ -189,6 +189,7 @@ model Product {
   materials      Material[]
   sustainability ProductSustainability?
   images         ProductImage[]
+  certifications Certification[]
 
   /// One live product per SKU and serial number in an organization.
   @@unique([organizationId, sku, serialNumber], where: { deletedAt: null })
@@ -259,9 +260,10 @@ model File {
   uploadedById   String   @map("uploaded_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  uploadedBy    User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
-  productImages ProductImage[]
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  uploadedBy     User            @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  productImages  ProductImage[]
+  certifications Certification[]
 
   @@index([organizationId])
   @@map("files")
@@ -298,4 +300,29 @@ model ProductImage {
   @@unique([productId, sortOrder])
   @@index([fileId])
   @@map("product_images")
+}
+
+/// A certificate the product holds, shown on the passport with its PDF. An
+/// expired one stays listed, marked Expired.
+model Certification {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId        String    @map("product_id") @db.Uuid
+  /// e.g. "Global Recycled Standard (GRS)".
+  name             String
+  /// The body that issued it, e.g. "Textile Exchange".
+  issuingAuthority String    @map("issuing_authority")
+  issueDate        DateTime  @map("issue_date") @db.Date
+  /// Optional: some certificates don't expire. After the issue date (a CHECK).
+  expiryDate       DateTime? @map("expiry_date") @db.Date
+  /// The certificate itself, a PDF.
+  fileId           String    @map("file_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  file    File    @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([productId])
+  @@index([fileId])
+  @@map("certifications")
 }
