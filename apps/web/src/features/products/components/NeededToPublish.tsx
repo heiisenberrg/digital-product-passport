@@ -1,0 +1,29 @@
+import Box from '@mui/material/Box';
+import type { ReactNode } from 'react';
+
+/** A label with the design's grey "Needed to publish" tag after it. */
+export function NeededToPublish({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {children}
+      {/* A space, or the label reads "Production dateNeeded to publish". */}{' '}
+      <Box
+        component="span"
+        sx={{
+          ml: '2px',
+          px: '6px',
+          py: '1px',
+          borderRadius: '4px',
+          bgcolor: 'dpp.neutral',
+          color: 'text.secondary',
+          fontSize: 11,
+          fontWeight: 600,
+          verticalAlign: '1px',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        Needed to publish
+      </Box>
+    </>
+  );
+}

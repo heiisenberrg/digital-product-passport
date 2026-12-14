@@ -16,6 +16,8 @@ import { type Product, useProduct } from '../api';
 import { type EditorSection, ProductEditorHeader } from './ProductEditorHeader';
 import { PassportStatusCard } from './PassportStatusCard';
 import { ProductGeneralForm } from './ProductGeneralForm';
+import { MaterialsSection } from './MaterialsForm';
+import { SustainabilitySection } from './SustainabilityForm';
 
 /** /products/new: the General information form, empty. */
 export function NewProductView() {
@@ -29,7 +31,7 @@ export function NewProductView() {
   );
 }
 
-/** /products/{id}/edit: one product's General information. */
+/** /products/{id}/edit, /materials, /sustainability: one tab of a product. */
 export function EditProductView({ section }: { section: EditorSection }) {
   const { id } = useParams<{ id: string }>();
   const product = useProduct(id);
@@ -61,7 +63,15 @@ function Editor({
       <ProductEditorHeader mode="edit" product={product} section={section} />
       <EditorColumns rail={<PassportStatusCard product={product} />}>
         {/* Keyed by product: opening another product starts from its saved values. */}
-        <ProductGeneralForm key={product.id} product={product} />
+        {section === 'general' && (
+          <ProductGeneralForm key={product.id} product={product} />
+        )}
+        {section === 'materials' && (
+          <MaterialsSection key={product.id} product={product} />
+        )}
+        {section === 'sustainability' && (
+          <SustainabilitySection key={product.id} product={product} />
+        )}
       </EditorColumns>
     </Stack>
   );

@@ -198,6 +198,51 @@ export interface paths {
         patch: operations["Products_update"];
         trace?: never;
     };
+    "/products/{id}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a product’s materials */
+        get: operations["Materials_list"];
+        /**
+         * Replace a product’s materials
+         * @description Saves the whole list in the order sent; materials left out are removed. Materials are optional, but together they can’t total more than 100% (422); publishing needs exactly 100% when there are any. 422 also when a country isn’t in GET /countries.
+         */
+        put: operations["Materials_replace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/sustainability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a product’s sustainability figures
+         * @description Every figure is null until it is first saved.
+         */
+        get: operations["Sustainability_get"];
+        /**
+         * Save a product’s sustainability figures
+         * @description All five, null for one not known yet: a draft can save some of them, and publishing needs all five.
+         */
+        put: operations["Sustainability_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -404,6 +449,76 @@ export interface components {
              * @example PT
              */
             originCountryCode?: string | null;
+        };
+        MaterialList: {
+            /** @description In the editor’s order. */
+            data: components["schemas"]["Material"][];
+        };
+        Material: {
+            /** Format: uuid */
+            id: string;
+            /** @example Recycled polyamide (face fabric) */
+            name: string;
+            /** @example 62 */
+            percentage: number;
+            originCountry: components["schemas"]["Country"] | null;
+            isRecyclable: boolean;
+        };
+        ReplaceMaterialsRequest: {
+            /** @description Replaces the saved list. Together they can’t total more than 100%. An empty list removes them all. */
+            materials: components["schemas"]["MaterialInput"][];
+        };
+        MaterialInput: {
+            /**
+             * @description Shown on the passport exactly as written.
+             * @example Recycled polyamide (face fabric)
+             */
+            name: string;
+            /**
+             * @description The product’s share made of this material, up to 2 decimals.
+             * @example 62
+             */
+            percentage: number;
+            /**
+             * @description ISO 3166-1 code from GET /countries.
+             * @example TW
+             */
+            originCountryCode: string | null;
+            isRecyclable: boolean;
+        };
+        Sustainability: {
+            /** @example 14.2 */
+            carbonFootprintKgCo2e: number | null;
+            /** @example 86 */
+            waterConsumptionLiters: number | null;
+            /** @example 76 */
+            recycledContentPct: number | null;
+            /** @example 8.4 */
+            repairabilityScore: number | null;
+            isRecyclable: boolean | null;
+        };
+        SaveSustainabilityRequest: {
+            /**
+             * @description kg CO₂e over the product’s life.
+             * @example 14.2
+             */
+            carbonFootprintKgCo2e: number | null;
+            /**
+             * @description Litres used to make the product.
+             * @example 86
+             */
+            waterConsumptionLiters: number | null;
+            /**
+             * @description Share of recycled material, 0–100.
+             * @example 76
+             */
+            recycledContentPct: number | null;
+            /**
+             * @description 0–10, one decimal.
+             * @example 8.4
+             */
+            repairabilityScore: number | null;
+            isRecyclable: boolean | null;
         };
         HealthStatus: {
             /** @enum {string} */
@@ -1039,6 +1154,215 @@ export interface operations {
             };
             /** @description Breaks a business rule: `errors` lists the fields at fault. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Materials_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialList"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Materials_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceMaterialsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialList"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Sustainability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sustainability"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Sustainability_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSustainabilityRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sustainability"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -15,17 +15,11 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
+import { useLeaveWarning } from '@/components/form/useLeaveWarning';
 import { useCurrentUser } from '@/features/auth/session';
 import { useCategories } from '@/features/categories/api';
 import { useCountries } from '@/features/countries/api';
@@ -37,6 +31,7 @@ import {
   useUpdateProduct,
 } from '../api';
 import { DeleteProductDialog } from './DeleteProductDialog';
+import { NeededToPublish } from './NeededToPublish';
 
 /** The form's values, all text: '' means "not set". */
 interface Values {
@@ -97,13 +92,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
     (field) => values[field] !== baseline[field],
   );
 
-  // Leaving the page (reload, close, another site) with unsaved changes asks first.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useLeaveWarning(dirty);
 
   const set = (field: Field) => (value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -604,32 +593,6 @@ function Section({
     >
       {children}
     </Card>
-  );
-}
-
-/** A label with the design's grey "Needed to publish" tag after it. */
-function NeededToPublish({ children }: { children: ReactNode }) {
-  return (
-    <>
-      {children}
-      {/* A space, or the label reads "Production dateNeeded to publish". */}{' '}
-      <Box
-        component="span"
-        sx={{
-          ml: '2px',
-          px: '6px',
-          py: '1px',
-          borderRadius: '4px',
-          bgcolor: 'dpp.neutral',
-          color: 'text.secondary',
-          fontSize: 11,
-          fontWeight: 600,
-          verticalAlign: '1px',
-        }}
-      >
-        Needed to publish
-      </Box>
-    </>
   );
 }
 

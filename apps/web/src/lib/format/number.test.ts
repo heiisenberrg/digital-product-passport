@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { formatNumber, hasAtMostDecimals, parseDecimal } from './number';
+
+describe('parseDecimal', () => {
+  it('reads a point or a comma as the decimal separator', () => {
+    expect(parseDecimal('14.2')).toBe(14.2);
+    expect(parseDecimal('14,2')).toBe(14.2);
+    expect(parseDecimal(' 86 ')).toBe(86);
+    expect(parseDecimal('.5')).toBe(0.5);
+  });
+
+  it('treats blank as not entered', () => {
+    expect(parseDecimal('')).toBeNull();
+    expect(parseDecimal('   ')).toBeNull();
+  });
+
+  it('flags text that is not a number', () => {
+    expect(parseDecimal('12%')).toBeNaN();
+    expect(parseDecimal('1.2.3')).toBeNaN();
+    expect(parseDecimal('abc')).toBeNaN();
+  });
+});
+
+describe('hasAtMostDecimals', () => {
+  it('counts decimals without float noise', () => {
+    expect(hasAtMostDecimals(12.25, 2)).toBe(true);
+    expect(hasAtMostDecimals(0.1 + 0.2, 2)).toBe(true);
+    expect(hasAtMostDecimals(12.255, 2)).toBe(false);
+    expect(hasAtMostDecimals(8.45, 1)).toBe(false);
+  });
+});
+
+describe('formatNumber', () => {
+  it('groups thousands and keeps up to two decimals', () => {
+    expect(formatNumber(14.2)).toBe('14.2');
+    expect(formatNumber(86)).toBe('86');
+    expect(formatNumber(1234.5)).toBe('1,234.5');
+  });
+});

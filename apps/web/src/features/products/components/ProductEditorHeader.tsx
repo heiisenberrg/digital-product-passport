@@ -19,6 +19,8 @@ import type { Product } from '../api';
  */
 const SECTIONS = [
   { key: 'general', label: 'General information', path: '/edit' },
+  { key: 'materials', label: 'Materials', path: '/materials' },
+  { key: 'sustainability', label: 'Sustainability', path: '/sustainability' },
 ] as const;
 export type EditorSection = (typeof SECTIONS)[number]['key'];
 
