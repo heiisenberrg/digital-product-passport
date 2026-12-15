@@ -36,6 +36,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useCurrentUser } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { formatDayMonth } from '@/lib/format/date';
+import { countOf } from '@/lib/format/number';
 import { fileSrc, type ProductSummary, useProducts } from '../api';
 import { DeleteProductDialog } from './DeleteProductDialog';
 import { QrCodeDialog, QrCodeImage, type QrSubject } from './QrCodeDialog';
@@ -88,7 +89,7 @@ export function ProductsView() {
             all.length === 0 ? (
               '0 products'
             ) : (
-              `${count(all.length, 'product')} · ${published} published · ${count(all.length - published, 'draft')}`
+              `${countOf(all.length, 'product')} · ${published} published · ${countOf(all.length - published, 'draft')}`
             )
           ) : (
             <Skeleton width={280} />
@@ -273,9 +274,6 @@ function sorter({ key, direction }: NonNullable<Sort>) {
 }
 
 /** "8 products", "1 draft". */
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`;
-}
 
 /** "Apparel · Portugal"; an archived category says so. */
 function placeOf(product: ProductSummary): string {

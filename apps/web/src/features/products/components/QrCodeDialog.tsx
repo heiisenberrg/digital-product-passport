@@ -61,8 +61,6 @@ export function QrCodeDialog({
   onClose: () => void;
   product: QrSubject;
 }) {
-  const labelId = useId();
-  const { passport } = product;
   return (
     <AppDialog
       open={open}
@@ -112,55 +110,73 @@ export function QrCodeDialog({
         >
           <QrCodeImage productId={product.id} size={220} />
         </Box>
-        <Box
-          sx={{
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 1.5,
-          }}
-        >
-          <Typography
-            id={labelId}
-            sx={{ fontSize: 13, fontWeight: 500, color: 'dpp.textBody' }}
-          >
-            Passport link
-          </Typography>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2,
-              minHeight: 44,
-              pl: 3,
-              pr: 1,
-              border: 1,
-              borderColor: 'dpp.inputBorder',
-              borderRadius: '8px',
-              bgcolor: 'dpp.surfaceMuted',
-            }}
-          >
-            <Link
-              aria-describedby={labelId}
-              href={passport.url}
-              target="_blank"
-              rel="noopener"
-              variant="mono"
-              color="inherit"
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                py: 2,
-                fontSize: 12,
-                wordBreak: 'break-all',
-              }}
-            >
-              {withoutScheme(passport.url)}
-            </Link>
-            <CopyButton value={passport.url} label="Copy passport link" />
-          </Box>
-        </Box>
+        <PassportLinkField url={product.passport.url} />
       </Box>
     </AppDialog>
+  );
+}
+
+/**
+ * "Passport link": the public page's address, to open or copy. Wraps by
+ * default; `singleLine` cuts it short with an ellipsis instead.
+ */
+export function PassportLinkField({
+  url,
+  singleLine = false,
+}: {
+  url: string;
+  singleLine?: boolean;
+}) {
+  const labelId = useId();
+  return (
+    <Box
+      sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 1.5 }}
+    >
+      <Typography
+        id={labelId}
+        sx={{ fontSize: 13, fontWeight: 500, color: 'dpp.textBody' }}
+      >
+        Passport link
+      </Typography>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+          minHeight: 44,
+          pl: 3,
+          pr: 1,
+          border: 1,
+          borderColor: 'dpp.inputBorder',
+          borderRadius: '8px',
+          bgcolor: 'dpp.surfaceMuted',
+        }}
+      >
+        <Link
+          aria-describedby={labelId}
+          href={url}
+          target="_blank"
+          rel="noopener"
+          variant="mono"
+          color="inherit"
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            py: 2,
+            fontSize: 12,
+            ...(singleLine
+              ? {
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }
+              : { wordBreak: 'break-all' }),
+          }}
+        >
+          {withoutScheme(url)}
+        </Link>
+        <CopyButton value={url} label="Copy passport link" />
+      </Box>
+    </Box>
   );
 }

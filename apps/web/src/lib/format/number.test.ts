@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countOf,
   formatFileSize,
   formatNumber,
   hasAtMostDecimals,
   parseDecimal,
 } from './number';
+
+describe('countOf', () => {
+  it('puts the noun in the plural except for one', () => {
+    expect(countOf(1, 'passport')).toBe('1 passport');
+    expect(countOf(0, 'passport')).toBe('0 passports');
+    expect(countOf(1284, 'product')).toBe('1,284 products');
+  });
+});
 
 describe('parseDecimal', () => {
   it('reads a point or a comma as the decimal separator', () => {

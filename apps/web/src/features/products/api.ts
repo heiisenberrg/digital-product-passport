@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { categoriesKey } from '@/features/categories/api';
+import { passportsRoot } from '@/features/passports/api';
 import { api, unwrap } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 
@@ -118,6 +119,7 @@ export function usePublish(id: string) {
       ),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: productListKey });
+      void queryClient.invalidateQueries({ queryKey: passportsRoot });
       // A refused publish changes no data, so its key stays: ask again.
       void queryClient.invalidateQueries({ queryKey: readinessRoot(id) });
       return queryClient.invalidateQueries({
@@ -172,6 +174,8 @@ export function useDeleteProduct() {
         refetchType: 'none',
       });
       void queryClient.invalidateQueries({ queryKey: categoriesKey });
+      // Its passport, if it had one, is now withdrawn.
+      void queryClient.invalidateQueries({ queryKey: passportsRoot });
       return queryClient.invalidateQueries({ queryKey: productListKey });
     },
   });

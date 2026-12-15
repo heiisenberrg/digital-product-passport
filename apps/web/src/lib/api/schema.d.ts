@@ -390,7 +390,7 @@ export interface paths {
         };
         /**
          * Get a product’s QR code
-         * @description The code of its passport, which never changes. 409 until the first publish.
+         * @description The code of its passport, which never changes. 409 until the first publish. A deleted product that was published keeps its code, for its withdrawn passport.
          */
         get: operations["QrCodes_product"];
         put?: never;
@@ -433,6 +433,26 @@ export interface paths {
          * @description What the code encodes: forwards to the passport page with ?src=qr. An unknown or withdrawn passport is the page’s to explain.
          */
         get: operations["QrCodes_scan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/passports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List passports
+         * @description Every passport the organization has published, withdrawn ones included (with why and when): active first, then the most recently published first.
+         */
+        get: operations["Passports_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1148,6 +1168,55 @@ export interface components {
             /** @description True to save it as a file named after the SKU, with the standard print margin; false to show it on screen. */
             download?: string;
         };
+        PassportList: {
+            /** @description The organization’s passports: active ones first, then withdrawn, each most recently published first. */
+            data: components["schemas"]["PassportListItem"][];
+        };
+        PassportListItem: {
+            /**
+             * Format: uuid
+             * @description The passport ID: permanent, in its link and QR code.
+             */
+            publicId: string;
+            /**
+             * @description The public page, PUBLIC_BASE_URL/passport/{publicId}.
+             * @example https://dpp.example.com/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            url: string;
+            status: components["schemas"]["PassportStatus"];
+            /**
+             * @description The latest published version, from 1.
+             * @example 3
+             */
+            version: number;
+            /** Format: date-time */
+            firstPublishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the latest version was published.
+             */
+            publishedAt: string;
+            /** @description Why and when it was withdrawn; null while ACTIVE. */
+            withdrawal: {
+                reason: components["schemas"]["WithdrawalReason"];
+                /** Format: date-time */
+                at: string;
+            } | null;
+            /** @description The product as it is now (deleted ones included), which may differ from its published version. */
+            product: {
+                /** Format: uuid */
+                id: string;
+                /** @example Arctic Trail Shell Jacket */
+                name: string;
+                /** @example NVK-JKT-2041 */
+                sku: string;
+            };
+        };
+        /**
+         * @description PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing.
+         * @enum {string}
+         */
+        WithdrawalReason: "PRODUCT_DELETED" | "UNPUBLISHED";
         ProductList: {
             /** @description The organization’s products, most recently updated first. */
             data: components["schemas"]["ProductSummary"][];
@@ -2650,6 +2719,34 @@ export interface operations {
             };
             /** @description Invalid input: `errors` lists each field at fault. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Passports_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassportList"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

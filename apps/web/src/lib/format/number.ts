@@ -16,6 +16,11 @@ export function hasAtMostDecimals(value: number, places: number): boolean {
   return Math.abs(scaled - Math.round(scaled)) < 1e-6;
 }
 
+/** A count with its noun: "1 product", "33 passports", "0 drafts". */
+export function countOf(n: number, noun: string): string {
+  return `${formatNumber(n)} ${noun}${n === 1 ? '' : 's'}`;
+}
+
 /** 14.2 → "14.2", 86 → "86", 1234.5 → "1,234.5". */
 export function formatNumber(value: number): string {
   return value.toLocaleString('en', { maximumFractionDigits: 2 });

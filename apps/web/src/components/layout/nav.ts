@@ -1,4 +1,5 @@
 import BusinessOutlined from '@mui/icons-material/BusinessOutlined';
+import ContactPageOutlined from '@mui/icons-material/ContactPageOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
@@ -24,7 +25,8 @@ export interface NavGroup {
 /**
  * The sidebar's links. Each page adds its item here when it lands: Product
  * Passports and Analytics under Workspace; Users, Categories and
- * Organization under Administration; Settings under Account.
+ * Organization under Administration; Settings under Account. Analytics is
+ * still to come.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -32,6 +34,11 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Dashboard', href: '/dashboard', icon: DashboardOutlined },
       { label: 'Products', href: '/products', icon: Inventory2Outlined },
+      {
+        label: 'Product Passports',
+        href: '/passports',
+        icon: ContactPageOutlined,
+      },
     ],
   },
   {
