@@ -159,6 +159,16 @@ export const publicPassportSchema = z
           .describe(
             'The day of the first publish where the organization is (its timezone).',
           ),
+        qrCode: z
+          .string()
+          .describe(
+            'The QR code (SVG), relative to the API’s base URL: ' +
+              '/passport/{publicId}/qr on the public page, /products/{id}/qr ' +
+              '(signed in) in a preview.',
+          )
+          .meta({
+            example: '/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7/qr',
+          }),
         verification: z
           .object({
             verified: z

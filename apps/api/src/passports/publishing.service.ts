@@ -79,6 +79,7 @@ export class PublishingService {
                 organization.timezone,
                 passport.firstPublishedAt,
               ),
+              qrCode: `/products/${productId}/qr`,
               verification: null,
             }
           : null,

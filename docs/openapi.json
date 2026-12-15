@@ -1588,6 +1588,239 @@
         ]
       }
     },
+    "/products/{id}/qr": {
+      "get": {
+        "description": "The code of its passport, which never changes. 409 until the first publish.",
+        "operationId": "QrCodes_product",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "download",
+            "required": false,
+            "in": "query",
+            "description": "Default false. True saves it as \"{SKU}-qr.{format}\" with the standard print margin.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "format",
+            "required": false,
+            "in": "query",
+            "description": "Default svg. SVG scales for print; PNG is 1024 px square.",
+            "schema": {
+              "enum": [
+                "svg",
+                "png"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The QR code.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already exists, or clashes with its current state.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a product’s QR code",
+        "tags": [
+          "QR codes"
+        ]
+      }
+    },
+    "/passport/{publicId}/qr": {
+      "get": {
+        "description": "An SVG, for \"Scan to open this passport\".",
+        "operationId": "QrCodes_passport",
+        "parameters": [
+          {
+            "name": "publicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The QR code.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone: it existed but was withdrawn.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the QR code on a passport page",
+        "tags": [
+          "QR codes"
+        ]
+      }
+    },
+    "/q/{publicId}": {
+      "get": {
+        "description": "What the code encodes: forwards to the passport page with ?src=qr. An unknown or withdrawn passport is the page’s to explain.",
+        "operationId": "QrCodes_scan",
+        "parameters": [
+          {
+            "name": "publicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To /passport/{publicId}?src=qr."
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open a scanned QR code",
+        "tags": [
+          "QR codes"
+        ]
+      }
+    },
     "/products": {
       "get": {
         "description": "All of the organization’s products, most recently updated first. Deleted products are left out.",
@@ -4674,6 +4907,11 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
             "description": "The day of the first publish where the organization is (its timezone)."
           },
+          "qrCode": {
+            "type": "string",
+            "description": "The QR code (SVG), relative to the API’s base URL: /passport/{publicId}/qr on the public page, /products/{id}/qr (signed in) in a preview.",
+            "example": "/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7/qr"
+          },
           "verification": {
             "nullable": true,
             "description": "Null in a preview: the saved changes aren’t a version.",
@@ -4703,6 +4941,7 @@
           "firstPublishedAt",
           "publishedAt",
           "createdOn",
+          "qrCode",
           "verification"
         ],
         "additionalProperties": false
@@ -4835,6 +5074,24 @@
           "passport"
         ],
         "additionalProperties": false
+      },
+      "QrCodeQuery": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "default": "svg",
+            "description": "SVG scales for print; PNG is 1024 px square.",
+            "type": "string",
+            "enum": [
+              "svg",
+              "png"
+            ]
+          },
+          "download": {
+            "description": "True to save it as a file named after the SKU, with the standard print margin; false to show it on screen.",
+            "type": "string"
+          }
+        }
       },
       "ProductList": {
         "type": "object",

@@ -80,6 +80,7 @@ export class PublicPassportsService {
       passport: {
         ...brief,
         createdOn: dayIn(timeZone, row.firstPublishedAt),
+        qrCode: `/passport/${publicId}/qr`,
         verification: {
           verified: contentHash(snapshot) === version.contentHash,
           contentHash: version.contentHash,
