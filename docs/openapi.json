@@ -1160,6 +1160,232 @@
         ]
       }
     },
+    "/products/{id}/readiness": {
+      "get": {
+        "description": "The same checks POST /products/{id}/publish makes, on the saved data.",
+        "operationId": "Publishing_readiness",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishReadiness"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check what publishing still needs",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/products/{id}/preview": {
+      "get": {
+        "description": "The saved changes as the public passport would show them, before they are published and even when they can’t be yet. File links are for signed-in users.",
+        "operationId": "Publishing_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPassport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Preview the passport",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/products/{id}/publish": {
+      "post": {
+        "description": "Freezes the saved data as the passport’s next version and makes it public. The first publish creates the passport ID, which its link and QR code keep for good. 422 naming each missing field when it isn’t ready (GET /products/{id}/readiness says the same beforehand).",
+        "operationId": "Publishing_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportBrief"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Breaks a business rule: `errors` lists the fields at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Publish the product",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
     "/products": {
       "get": {
         "description": "All of the organization’s products, most recently updated first. Deleted products are left out.",
@@ -1456,7 +1682,7 @@
         ]
       },
       "delete": {
-        "description": "Administrators only. The product leaves the app and its SKU and serial number can be used again. 404 when it was already deleted.",
+        "description": "Administrators only. The product leaves the app and its SKU and serial number can be used again. Its passport, if published, is withdrawn: its link then says so. 404 when it was already deleted.",
         "operationId": "Products_delete",
         "parameters": [
           {
@@ -3712,6 +3938,620 @@
           }
         }
       },
+      "PublishReadiness": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "description": "True when POST /products/{id}/publish would succeed now."
+          },
+          "missing": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many required checks fail: \"3 things needed to publish\". Name, SKU, serial number and category are required to save, so they never do."
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "description",
+                    "productionDate",
+                    "originCountry"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "ok",
+              "missing"
+            ],
+            "additionalProperties": false,
+            "description": "Description, production date and country of origin."
+          },
+          "coverImage": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok"
+            ],
+            "additionalProperties": false
+          },
+          "sustainability": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "filled": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many of the five figures are filled in."
+              }
+            },
+            "required": [
+              "ok",
+              "filled"
+            ],
+            "additionalProperties": false
+          },
+          "materials": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "totalPercent": {
+                "type": "number",
+                "example": 92
+              }
+            },
+            "required": [
+              "ok",
+              "count",
+              "totalPercent"
+            ],
+            "additionalProperties": false,
+            "description": "Optional, but when there are any they must total exactly 100%."
+          },
+          "certifications": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "expired": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count",
+              "expired"
+            ],
+            "additionalProperties": false,
+            "description": "Optional. Expired ones are published too, marked Expired."
+          },
+          "documents": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count"
+            ],
+            "additionalProperties": false,
+            "description": "Optional: up to 3."
+          },
+          "galleryImages": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count"
+            ],
+            "additionalProperties": false,
+            "description": "Optional."
+          }
+        },
+        "required": [
+          "ready",
+          "missing",
+          "details",
+          "coverImage",
+          "sustainability",
+          "materials",
+          "certifications",
+          "documents",
+          "galleryImages"
+        ],
+        "additionalProperties": false
+      },
+      "PublicPassport": {
+        "type": "object",
+        "properties": {
+          "preview": {
+            "type": "boolean",
+            "description": "True for GET /products/{id}/preview: the saved changes, not a published version."
+          },
+          "organization": {
+            "$ref": "#/components/schemas/PassportOrganization"
+          },
+          "product": {
+            "$ref": "#/components/schemas/PassportProduct"
+          },
+          "coverImage": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PassportImage"
+              }
+            ]
+          },
+          "gallery": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportImage"
+            }
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportMaterial"
+            }
+          },
+          "sustainability": {
+            "$ref": "#/components/schemas/PassportSustainability"
+          },
+          "certifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportCertification"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportDocument"
+            },
+            "description": "User manual, warranty, technical datasheet: those present."
+          },
+          "passport": {
+            "$ref": "#/components/schemas/PassportRecord"
+          }
+        },
+        "required": [
+          "preview",
+          "organization",
+          "product",
+          "coverImage",
+          "gallery",
+          "materials",
+          "sustainability",
+          "certifications",
+          "documents",
+          "passport"
+        ],
+        "additionalProperties": false
+      },
+      "PassportOrganization": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Nordvik Outdoor"
+          },
+          "website": {
+            "nullable": true,
+            "type": "string"
+          },
+          "brandColor": {
+            "nullable": true,
+            "example": "#2F3281",
+            "type": "string"
+          },
+          "logo": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PassportImage"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "website",
+          "brandColor",
+          "logo"
+        ],
+        "additionalProperties": false,
+        "description": "As published: a new logo or colour shows once the product is published again."
+      },
+      "PassportImage": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Relative to the API’s base URL. In a preview, served to signed-in users only."
+          },
+          "altText": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "altText"
+        ],
+        "additionalProperties": false
+      },
+      "PassportProduct": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "example": "Apparel"
+          },
+          "productionDate": {
+            "nullable": true,
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "originCountry": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "sku",
+          "serialNumber",
+          "description",
+          "category",
+          "productionDate",
+          "originCountry"
+        ],
+        "additionalProperties": false
+      },
+      "PassportMaterial": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "percentage": {
+            "type": "number"
+          },
+          "originCountry": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "isRecyclable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "percentage",
+          "originCountry",
+          "isRecyclable"
+        ],
+        "additionalProperties": false
+      },
+      "PassportSustainability": {
+        "nullable": true,
+        "description": "Null when none of the five is filled in (only in a preview).",
+        "type": "object",
+        "properties": {
+          "carbonFootprintKgCo2e": {
+            "nullable": true,
+            "type": "number"
+          },
+          "waterConsumptionLiters": {
+            "nullable": true,
+            "type": "number"
+          },
+          "recycledContentPct": {
+            "nullable": true,
+            "type": "number"
+          },
+          "repairabilityScore": {
+            "nullable": true,
+            "type": "number"
+          },
+          "isRecyclable": {
+            "nullable": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "carbonFootprintKgCo2e",
+          "waterConsumptionLiters",
+          "recycledContentPct",
+          "repairabilityScore",
+          "isRecyclable"
+        ],
+        "additionalProperties": false
+      },
+      "PassportCertification": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "issuingAuthority": {
+            "type": "string"
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "expiryDate": {
+            "nullable": true,
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CertificationStatus"
+          },
+          "file": {
+            "$ref": "#/components/schemas/PassportFile"
+          }
+        },
+        "required": [
+          "name",
+          "issuingAuthority",
+          "issueDate",
+          "expiryDate",
+          "status",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "CertificationStatus": {
+        "type": "string",
+        "enum": [
+          "valid",
+          "expired"
+        ],
+        "description": "Expired once the expiry date has passed where the organization is. An expired certification stays on the passport, marked Expired."
+      },
+      "PassportFile": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Relative to the API’s base URL. In a preview, served to signed-in users only.",
+            "example": "/files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b"
+          },
+          "name": {
+            "type": "string",
+            "example": "warranty.pdf"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "application/pdf"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "example": 319488
+          }
+        },
+        "required": [
+          "url",
+          "name",
+          "contentType",
+          "sizeBytes"
+        ],
+        "additionalProperties": false
+      },
+      "PassportDocument": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "title": {
+            "type": "string"
+          },
+          "file": {
+            "$ref": "#/components/schemas/PassportFile"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "DocumentKind": {
+        "type": "string",
+        "enum": [
+          "user_manual",
+          "warranty",
+          "technical_datasheet"
+        ]
+      },
+      "PassportRecord": {
+        "nullable": true,
+        "description": "Null until the first publish (only in a preview).",
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The passport ID: permanent, in its link and QR code."
+          },
+          "url": {
+            "type": "string",
+            "description": "The public page, PUBLIC_BASE_URL/passport/{publicId}.",
+            "example": "https://dpp.example.com/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PassportStatus"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The latest published version, from 1.",
+            "example": 3
+          },
+          "firstPublishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When the latest version was published."
+          },
+          "verification": {
+            "nullable": true,
+            "description": "Null in a preview: the saved changes aren’t a version.",
+            "type": "object",
+            "properties": {
+              "verified": {
+                "type": "boolean",
+                "description": "The version’s content still hashes to the value saved when it was published."
+              },
+              "contentHash": {
+                "type": "string",
+                "example": "3f9a2c1e…"
+              }
+            },
+            "required": [
+              "verified",
+              "contentHash"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "publicId",
+          "url",
+          "status",
+          "version",
+          "firstPublishedAt",
+          "publishedAt",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "PassportStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "WITHDRAWN"
+        ],
+        "description": "WITHDRAWN once the product is deleted."
+      },
+      "PassportBrief": {
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The passport ID: permanent, in its link and QR code."
+          },
+          "url": {
+            "type": "string",
+            "description": "The public page, PUBLIC_BASE_URL/passport/{publicId}.",
+            "example": "https://dpp.example.com/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PassportStatus"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The latest published version, from 1.",
+            "example": 3
+          },
+          "firstPublishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When the latest version was published."
+          }
+        },
+        "required": [
+          "publicId",
+          "url",
+          "status",
+          "version",
+          "firstPublishedAt",
+          "publishedAt"
+        ],
+        "additionalProperties": false
+      },
       "ProductList": {
         "type": "object",
         "properties": {
@@ -3771,6 +4611,15 @@
               }
             ]
           },
+          "passport": {
+            "nullable": true,
+            "description": "Null until the first publish. Edits made since then aren’t on it until the product is published again.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PassportBrief"
+              }
+            ]
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -3786,6 +4635,7 @@
           "category",
           "originCountry",
           "coverImage",
+          "passport",
           "updatedAt"
         ],
         "additionalProperties": false
@@ -3939,6 +4789,15 @@
               }
             ]
           },
+          "passport": {
+            "nullable": true,
+            "description": "Null until the first publish. Edits made since then aren’t on it until the product is published again.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PassportBrief"
+              }
+            ]
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -3969,6 +4828,7 @@
           "category",
           "originCountry",
           "coverImage",
+          "passport",
           "updatedAt",
           "description",
           "productionDate",
@@ -4376,14 +5236,6 @@
         ],
         "additionalProperties": false
       },
-      "CertificationStatus": {
-        "type": "string",
-        "enum": [
-          "valid",
-          "expired"
-        ],
-        "description": "Expired once the expiry date has passed where the organization is. An expired certification stays on the passport, marked Expired."
-      },
       "ProductDocumentList": {
         "type": "object",
         "properties": {
@@ -4431,14 +5283,6 @@
           "file"
         ],
         "additionalProperties": false
-      },
-      "DocumentKind": {
-        "type": "string",
-        "enum": [
-          "user_manual",
-          "warranty",
-          "technical_datasheet"
-        ]
       },
       "UpdateDocumentRequest": {
         "type": "object",

@@ -91,6 +91,7 @@ describe('Products (e2e)', () => {
         category: { id: apparel.id, name: 'Apparel', archived: false },
         originCountry: { code: 'PT', name: 'Portugal' },
         coverImage: null,
+        passport: null,
         description: null,
         productionDate: '2026-09-14',
         createdAt: expect.any(String),
@@ -249,6 +250,7 @@ describe('Products (e2e)', () => {
         category: { id: apparel.id, name: 'Apparel', archived: false },
         originCountry: null,
         coverImage: null,
+        passport: null,
         updatedAt: expect.any(String),
       });
     });

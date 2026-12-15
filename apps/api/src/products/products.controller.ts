@@ -124,7 +124,8 @@ export class ProductsController {
     summary: 'Delete a product',
     description:
       'Administrators only. The product leaves the app and its SKU and serial ' +
-      'number can be used again. 404 when it was already deleted.',
+      'number can be used again. Its passport, if published, is withdrawn: ' +
+      'its link then says so. 404 when it was already deleted.',
   })
   @ApiNoContentResponse({ description: 'Deleted.' })
   @ApiErrorResponses(400, 401, 403, 404)

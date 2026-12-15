@@ -103,6 +103,36 @@ export const coverImageSchema = z
   })
   .meta({ id: 'CoverImage' });
 
+/** A published product's passport, in brief. */
+export const passportBriefSchema = z
+  .object({
+    publicId: z
+      .uuid()
+      .describe('The passport ID: permanent, in its link and QR code.'),
+    url: z
+      .string()
+      .describe('The public page, PUBLIC_BASE_URL/passport/{publicId}.')
+      .meta({
+        example:
+          'https://dpp.example.com/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      }),
+    status: z
+      .enum(['ACTIVE', 'WITHDRAWN'])
+      .describe('WITHDRAWN once the product is deleted.')
+      .meta({ id: 'PassportStatus' }),
+    version: z
+      .number()
+      .int()
+      .describe('The latest published version, from 1.')
+      .meta({ example: 3 }),
+    firstPublishedAt: z.iso.datetime(),
+    publishedAt: z.iso
+      .datetime()
+      .describe('When the latest version was published.'),
+  })
+  .meta({ id: 'PassportBrief' });
+export type PassportBrief = z.infer<typeof passportBriefSchema>;
+
 /** One row of the products list. */
 export const productSummarySchema = z
   .object({
@@ -116,6 +146,12 @@ export const productSummarySchema = z
     coverImage: coverImageSchema
       .nullable()
       .describe('Null until one is uploaded. Needed to publish.'),
+    passport: passportBriefSchema
+      .nullable()
+      .describe(
+        'Null until the first publish. Edits made since then aren’t on it ' +
+          'until the product is published again.',
+      ),
     updatedAt: z.iso.datetime(),
   })
   .meta({ id: 'ProductSummary' });

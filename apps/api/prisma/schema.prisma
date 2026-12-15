@@ -34,6 +34,7 @@ model Organization {
   users      User[]
   products   Product[]
   files      File[]     @relation("OrganizationFiles")
+  passports  Passport[]
 
   @@index([logoFileId])
   @@map("organizations")
@@ -104,6 +105,7 @@ model User {
   productsCreated      Product[]            @relation("ProductCreatedBy")
   productsUpdated      Product[]            @relation("ProductUpdatedBy")
   filesUploaded        File[]
+  passportVersions     PassportVersion[]
 
   /// "This organization's users", for the Users page.
   @@index([organizationId])
@@ -195,6 +197,7 @@ model Product {
   images         ProductImage[]
   certifications Certification[]
   documents      ProductDocument[]
+  passport       Passport?
 
   /// One live product per SKU and serial number in an organization.
   @@unique([organizationId, sku, serialNumber], where: { deletedAt: null })
@@ -361,4 +364,76 @@ model ProductDocument {
   @@unique([productId, kind])
   @@index([fileId])
   @@map("product_documents")
+}
+
+/// ACTIVE while the public page shows the passport. WITHDRAWN keeps the row,
+/// its public id and its versions, and the public page says it was withdrawn.
+enum PassportStatus {
+  ACTIVE
+  WITHDRAWN
+
+  @@map("passport_status")
+}
+
+enum WithdrawalReason {
+  /// The product was deleted.
+  PRODUCT_DELETED
+  /// Someone took the passport offline (a later feature).
+  UNPUBLISHED
+
+  @@map("withdrawal_reason")
+}
+
+/// A product's public passport, created by its first publish. Its public id is
+/// in the passport's link and QR code, so it never changes: publishing again
+/// adds a version. Never deleted: a deleted product's passport is withdrawn.
+model Passport {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String            @map("organization_id") @db.Uuid
+  productId        String            @unique @map("product_id") @db.Uuid
+  /// In the public link, /passport/{publicId}. Random, so links can't be guessed.
+  publicId         String            @unique @default(dbgenerated("gen_random_uuid()")) @map("public_id") @db.Uuid
+  status           PassportStatus    @default(ACTIVE)
+  /// Both set exactly when the passport is WITHDRAWN (a CHECK enforces it).
+  withdrawnAt      DateTime?         @map("withdrawn_at") @db.Timestamptz(6)
+  withdrawalReason WithdrawalReason? @map("withdrawal_reason")
+  /// The version the public page shows: the latest. Null only inside the
+  /// transaction that creates the passport and its first version.
+  currentVersionId String?           @unique @map("current_version_id") @db.Uuid
+  firstPublishedAt DateTime          @map("first_published_at") @db.Timestamptz(6)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  product        Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  currentVersion PassportVersion?  @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: Restrict)
+  versions       PassportVersion[] @relation("PassportVersions")
+
+  /// The Passports page and the dashboard's counts.
+  @@index([organizationId, status])
+  @@map("passports")
+}
+
+/// One publish: a frozen copy of the product as it was then. Rows are never
+/// changed or deleted, so any version can be shown and checked later.
+model PassportVersion {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  passportId    String   @map("passport_id") @db.Uuid
+  /// 1 for the first publish, then 2, 3, …
+  version       Int
+  /// What the passport shows, built by passport-snapshot.ts (schemaVersion 1).
+  snapshot      Json     @db.JsonB
+  /// Hex SHA-256 of the snapshot's canonical JSON: the public page recomputes
+  /// it to show "Verified".
+  contentHash   String   @map("content_hash") @db.Char(64)
+  publishedById String   @map("published_by") @db.Uuid
+  publishedAt   DateTime @default(now()) @map("published_at") @db.Timestamptz(6)
+
+  passport    Passport  @relation("PassportVersions", fields: [passportId], references: [id], onDelete: Restrict)
+  currentOf   Passport? @relation("CurrentVersion")
+  publishedBy User      @relation(fields: [publishedById], references: [id], onDelete: Restrict)
+
+  @@unique([passportId, version])
+  @@index([publishedById])
+  @@map("passport_versions")
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../auth/authenticated-user.js';
 import { isoDay, toDate } from '../common/dates.js';
 import {
@@ -6,15 +7,50 @@ import {
   DuplicateError,
   NotFoundError,
 } from '../common/errors/domain-errors.js';
+import type { Env } from '../config/env.schema.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateProductBody,
+  PassportBrief,
   ProductSummary,
   ProductView,
   UpdateProductBody,
 } from './products.schemas.js';
 import { fileUrl } from '../files/files.schemas.js';
+
+/** The passport columns a PassportBrief needs, for Prisma selects. */
+export const PASSPORT_BRIEF_FIELDS = {
+  publicId: true,
+  status: true,
+  firstPublishedAt: true,
+  currentVersion: { select: { version: true, publishedAt: true } },
+} as const satisfies Prisma.PassportSelect;
+
+type PassportBriefRow = Prisma.PassportGetPayload<{
+  select: typeof PASSPORT_BRIEF_FIELDS;
+}>;
+
+/** The public page of a passport: what its link and QR code lead to. */
+export function passportUrl(publicBaseUrl: string, publicId: string): string {
+  return `${publicBaseUrl}/passport/${publicId}`;
+}
+
+export function toPassportBrief(
+  row: PassportBriefRow,
+  publicBaseUrl: string,
+): PassportBrief | null {
+  // A passport row exists only with a version (both are made in one transaction).
+  if (!row.currentVersion) return null;
+  return {
+    publicId: row.publicId,
+    url: passportUrl(publicBaseUrl, row.publicId),
+    status: row.status,
+    version: row.currentVersion.version,
+    firstPublishedAt: row.firstPublishedAt.toISOString(),
+    publishedAt: row.currentVersion.publishedAt.toISOString(),
+  };
+}
 
 const SUMMARY_FIELDS = {
   id: true,
@@ -30,6 +66,7 @@ const SUMMARY_FIELDS = {
     select: { fileId: true, altText: true },
     take: 1,
   },
+  passport: { select: PASSPORT_BRIEF_FIELDS },
 } as const satisfies Prisma.ProductSelect;
 
 const PRODUCT_FIELDS = {
@@ -50,7 +87,14 @@ type ProductRow = Prisma.ProductGetPayload<{ select: typeof PRODUCT_FIELDS }>;
  */
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly publicBaseUrl: string;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    config: ConfigService<Env, true>,
+  ) {
+    this.publicBaseUrl = config.get('PUBLIC_BASE_URL', { infer: true });
+  }
 
   async list(organizationId: string): Promise<ProductSummary[]> {
     const rows = await this.prisma.product.findMany({
@@ -58,11 +102,11 @@ export class ProductsService {
       orderBy: [{ updatedAt: 'desc' }, { name: 'asc' }],
       select: SUMMARY_FIELDS,
     });
-    return rows.map(toSummary);
+    return rows.map((row) => toSummary(row, this.publicBaseUrl));
   }
 
   async get(organizationId: string, id: string): Promise<ProductView> {
-    return toView(await this.find(organizationId, id));
+    return toView(await this.find(organizationId, id), this.publicBaseUrl);
   }
 
   async create(user: AuthUser, body: CreateProductBody): Promise<ProductView> {
@@ -94,7 +138,7 @@ export class ProductsService {
         },
         select: PRODUCT_FIELDS,
       });
-      return toView(row);
+      return toView(row, this.publicBaseUrl);
     } catch (error) {
       throw identityTakenOr(error);
     }
@@ -109,7 +153,9 @@ export class ProductsService {
     const { organizationId } = user;
     const current = await this.find(organizationId, id);
     const changes = changedFields(current, body);
-    if (Object.keys(changes).length === 0) return toView(current);
+    if (Object.keys(changes).length === 0) {
+      return toView(current, this.publicBaseUrl);
+    }
 
     // A product keeps an archived category, but can't be moved into one.
     if (changes.categoryId !== undefined) {
@@ -133,7 +179,7 @@ export class ProductsService {
         data: { ...changes, updatedById: user.id },
         select: PRODUCT_FIELDS,
       });
-      return toView(row);
+      return toView(row, this.publicBaseUrl);
     } catch (error) {
       throw identityTakenOr(error);
     }
@@ -141,15 +187,26 @@ export class ProductsService {
 
   /**
    * Soft delete: the product disappears from the app, and its SKU and serial
-   * number can be used again. (Publishing, a later slice, adds withdrawing the
-   * product's passport to this, in the same transaction.)
+   * number can be used again. Its passport, if it has one, is withdrawn in the
+   * same transaction: its link then says the product was withdrawn.
    */
   async delete(user: AuthUser, id: string): Promise<void> {
-    const { count } = await this.prisma.product.updateMany({
-      where: { id, organizationId: user.organizationId, deletedAt: null },
-      data: { deletedAt: new Date(), updatedById: user.id },
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.product.updateMany({
+        where: { id, organizationId: user.organizationId, deletedAt: null },
+        data: { deletedAt: now, updatedById: user.id },
+      });
+      if (count === 0) throw new NotFoundError('Product');
+      await tx.passport.updateMany({
+        where: { productId: id, status: 'ACTIVE' },
+        data: {
+          status: 'WITHDRAWN',
+          withdrawnAt: now,
+          withdrawalReason: 'PRODUCT_DELETED',
+        },
+      });
     });
-    if (count === 0) throw new NotFoundError('Product');
   }
 
   /**
@@ -317,7 +374,7 @@ function identityTakenOr(error: unknown): unknown {
   return duplicate ? identityTaken() : error;
 }
 
-function toSummary(row: SummaryRow): ProductSummary {
+function toSummary(row: SummaryRow, publicBaseUrl: string): ProductSummary {
   const [cover] = row.images;
   return {
     id: row.id,
@@ -334,13 +391,16 @@ function toSummary(row: SummaryRow): ProductSummary {
     coverImage: cover
       ? { url: fileUrl(cover.fileId), altText: cover.altText }
       : null,
+    passport: row.passport
+      ? toPassportBrief(row.passport, publicBaseUrl)
+      : null,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-function toView(row: ProductRow): ProductView {
+function toView(row: ProductRow, publicBaseUrl: string): ProductView {
   return {
-    ...toSummary(row),
+    ...toSummary(row, publicBaseUrl),
     description: row.description,
     productionDate: isoDay(row.productionDate),
     createdAt: row.createdAt.toISOString(),

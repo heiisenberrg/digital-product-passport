@@ -1,0 +1,367 @@
+import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import { contentHash } from '../src/passports/content-hash.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createTestApp } from './support/create-test-app.js';
+import { bearerFor, createOrganization } from './support/fixtures.js';
+
+type Headers = { Authorization: string };
+type ErrorBody = {
+  detail: string;
+  errors?: { path: string; message: string }[];
+};
+type Brief = {
+  publicId: string;
+  url: string;
+  status: 'ACTIVE' | 'WITHDRAWN';
+  version: number;
+  firstPublishedAt: string;
+  publishedAt: string;
+};
+
+/** A real 1×1 PNG. */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const FIGURES = {
+  carbonFootprintKgCo2e: 14.2,
+  waterConsumptionLiters: 86,
+  recycledContentPct: 76,
+  repairabilityScore: 8.4,
+  isRecyclable: true,
+};
+
+describe('Publishing (e2e)', () => {
+  let app: NestExpressApplication;
+  let prisma: PrismaService;
+  let publicBaseUrl: string;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    publicBaseUrl = app.get(ConfigService).get<string>('PUBLIC_BASE_URL') ?? '';
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const http = () => request(app.getHttpServer());
+
+  /** A fresh organization with one draft product (name, SKU, serial, category only). */
+  async function draftProduct() {
+    const organization = await createOrganization(prisma);
+    const editor = await bearerFor(app, prisma, organization.id, 'EDITOR');
+    const category = await prisma.category.create({
+      data: { organizationId: organization.id, name: 'Apparel' },
+    });
+    const response = await http()
+      .post('/products')
+      .set(editor)
+      .send({
+        name: 'Arctic Trail Shell Jacket',
+        sku: 'NVK-JKT-2041',
+        serialNumber: 'NV2041-00087',
+        categoryId: category.id,
+      })
+      .expect(201);
+    const { id } = response.body as { id: string };
+    return { organizationId: organization.id, editor, productId: id };
+  }
+
+  /** Fills in everything publishing needs. */
+  async function makeReady(headers: Headers, productId: string) {
+    await http()
+      .patch(`/products/${productId}`)
+      .set(headers)
+      .send({
+        description: 'A 3-layer waterproof shell.',
+        productionDate: '2026-09-14',
+        originCountryCode: 'PT',
+      })
+      .expect(200);
+    await http()
+      .post(`/products/${productId}/images`)
+      .set(headers)
+      .field('kind', 'cover')
+      .attach('file', PNG, { filename: 'front.png', contentType: 'image/png' })
+      .expect(201);
+    await http()
+      .put(`/products/${productId}/sustainability`)
+      .set(headers)
+      .send(FIGURES)
+      .expect(200);
+    await saveMaterials(headers, productId, [62, 38]);
+  }
+
+  function saveMaterials(
+    headers: Headers,
+    productId: string,
+    percentages: number[],
+  ) {
+    return http()
+      .put(`/products/${productId}/materials`)
+      .set(headers)
+      .send({
+        materials: percentages.map((percentage, i) => ({
+          name: `Material ${i + 1}`,
+          percentage,
+          originCountryCode: null,
+          isRecyclable: i === 0,
+        })),
+      })
+      .expect(200);
+  }
+
+  const publish = (headers: Headers, productId: string) =>
+    http().post(`/products/${productId}/publish`).set(headers);
+
+  describe('a draft that isn’t ready', () => {
+    it('lists what it needs, and publishing is refused naming each field', async () => {
+      const { editor, productId } = await draftProduct();
+
+      const readiness = await http()
+        .get(`/products/${productId}/readiness`)
+        .set(editor)
+        .expect(200);
+      expect(readiness.body).toEqual({
+        ready: false,
+        missing: 3,
+        details: {
+          ok: false,
+          missing: ['description', 'productionDate', 'originCountry'],
+        },
+        coverImage: { ok: false },
+        sustainability: { ok: false, filled: 0 },
+        materials: { ok: true, count: 0, totalPercent: 0 },
+        certifications: { count: 0, expired: 0 },
+        documents: { count: 0 },
+        galleryImages: { count: 0 },
+      });
+
+      const refused = await publish(editor, productId).expect(422);
+      const error = refused.body as ErrorBody;
+      expect(error.detail).toBe('3 things needed to publish.');
+      expect(error.errors?.map((issue) => issue.path)).toEqual([
+        'description',
+        'productionDate',
+        'originCountryCode',
+        'coverImage',
+        'sustainability',
+      ]);
+
+      const product = await prisma.product.findUniqueOrThrow({
+        where: { id: productId },
+        select: { status: true, passport: true },
+      });
+      expect(product).toEqual({ status: 'DRAFT', passport: null });
+    });
+
+    it('needs materials to total exactly 100% once there are any', async () => {
+      const { editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await saveMaterials(editor, productId, [62, 30]);
+
+      const refused = await publish(editor, productId).expect(422);
+      expect((refused.body as ErrorBody).errors).toEqual([
+        {
+          path: 'materials',
+          message: 'Bring the materials to a total of 100% (now 92%).',
+        },
+      ]);
+    });
+
+    it('previews the saved draft, with no passport yet', async () => {
+      const { editor, productId } = await draftProduct();
+
+      const response = await http()
+        .get(`/products/${productId}/preview`)
+        .set(editor)
+        .expect(200);
+      expect(response.body).toMatchObject({
+        preview: true,
+        organization: { name: 'Test Org', logo: null },
+        product: {
+          name: 'Arctic Trail Shell Jacket',
+          category: 'Apparel',
+          description: null,
+        },
+        coverImage: null,
+        sustainability: null,
+        materials: [],
+        passport: null,
+      });
+    });
+  });
+
+  describe('publishing', () => {
+    it('creates the passport and version 1, and the product shows it', async () => {
+      const { editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+
+      const response = await publish(editor, productId).expect(200);
+      const brief = response.body as Brief;
+      expect(brief).toMatchObject({ status: 'ACTIVE', version: 1 });
+      expect(brief.url).toBe(`${publicBaseUrl}/passport/${brief.publicId}`);
+      expect(brief.firstPublishedAt).toBe(brief.publishedAt);
+
+      const product = await http()
+        .get(`/products/${productId}`)
+        .set(editor)
+        .expect(200);
+      expect(product.body).toMatchObject({
+        status: 'PUBLISHED',
+        passport: brief,
+      });
+
+      const version = await prisma.passportVersion.findFirstOrThrow({
+        where: { passport: { productId } },
+      });
+      expect(version.version).toBe(1);
+      // The stored snapshot, read back from jsonb, still matches its hash.
+      expect(contentHash(version.snapshot)).toBe(version.contentHash);
+      expect(version.snapshot).toMatchObject({
+        schemaVersion: 1,
+        // The issuer is frozen too: a new logo shows from the next publish.
+        organization: { name: 'Test Org', brandColor: null, logo: null },
+        product: {
+          name: 'Arctic Trail Shell Jacket',
+          productionDate: '2026-09-14',
+        },
+        sustainability: FIGURES,
+      });
+    });
+
+    it('adds a version on each publish, keeping the passport ID and the frozen earlier one', async () => {
+      const { editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      const first = (await publish(editor, productId).expect(200))
+        .body as Brief;
+
+      await http()
+        .patch(`/products/${productId}`)
+        .set(editor)
+        .send({ name: 'Arctic Trail Shell Jacket II' })
+        .expect(200);
+      const second = (await publish(editor, productId).expect(200))
+        .body as Brief;
+
+      expect(second).toMatchObject({
+        publicId: first.publicId,
+        version: 2,
+        firstPublishedAt: first.firstPublishedAt,
+      });
+      const versions = await prisma.passportVersion.findMany({
+        where: { passport: { productId } },
+        orderBy: { version: 'asc' },
+        select: { snapshot: true },
+      });
+      const names = versions.map(
+        (v) => (v.snapshot as { product: { name: string } }).product.name,
+      );
+      expect(names).toEqual([
+        'Arctic Trail Shell Jacket',
+        'Arctic Trail Shell Jacket II',
+      ]);
+    });
+
+    it('gives simultaneous publishes consecutive versions', async () => {
+      const { editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+
+      const results = await Promise.all([
+        publish(editor, productId),
+        publish(editor, productId),
+        publish(editor, productId),
+      ]);
+      expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+      const versions = results
+        .map((r) => (r.body as Brief).version)
+        .sort((a, b) => a - b);
+      expect(versions).toEqual([1, 2, 3]);
+      const publicIds = new Set(results.map((r) => (r.body as Brief).publicId));
+      expect(publicIds.size).toBe(1);
+    });
+
+    it('previews saved changes against the live passport, without a verification', async () => {
+      const { editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      const brief = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      await http()
+        .patch(`/products/${productId}`)
+        .set(editor)
+        .send({ description: 'Now with a helmet-compatible hood.' })
+        .expect(200);
+
+      const response = await http()
+        .get(`/products/${productId}/preview`)
+        .set(editor)
+        .expect(200);
+      expect(response.body).toMatchObject({
+        preview: true,
+        product: { description: 'Now with a helmet-compatible hood.' },
+        coverImage: { url: expect.stringMatching(/^\/files\/[0-9a-f-]{36}$/) },
+        sustainability: FIGURES,
+        passport: { ...brief, verification: null },
+      });
+    });
+  });
+
+  describe('deleting a published product', () => {
+    it('withdraws its passport in the same step, keeping its ID and versions', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      const brief = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+
+      await http().delete(`/products/${productId}`).set(admin).expect(204);
+
+      const passport = await prisma.passport.findUniqueOrThrow({
+        where: { productId },
+        select: {
+          publicId: true,
+          status: true,
+          withdrawnAt: true,
+          withdrawalReason: true,
+          _count: { select: { versions: true } },
+        },
+      });
+      expect(passport).toMatchObject({
+        publicId: brief.publicId,
+        status: 'WITHDRAWN',
+        withdrawalReason: 'PRODUCT_DELETED',
+        _count: { versions: 1 },
+      });
+      expect(passport.withdrawnAt).toBeInstanceOf(Date);
+      await publish(editor, productId).expect(404);
+    });
+  });
+
+  describe('access', () => {
+    it('is “not found” for another organization’s product, and 400 for a malformed id', async () => {
+      const { productId } = await draftProduct();
+      const other = await createOrganization(prisma);
+      const stranger = await bearerFor(app, prisma, other.id, 'ADMIN');
+
+      await http()
+        .get(`/products/${productId}/readiness`)
+        .set(stranger)
+        .expect(404);
+      await http()
+        .get(`/products/${productId}/preview`)
+        .set(stranger)
+        .expect(404);
+      await publish(stranger, productId).expect(404);
+      await http()
+        .post('/products/not-a-uuid/publish')
+        .set(stranger)
+        .expect(400);
+      await http().post(`/products/${productId}/publish`).expect(401);
+    });
+  });
+});
