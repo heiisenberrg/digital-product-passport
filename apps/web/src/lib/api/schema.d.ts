@@ -81,6 +81,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change your password
+         * @description Any signed-in user. 422 when the current password is wrong. Every sign-in of yours ends, other devices included; this one gets new cookies and a new access token, as at sign-in.
+         */
+        patch: operations["Account_changePassword"];
+        trace?: never;
+    };
     "/countries": {
         parameters: {
             query?: never;
@@ -215,6 +235,50 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List users
+         * @description Administrators only. Everyone in the organization, deactivated users included.
+         */
+        get: operations["Users_list"];
+        put?: never;
+        /**
+         * Create a user
+         * @description Administrators only. The administrator sets the first password and shares it; they can change it in Settings. 409 when the email address already has an account.
+         */
+        post: operations["Users_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a user’s role, active state or password
+         * @description Administrators only; send only what changes. Deactivating someone or setting a new password ends their sessions at once. 422 when the change would leave no active administrator, deactivates yourself, or sets your own password (use PATCH /users/me/password).
+         */
+        patch: operations["Users_update"];
         trace?: never;
     };
     "/products": {
@@ -534,6 +598,10 @@ export interface components {
             accessToken: string;
             expiresIn: number;
         };
+        ChangePasswordRequest: {
+            currentPassword: string;
+            newPassword: string;
+        };
         CountryList: {
             /** @description Sorted by name. */
             data: components["schemas"]["Country"][];
@@ -633,6 +701,55 @@ export interface components {
              * @example Europe/Rome
              */
             timezone?: string;
+        };
+        UserList: {
+            /** @description Active users first, then deactivated ones; each by name. */
+            data: components["schemas"]["User"][];
+        };
+        User: {
+            /** Format: uuid */
+            id: string;
+            /** @example Marco Bianchi */
+            name: string;
+            /** @example marco.bianchi@nordvik.example */
+            email: string;
+            /** @enum {string} */
+            role: "ADMIN" | "EDITOR";
+            isActive: boolean;
+            /**
+             * Format: date-time
+             * @description The last sign-in; null when they never signed in.
+             */
+            lastLoginAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateUserRequest: {
+            /** @example Jonas Holm */
+            name: string;
+            /**
+             * @description Stored lowercase. One account per email address.
+             * @example jonas.holm@nordvik.example
+             */
+            email: string;
+            /**
+             * @description ADMIN: everything, including users, the organization, categories and deleting products. EDITOR: create, edit and publish products; read analytics.
+             * @enum {string}
+             */
+            role: "ADMIN" | "EDITOR";
+            /** @description At least 12 characters. They can change it in Settings. */
+            password: string;
+        };
+        UpdateUserRequest: {
+            /**
+             * @description ADMIN: everything, including users, the organization, categories and deleting products. EDITOR: create, edit and publish products; read analytics.
+             * @enum {string}
+             */
+            role?: "ADMIN" | "EDITOR";
+            /** @description false deactivates: they can’t sign in, and their sessions end. */
+            isActive?: boolean;
+            /** @description A new password, to reset a forgotten one. Their sessions end. */
+            password?: string;
         };
         ProductList: {
             /** @description The organization’s products, most recently updated first. */
@@ -1028,6 +1145,56 @@ export interface operations {
             };
             /** @description Not signed in, or the session expired. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Account_changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessToken"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1519,6 +1686,172 @@ export interface operations {
                     "image/jpeg": components["schemas"]["ErrorResponse"];
                     "image/png": components["schemas"]["ErrorResponse"];
                     "image/webp": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Users_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserList"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Users_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already exists, or clashes with its current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Users_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

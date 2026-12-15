@@ -4,6 +4,7 @@ import {
   formatDayMonth,
   formatLongDate,
   formatShortDate,
+  formatSignIn,
 } from './date';
 
 describe('formatLongDate', () => {
@@ -44,5 +45,34 @@ describe('formatDay', () => {
   it('writes an API day as day, short month and year', () => {
     expect(formatDay('2026-03-02')).toBe('2 Mar 2026');
     expect(formatDay('2027-09-30')).toBe('30 Sep 2027');
+  });
+});
+
+describe('formatSignIn', () => {
+  const now = new Date(2026, 11, 13, 21, 30);
+
+  it('writes "Today" and a 24-hour time for today', () => {
+    expect(formatSignIn(new Date(2026, 11, 13, 8, 47), now)).toBe(
+      'Today, 08:47',
+    );
+  });
+
+  it('writes "Yesterday" for the day before, also just before midnight', () => {
+    expect(formatSignIn(new Date(2026, 11, 12, 23, 59), now)).toBe(
+      'Yesterday, 23:59',
+    );
+  });
+
+  it('writes the date for anything older', () => {
+    expect(formatSignIn(new Date(2026, 9, 14, 18, 20), now)).toBe(
+      '14 Oct 2026',
+    );
+  });
+
+  it('crosses month and year boundaries', () => {
+    const newYear = new Date(2027, 0, 1, 9, 0);
+    expect(formatSignIn(new Date(2026, 11, 31, 18, 20), newYear)).toBe(
+      'Yesterday, 18:20',
+    );
   });
 });

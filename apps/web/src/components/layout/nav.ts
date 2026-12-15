@@ -2,6 +2,8 @@ import BusinessOutlined from '@mui/icons-material/BusinessOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
+import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
+import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import type { SvgIconProps } from '@mui/material/SvgIcon';
 import type { ComponentType } from 'react';
 import type { UserRole } from '@/features/auth/session';
@@ -36,11 +38,15 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Administration',
     adminOnly: true,
     items: [
+      { label: 'Users', href: '/users', icon: PeopleOutlined },
       { label: 'Categories', href: '/categories', icon: LocalOfferOutlined },
       { label: 'Organization', href: '/organization', icon: BusinessOutlined },
     ],
   },
-  { label: 'Account', items: [] },
+  {
+    label: 'Account',
+    items: [{ label: 'Settings', href: '/settings', icon: SettingsOutlined }],
+  },
 ];
 
 /** The groups this role sees, without empty ones. Unknown role (still loading): no admin group. */

@@ -58,3 +58,29 @@ export function formatDayMonth(date: Date, now: Date = new Date()): string {
     ? dayMonth
     : `${dayMonth} ${date.getFullYear()}`;
 }
+
+/**
+ * When someone last signed in, as the Users table shows it: "Today, 08:47",
+ * "Yesterday, 18:20", then "14 Oct 2026". 24-hour times, in the browser's
+ * time zone. `now` is a parameter so tests can fix it.
+ */
+export function formatSignIn(date: Date, now: Date = new Date()): string {
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (sameDay(date, now)) return `Today, ${time}`;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(date, yesterday)) return `Yesterday, ${time}`;
+  return formatShortDate(date);
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
