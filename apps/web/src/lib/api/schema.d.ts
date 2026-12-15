@@ -421,26 +421,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/q/{publicId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Open a scanned QR code
-         * @description What the code encodes: forwards to the passport page with ?src=qr. An unknown or withdrawn passport is the page’s to explain.
-         */
-        get: operations["QrCodes_scan"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/passports": {
         parameters: {
             query?: never;
@@ -455,6 +435,46 @@ export interface paths {
         get: operations["Passports_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/q/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a scanned QR code
+         * @description What the code encodes. Records the scan (withdrawn passports’ too; an unknown passport records nothing) and forwards to the passport page with ?src=qr, which then doesn’t count the visit again.
+         */
+        get: operations["Tracking_scan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/passport/{publicId}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count a direct visit
+         * @description The public page calls it once per browser session when it wasn’t opened from a QR code (a scan is counted by /q).
+         */
+        post: operations["Tracking_view"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1211,6 +1231,11 @@ export interface components {
                 /** @example NVK-JKT-2041 */
                 sku: string;
             };
+            /**
+             * @description QR scans plus direct visits, withdrawn time included.
+             * @example 1284
+             */
+            views: number;
         };
         /**
          * @description PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing.
@@ -1237,6 +1262,11 @@ export interface components {
             coverImage: components["schemas"]["CoverImage"] | null;
             /** @description Null until the first publish. Edits made since then aren’t on it until the product is published again. */
             passport: components["schemas"]["PassportBrief"] | null;
+            /**
+             * @description Visits to its passport: QR scans plus direct visits. 0 until the first publish.
+             * @example 1284
+             */
+            views: number;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -1302,6 +1332,11 @@ export interface components {
             coverImage: components["schemas"]["CoverImage"] | null;
             /** @description Null until the first publish. Edits made since then aren’t on it until the product is published again. */
             passport: components["schemas"]["PassportBrief"] | null;
+            /**
+             * @description Visits to its passport: QR scans plus direct visits. 0 until the first publish.
+             * @example 1284
+             */
+            views: number;
             /** Format: date-time */
             updatedAt: string;
             description: string | null;
@@ -2699,7 +2734,35 @@ export interface operations {
             };
         };
     };
-    QrCodes_scan: {
+    Passports_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassportList"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Tracking_scan: {
         parameters: {
             query?: never;
             header?: never;
@@ -2726,27 +2789,64 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-        };
-    };
-    Passports_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
+            /** @description Too many requests: wait and try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PassportList"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not signed in, or the session expired. */
-            401: {
+        };
+    };
+    Tracking_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gone: it existed but was withdrawn. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests: wait and try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

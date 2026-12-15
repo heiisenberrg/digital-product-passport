@@ -19,7 +19,6 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useId, useRef, useState } from 'react';
-import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { CopyButton } from '@/components/feedback/CopyButton';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { StatusPill } from '@/components/feedback/StatusPill';
@@ -33,7 +32,7 @@ import {
 } from '@/features/products/components/QrCodeDialog';
 import { ApiError } from '@/lib/api/client';
 import { formatShortDate } from '@/lib/format/date';
-import { countOf } from '@/lib/format/number';
+import { countOf, formatNumber } from '@/lib/format/number';
 import { type PassportListItem, usePassports } from '../api';
 
 /**
@@ -307,12 +306,7 @@ function PassportRow({
       <TableCell>{formatShortDate(new Date(item.firstPublishedAt))}</TableCell>
       <TableCell>{formatShortDate(new Date(item.publishedAt))}</TableCell>
       <TableCell align="right">
-        <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-          <span aria-hidden>—</span>
-          <Box component="span" sx={visuallyHidden}>
-            No views yet
-          </Box>
-        </Typography>
+        <Typography variant="mono">{formatNumber(item.views)}</Typography>
       </TableCell>
       <TableCell align="right">
         <Box sx={{ display: 'inline-flex', gap: 0.5 }}>

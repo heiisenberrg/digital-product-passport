@@ -36,7 +36,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useCurrentUser } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { formatDayMonth } from '@/lib/format/date';
-import { countOf } from '@/lib/format/number';
+import { countOf, formatNumber } from '@/lib/format/number';
 import { fileSrc, type ProductSummary, useProducts } from '../api';
 import { DeleteProductDialog } from './DeleteProductDialog';
 import { QrCodeDialog, QrCodeImage, type QrSubject } from './QrCodeDialog';
@@ -208,15 +208,21 @@ export function ProductsView() {
                       )}
                     </TableCell>
                     <TableCell align="right">
-                      <Typography
-                        variant="mono"
-                        sx={{ color: 'text.secondary' }}
-                      >
-                        <span aria-hidden>—</span>
-                        <Box component="span" sx={visuallyHidden}>
-                          No views yet
-                        </Box>
-                      </Typography>
+                      {product.passport ? (
+                        <Typography variant="mono">
+                          {formatNumber(product.views)}
+                        </Typography>
+                      ) : (
+                        <Typography
+                          variant="mono"
+                          sx={{ color: 'text.secondary' }}
+                        >
+                          <span aria-hidden>—</span>
+                          <Box component="span" sx={visuallyHidden}>
+                            Not published
+                          </Box>
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell align="right">
                       <RowActions product={product} {...actions} />
@@ -272,8 +278,6 @@ function sorter({ key, direction }: NonNullable<Sort>) {
   const sign = direction === 'asc' ? 1 : -1;
   return (a: ProductSummary, b: ProductSummary) => sign * COMPARE[key](a, b);
 }
-
-/** "8 products", "1 draft". */
 
 /** "Apparel · Portugal"; an archived category says so. */
 function placeOf(product: ProductSummary): string {

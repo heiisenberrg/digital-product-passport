@@ -12,6 +12,7 @@ import { useEffect, useId, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { formatShortDate } from '@/lib/format/date';
+import { formatNumber } from '@/lib/format/number';
 import type { PassportBrief, Product } from '../api';
 import { QrCodeDialog, QrCodeImage } from './QrCodeDialog';
 
@@ -109,6 +110,16 @@ function Published({
           <div>
             <dt>First published</dt>
             <dd>{formatShortDate(new Date(passport.firstPublishedAt))}</dd>
+          </div>
+          <div>
+            <dt>Views</dt>
+            <Typography
+              component="dd"
+              variant="mono"
+              sx={{ fontSize: 13, mt: '2px' }}
+            >
+              {formatNumber(product.views)}
+            </Typography>
           </div>
         </Box>
       </Box>

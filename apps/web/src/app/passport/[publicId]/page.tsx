@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { PassportWithdrawn } from '@/features/passports/components/PassportGone';
 import { PassportView } from '@/features/passports/components/PassportView';
+import { ViewBeacon } from '@/features/passports/components/ViewBeacon';
 import { lookUpPassport } from '@/features/passports/server';
 
 /** Long enough for a search result or a link preview, cut at a word. */
@@ -68,7 +69,8 @@ export async function generateMetadata({
 /**
  * /passport/{publicId}: what a product's link and QR code open, for anyone.
  * Rendered on the server from the live version; a withdrawn passport says who
- * withdrew it and when, and an unknown one is a 404.
+ * withdrew it and when, and an unknown one is a 404. A visit is counted from
+ * the browser (ViewBeacon), once per session.
  */
 export default function PassportPage({
   params,
@@ -89,7 +91,12 @@ async function Passport({
   if (lookup.kind === 'withdrawn') {
     return <PassportWithdrawn passport={lookup.withdrawn} />;
   }
-  return <PassportView passport={lookup.passport} />;
+  return (
+    <>
+      <ViewBeacon publicId={publicId} />
+      <PassportView passport={lookup.passport} />
+    </>
+  );
 }
 
 function PassportSkeleton() {
