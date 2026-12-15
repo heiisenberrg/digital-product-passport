@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { categoriesKey } from '@/features/categories/api';
+import { analyticsRoot } from '@/features/analytics/api';
 import { passportsRoot } from '@/features/passports/api';
 import { api, unwrap } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
@@ -174,8 +175,10 @@ export function useDeleteProduct() {
         refetchType: 'none',
       });
       void queryClient.invalidateQueries({ queryKey: categoriesKey });
-      // Its passport, if it had one, is now withdrawn.
+      // Its passport, if it had one, is now withdrawn; and it leaves the
+      // most viewed products.
       void queryClient.invalidateQueries({ queryKey: passportsRoot });
+      void queryClient.invalidateQueries({ queryKey: analyticsRoot });
       return queryClient.invalidateQueries({ queryKey: productListKey });
     },
   });

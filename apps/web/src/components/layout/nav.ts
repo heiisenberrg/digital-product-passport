@@ -1,3 +1,4 @@
+import BarChartOutlined from '@mui/icons-material/BarChartOutlined';
 import BusinessOutlined from '@mui/icons-material/BusinessOutlined';
 import ContactPageOutlined from '@mui/icons-material/ContactPageOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
@@ -25,8 +26,7 @@ export interface NavGroup {
 /**
  * The sidebar's links. Each page adds its item here when it lands: Product
  * Passports and Analytics under Workspace; Users, Categories and
- * Organization under Administration; Settings under Account. Analytics is
- * still to come.
+ * Organization under Administration; Settings under Account.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -39,6 +39,7 @@ export const NAV_GROUPS: NavGroup[] = [
         href: '/passports',
         icon: ContactPageOutlined,
       },
+      { label: 'Analytics', href: '/analytics', icon: BarChartOutlined },
     ],
   },
   {

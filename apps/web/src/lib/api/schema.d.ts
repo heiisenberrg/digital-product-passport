@@ -481,6 +481,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scan analytics
+         * @description QR scans and direct visits to the organization’s passports, withdrawn ones included: today, the last 7 days, and for the period a daily series, the most viewed products and the share of countries, browsers, systems and languages. Days start at midnight in the organization’s time zone.
+         */
+        get: operations["Analytics_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -1242,6 +1262,133 @@ export interface components {
          * @enum {string}
          */
         WithdrawalReason: "PRODUCT_DELETED" | "UNPUBLISHED";
+        AnalyticsQuery: {
+            /**
+             * @description The period: the last 7, 30 or 90 days, today included.
+             * @default 7
+             * @enum {string}
+             */
+            days: "7" | "30" | "90";
+        };
+        Analytics: {
+            /**
+             * @description The organization’s: every day starts at its midnight.
+             * @example Europe/Rome
+             */
+            timeZone: string;
+            days: 7 | 30 | 90;
+            /** @description QR scans and direct visits since midnight. */
+            scansToday: number;
+            /**
+             * Format: date-time
+             * @description The latest scan ever; null before the first.
+             */
+            lastScanAt: string | null;
+            /** @description Always the last 7 days, today included, whatever the period. */
+            scansThisWeek: number;
+            /** @description In the period. */
+            scans: number;
+            /** @description One per day of the period, oldest first; the last is today. */
+            daily: {
+                /**
+                 * Format: date
+                 * @example 2026-12-14
+                 */
+                date: string;
+                qr: number;
+                direct: number;
+            }[];
+            /**
+             * @description Scans in the period ÷ its days, to one decimal.
+             * @example 249.4
+             */
+            dailyAverage: number;
+            /** @description The busiest day of the period (the latest, on a tie). */
+            peak: {
+                /**
+                 * Format: date
+                 * @example 2026-12-14
+                 */
+                date: string;
+                scans: number;
+            } | null;
+            /** @description Countries seen in the period. */
+            countriesReached: number;
+            /** @description Up to 10, most viewed in the period first. Deleted products are left out (their scans still count in every total). */
+            topProducts: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @description Scans in the period. */
+                views: number;
+            }[];
+            countries: components["schemas"]["Breakdown"];
+            browsers: components["schemas"]["Breakdown"];
+            operatingSystems: components["schemas"]["Breakdown"];
+            languages: components["schemas"]["Breakdown"];
+            /** @description The 20 most recent, whatever the period. */
+            latestScans: components["schemas"]["LatestScan"][];
+        };
+        Breakdown: {
+            /** @description Scans in the period: what every share is of. */
+            total: number;
+            /** @description The 4 most frequent, most first. */
+            top: {
+                /** @example IT */
+                value: string;
+                /**
+                 * @description What to show: a country’s name, else the value.
+                 * @example Italy
+                 */
+                label: string;
+                count: number;
+            }[];
+            /** @description Everything after the top 4. */
+            others: {
+                /** @description How many other values: "19 others". */
+                values: number;
+                /** @description Their scans together. */
+                count: number;
+            };
+            /** @description Scans that didn’t tell: no such header, or no public address. */
+            unknown: number;
+        };
+        LatestScan: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            source: components["schemas"]["ScanSource"];
+            product: {
+                /** Format: uuid */
+                id: string;
+                /** @example Arctic Trail Shell Jacket */
+                name: string;
+            };
+            /** @description Approximate. */
+            country: components["schemas"]["Country"] | null;
+            /** @example Mobile Safari */
+            browser: string | null;
+            /**
+             * @description Major version.
+             * @example 18
+             */
+            browserVersion: string | null;
+            /** @example iOS */
+            os: string | null;
+            /** @example 18.2 */
+            osVersion: string | null;
+            /**
+             * @description The browser’s preferred language.
+             * @example it-IT
+             */
+            language: string | null;
+        };
+        /**
+         * @description QR: the code was scanned. DIRECT: the page was opened by link.
+         * @enum {string}
+         */
+        ScanSource: "QR" | "DIRECT";
         ProductList: {
             /** @description The organization’s products, most recently updated first. */
             data: components["schemas"]["ProductSummary"][];
@@ -2847,6 +2994,46 @@ export interface operations {
             };
             /** @description Too many requests: wait and try again. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Analytics_summary: {
+        parameters: {
+            query?: {
+                /** @description Default 7. The period: the last 7, 30 or 90 days. */
+                days?: "7" | "30" | "90";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analytics"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

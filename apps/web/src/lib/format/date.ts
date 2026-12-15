@@ -16,7 +16,8 @@ export function formatLongDate(date: Date): string {
   return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.year}`;
 }
 
-const SHORT_MONTHS = [
+/** Three-letter month names, fixed (en-GB writes September as "Sept"). */
+export const SHORT_MONTHS = [
   'Jan',
   'Feb',
   'Mar',
@@ -92,6 +93,47 @@ export function formatSignIn(date: Date, now: Date = new Date()): string {
   yesterday.setDate(now.getDate() - 1);
   if (sameDay(date, yesterday)) return `Yesterday, ${time}`;
   return formatShortDate(date);
+}
+
+/**
+ * When a scan happened, as Analytics lists it: "13 Dec, 10:41", 24-hour, in
+ * `timeZone` (the organization's), whatever the browser's is.
+ */
+export function formatScanTime(date: Date, timeZone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      day: 'numeric',
+      month: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  const month = SHORT_MONTHS[Number(parts.month) - 1];
+  return `${parts.day} ${month}, ${parts.hour}:${parts.minute}`;
+}
+
+/**
+ * How long ago, roughly: "just now", "3 min ago", "2 h ago", "1 day ago",
+ * then the date. `now` is a parameter so tests can fix it.
+ */
+export function formatAgo(date: Date, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return days === 1 ? '1 day ago' : `${days} days ago`;
+  return formatShortDate(date);
+}
+
+/** An IANA time zone as people read it: "America/New_York" → "America/New York". */
+export function formatTimeZone(timeZone: string): string {
+  return timeZone.replaceAll('_', ' ');
 }
 
 function sameDay(a: Date, b: Date): boolean {

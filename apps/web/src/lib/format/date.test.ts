@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatAgo,
   formatDay,
   formatDayMonth,
   formatLongDate,
   formatLongDay,
+  formatScanTime,
   formatShortDate,
   formatSignIn,
+  formatTimeZone,
 } from './date';
 
 describe('formatLongDate', () => {
@@ -82,5 +85,44 @@ describe('formatLongDay', () => {
   it('writes the month in full, from the text alone', () => {
     expect(formatLongDay('2026-09-14')).toBe('14 September 2026');
     expect(formatLongDay('2027-01-01')).toBe('1 January 2027');
+  });
+});
+
+describe('formatScanTime', () => {
+  it('writes the time where the organization is, not the browser', () => {
+    const at = new Date('2026-12-13T09:41:00Z');
+    expect(formatScanTime(at, 'Europe/Rome')).toBe('13 Dec, 10:41');
+    expect(formatScanTime(at, 'Asia/Tokyo')).toBe('13 Dec, 18:41');
+    expect(formatScanTime(at, 'America/New_York')).toBe('13 Dec, 04:41');
+  });
+
+  it('moves to the next day after local midnight', () => {
+    expect(
+      formatScanTime(new Date('2026-12-13T23:05:00Z'), 'Europe/Rome'),
+    ).toBe('14 Dec, 00:05');
+  });
+});
+
+describe('formatAgo', () => {
+  const now = new Date('2026-12-14T10:00:00Z');
+  const before = (ms: number) => new Date(now.getTime() - ms);
+
+  it('counts minutes, hours, then days', () => {
+    expect(formatAgo(before(20_000), now)).toBe('just now');
+    expect(formatAgo(before(3 * 60_000), now)).toBe('3 min ago');
+    expect(formatAgo(before(2 * 3_600_000 + 60_000), now)).toBe('2 h ago');
+    expect(formatAgo(before(26 * 3_600_000), now)).toBe('1 day ago');
+    expect(formatAgo(before(3 * 86_400_000), now)).toBe('3 days ago');
+  });
+
+  it('gives the date after a week', () => {
+    expect(formatAgo(new Date(2026, 11, 1, 12), now)).toBe('1 Dec 2026');
+  });
+});
+
+describe('formatTimeZone', () => {
+  it('spells the underscores as spaces', () => {
+    expect(formatTimeZone('America/New_York')).toBe('America/New York');
+    expect(formatTimeZone('Europe/Rome')).toBe('Europe/Rome');
   });
 });
