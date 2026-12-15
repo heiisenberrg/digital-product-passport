@@ -1,0 +1,138 @@
+import { Injectable } from '@nestjs/common';
+import { PasswordHasher, TokenService } from '@nestjs/authentication';
+import type { AuthUser } from '../auth/authenticated-user.js';
+import {
+  DuplicateError,
+  NotFoundError,
+} from '../common/errors/domain-errors.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { userChangeError } from './user-rules.js';
+import type {
+  CreateUserBody,
+  UpdateUserBody,
+  UserView,
+} from './users.schemas.js';
+
+const USER_FIELDS = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  isActive: true,
+  lastLoginAt: true,
+  createdAt: true,
+} as const satisfies Prisma.UserSelect;
+
+type UserRow = Prisma.UserGetPayload<{ select: typeof USER_FIELDS }>;
+
+/**
+ * The organization's users, as administrators manage them. Users are never
+ * deleted, only deactivated, so their name stays on what they made.
+ */
+@Injectable()
+export class UsersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly passwords: PasswordHasher,
+    private readonly tokens: TokenService,
+  ) {}
+
+  async list(organizationId: string): Promise<UserView[]> {
+    const rows = await this.prisma.user.findMany({
+      where: { organizationId },
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+      select: USER_FIELDS,
+    });
+    return rows.map(toView);
+  }
+
+  async create(
+    organizationId: string,
+    body: CreateUserBody,
+  ): Promise<UserView> {
+    const passwordHash = await this.passwords.hash(body.password);
+    try {
+      const row = await this.prisma.user.create({
+        data: {
+          organizationId,
+          name: body.name,
+          email: body.email,
+          role: body.role,
+          passwordHash,
+        },
+        select: USER_FIELDS,
+      });
+      return toView(row);
+    } catch (error) {
+      throw emailTakenOr(error);
+    }
+  }
+
+  /**
+   * Role, active state and a new password. Deactivating someone or resetting
+   * their password ends their sessions; their access token stops working at
+   * once, as every request checks the user is still active.
+   */
+  async update(
+    actor: AuthUser,
+    userId: string,
+    body: UpdateUserBody,
+  ): Promise<UserView> {
+    // Hashing takes about 100 ms: done before the transaction, not under its locks.
+    const passwordHash =
+      body.password === undefined
+        ? undefined
+        : await this.passwords.hash(body.password);
+    const row = await this.prisma.$transaction(async (tx) => {
+      // Locks the organization's active administrators until this commits: two
+      // administrators demoting each other at once can't leave none.
+      const admins = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM users
+        WHERE organization_id = ${actor.organizationId}::uuid
+          AND role = 'ADMIN' AND is_active
+        FOR UPDATE`;
+      const target = await tx.user.findFirst({
+        where: { id: userId, organizationId: actor.organizationId },
+        select: USER_FIELDS,
+      });
+      if (!target) throw new NotFoundError('User');
+      const error = userChangeError(actor.id, target, body, admins.length);
+      if (error) throw error;
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          role: body.role,
+          isActive: body.isActive,
+          ...(passwordHash !== undefined && { passwordHash }),
+        },
+        select: USER_FIELDS,
+      });
+    });
+    if (body.isActive === false || passwordHash !== undefined) {
+      await this.tokens.revokeAll(userId);
+    }
+    return toView(row);
+  }
+}
+
+function toView(row: UserRow): UserView {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    isActive: row.isActive,
+    lastLoginAt: row.lastLoginAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function emailTakenOr(error: unknown): unknown {
+  const duplicate =
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002';
+  if (!duplicate) return error;
+  const message = 'A user with this email address already exists.';
+  return new DuplicateError(message, [{ path: 'email', message }]);
+}

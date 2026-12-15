@@ -13,6 +13,7 @@ import { HealthModule } from './health/health.module.js';
 import { OrganizationModule } from './organization/organization.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
+import { UsersModule } from './users/users.module.js';
 
 /** The root module: everything the API is made of is imported here. */
 @Module({
@@ -37,6 +38,7 @@ import { ProductsModule } from './products/products.module.js';
     AuthModule,
     CatalogModule,
     OrganizationModule,
+    UsersModule,
     FilesModule,
     ProductsModule,
     HealthModule,

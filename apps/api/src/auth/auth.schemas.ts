@@ -38,3 +38,24 @@ export const signInResponseSchema = accessTokenSchema
   .extend({ user: currentUserSchema })
   .meta({ id: 'SignInResponse' });
 export type SignInResponse = z.infer<typeof signInResponseSchema>;
+
+/** Passwords people choose: at least 12 characters, and no longer than sign-in accepts. */
+export const PASSWORD_LIMITS = { min: 12, max: 1024 } as const;
+
+/** A new password, set by its owner or by an administrator. Kept exactly as typed. */
+export const newPasswordSchema = z
+  .string()
+  .min(PASSWORD_LIMITS.min, `Use at least ${PASSWORD_LIMITS.min} characters.`)
+  .max(PASSWORD_LIMITS.max, `Use ${PASSWORD_LIMITS.max} characters or fewer.`);
+
+/** PATCH /users/me/password. */
+export const changePasswordBodySchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, 'Enter your current password.')
+      .max(PASSWORD_LIMITS.max),
+    newPassword: newPasswordSchema,
+  })
+  .meta({ id: 'ChangePasswordRequest' });
+export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;

@@ -5,6 +5,7 @@ import {
   type TokenPair,
   TokenService,
 } from '@nestjs/authentication';
+import { BusinessRuleError } from '../common/errors/domain-errors.js';
 import { AuthUsersRepository } from './auth-users.repository.js';
 import type { CurrentUserProfile } from './auth.schemas.js';
 
@@ -62,6 +63,35 @@ export class AuthService {
         return current;
       },
     });
+  }
+
+  /**
+   * Changes the signed-in user's password once the current one checks out.
+   * Every sign-in of theirs ends, so a stolen session can't outlive the
+   * change, and this device gets a fresh one.
+   */
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<TokenPair> {
+    const hash = await this.users.passwordHash(userId);
+    const valid = await this.passwords.verify(
+      currentPassword,
+      hash ?? undefined,
+    );
+    if (!hash || !valid) {
+      const message = 'Current password is incorrect.';
+      throw new BusinessRuleError(message, [
+        { path: 'currentPassword', message },
+      ]);
+    }
+    await this.users.setPasswordHash(
+      userId,
+      await this.passwords.hash(newPassword),
+    );
+    await this.tokens.revokeAll(userId);
+    return this.tokens.issue(userId, { method: 'password' });
   }
 
   /** Ends this device's sign-in. Unknown or spent tokens are ignored, not reported. */

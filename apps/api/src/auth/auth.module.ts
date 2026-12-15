@@ -9,6 +9,7 @@ import {
   CookieTokenProvider,
 } from './access-token.providers.js';
 import { accessTokenSigner, REFRESH_TOKEN_OPTIONS } from './auth.constants.js';
+import { AccountController } from './account.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthUsersRepository } from './auth-users.repository.js';
@@ -45,7 +46,7 @@ import { PrismaRefreshTokenStore } from './prisma-refresh-token.store.js';
       errorMessage: 'Too many sign-in attempts. Try again in a minute.',
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, AccountController],
   providers: [
     AuthService,
     AuthUsersRepository,

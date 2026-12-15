@@ -53,6 +53,19 @@ export class AuthUsersRepository {
     });
   }
 
+  /** An active user's password hash, to check before they change it. */
+  async passwordHash(id: string): Promise<string | null> {
+    const user = await this.prisma.user.findFirst({
+      where: { id, isActive: true },
+      select: { passwordHash: true },
+    });
+    return user?.passwordHash ?? null;
+  }
+
+  async setPasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { passwordHash } });
+  }
+
   /** The signed-in user as the back office shows them (name, role, organization). */
   profile(id: string): Promise<CurrentUserProfile | null> {
     return this.prisma.user.findFirst({
