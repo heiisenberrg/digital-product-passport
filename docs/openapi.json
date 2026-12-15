@@ -2005,6 +2005,47 @@
         ]
       }
     },
+    "/dashboard": {
+      "get": {
+        "description": "The organization at a glance: products, live and withdrawn passports, views this week against the week before, scans for each of the last 7 days, the most viewed products ever, and what needs attention (expired certifications, drafts missing sustainability figures). Days start at midnight in the organization’s time zone.",
+        "operationId": "Dashboard_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dashboard",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
     "/products": {
       "get": {
         "description": "All of the organization’s products, most recently updated first. Deleted products are left out.",
@@ -5776,6 +5817,257 @@
           "DIRECT"
         ],
         "description": "QR: the code was scanned. DIRECT: the page was opened by link."
+      },
+      "Dashboard": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "description": "The organization’s: every day starts at its midnight.",
+            "example": "Europe/Rome"
+          },
+          "products": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Products in the catalogue: deleted ones aren’t."
+              },
+              "addedThisMonth": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Of those, created since the first of this month."
+              }
+            },
+            "required": [
+              "total",
+              "addedThisMonth"
+            ],
+            "additionalProperties": false
+          },
+          "passports": {
+            "type": "object",
+            "properties": {
+              "live": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Active passports: one per published product in the catalogue."
+              },
+              "created": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Every passport ever created, withdrawn ones included: each has its QR code."
+              },
+              "withdrawn": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Their product was deleted."
+              }
+            },
+            "required": [
+              "live",
+              "created",
+              "withdrawn"
+            ],
+            "additionalProperties": false
+          },
+          "views": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "QR scans and direct visits ever, withdrawn passports’ included."
+              },
+              "thisWeek": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "In the last 7 days, today included."
+              },
+              "previousWeek": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "In the 7 days before those."
+              },
+              "today": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Since midnight."
+              }
+            },
+            "required": [
+              "total",
+              "thisWeek",
+              "previousWeek",
+              "today"
+            ],
+            "additionalProperties": false
+          },
+          "week": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "example": "2026-12-14"
+                },
+                "qr": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "direct": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "date",
+                "qr",
+                "direct"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Scans per day of the last 7, oldest first; the last is today."
+          },
+          "topProducts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string",
+                  "example": "Arctic Trail Shell Jacket"
+                },
+                "views": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Ever."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "views"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Up to 10, most viewed ever first. Deleted products are left out."
+          },
+          "attention": {
+            "type": "object",
+            "properties": {
+              "expiredCertifications": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "example": "OEKO-TEX Standard 100"
+                    },
+                    "expiryDate": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "example": "2026-12-14"
+                    },
+                    "product": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "Arctic Trail Shell Jacket"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "expiryDate",
+                    "product"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Certifications past their expiry date, on products in the catalogue: the most recently expired first."
+              },
+              "draftsMissingSustainability": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "example": "Lofoten Down Parka"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Drafts without all five sustainability figures, which publishing needs: by name."
+              }
+            },
+            "required": [
+              "expiredCertifications",
+              "draftsMissingSustainability"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "timeZone",
+          "products",
+          "passports",
+          "views",
+          "week",
+          "topProducts",
+          "attention"
+        ],
+        "additionalProperties": false
       },
       "ProductList": {
         "type": "object",

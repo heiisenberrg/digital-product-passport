@@ -18,18 +18,24 @@ const TOP_PRODUCTS = 10;
 const LATEST_SCANS = 20;
 
 /** Where today, the last 7 days and the period start, where the organization is. */
-interface Bounds {
+export interface Bounds {
   /** Today's date there, YYYY-MM-DD. */
   today: string;
   todayStart: Date;
+  /** The last 7 days, today included. */
   weekStart: Date;
+  /** The 7 days before those. */
+  previousWeekStart: Date;
+  /** The first of this month. */
+  monthStart: Date;
   periodStart: Date;
 }
 
 /**
  * The Analytics page's figures, from the scan events: QR scans and direct
  * visits alike, withdrawn passports' included. Days follow the
- * organization's calendar (its time zone), not the server's.
+ * organization's calendar (its time zone), not the server's. The dashboard
+ * uses its bounds, daily series and most viewed products too.
  */
 @Injectable()
 export class AnalyticsService {
@@ -95,22 +101,22 @@ export class AnalyticsService {
   }
 
   /** Local midnights, computed by Postgres so daylight saving is right. */
-  private async bounds(
-    timeZone: string,
-    days: Days,
-    now: Date,
-  ): Promise<Bounds> {
+  async bounds(timeZone: string, days: Days, now: Date): Promise<Bounds> {
     const rows = await this.prisma.$queryRaw<
       {
         today: string;
         today_start: Date;
         week_start: Date;
+        previous_week_start: Date;
+        month_start: Date;
         period_start: Date;
       }[]
     >`
       SELECT to_char(d, 'YYYY-MM-DD') AS today,
              d::timestamp AT TIME ZONE ${timeZone}::text AS today_start,
              (d - 6)::timestamp AT TIME ZONE ${timeZone}::text AS week_start,
+             (d - 13)::timestamp AT TIME ZONE ${timeZone}::text AS previous_week_start,
+             date_trunc('month', d)::timestamp AT TIME ZONE ${timeZone}::text AS month_start,
              (d - ${days - 1}::int)::timestamp AT TIME ZONE ${timeZone}::text AS period_start
       FROM (SELECT (${now}::timestamptz AT TIME ZONE ${timeZone}::text)::date AS d) AS local`;
     const row = rows[0];
@@ -119,12 +125,14 @@ export class AnalyticsService {
       today: row.today,
       todayStart: row.today_start,
       weekStart: row.week_start,
+      previousWeekStart: row.previous_week_start,
+      monthStart: row.month_start,
       periodStart: row.period_start,
     };
   }
 
   /** Scans per local day of the period, days without any included. */
-  private async daily(
+  async daily(
     organizationId: string,
     timeZone: string,
     bounds: Bounds,
@@ -207,8 +215,8 @@ export class AnalyticsService {
     return new Map(countries.map((country) => [country.code, country.name]));
   }
 
-  /** The period's most viewed products, deleted ones left out. */
-  private async topProducts(
+  /** The most viewed products among these scans, deleted ones left out. */
+  async topProducts(
     where: Prisma.ScanEventWhereInput,
   ): Promise<Analytics['topProducts']> {
     const byPassport = await this.prisma.scanEvent.groupBy({
