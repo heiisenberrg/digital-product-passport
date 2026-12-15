@@ -1939,6 +1939,72 @@
         ]
       }
     },
+    "/analytics": {
+      "get": {
+        "description": "QR scans and direct visits to the organization’s passports, withdrawn ones included: today, the last 7 days, and for the period a daily series, the most viewed products and the share of countries, browsers, systems and languages. Days start at midnight in the organization’s time zone.",
+        "operationId": "Analytics_summary",
+        "parameters": [
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "description": "Default 7. The period: the last 7, 30 or 90 days.",
+            "schema": {
+              "enum": [
+                "7",
+                "30",
+                "90"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analytics"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Scan analytics",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/products": {
       "get": {
         "description": "All of the organization’s products, most recently updated first. Deleted products are left out.",
@@ -5335,6 +5401,381 @@
           "UNPUBLISHED"
         ],
         "description": "PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing."
+      },
+      "AnalyticsQuery": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "default": "7",
+            "description": "The period: the last 7, 30 or 90 days, today included.",
+            "type": "string",
+            "enum": [
+              "7",
+              "30",
+              "90"
+            ]
+          }
+        }
+      },
+      "Analytics": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "description": "The organization’s: every day starts at its midnight.",
+            "example": "Europe/Rome"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  7
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  30
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  90
+                ]
+              }
+            ]
+          },
+          "scansToday": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "QR scans and direct visits since midnight."
+          },
+          "lastScanAt": {
+            "nullable": true,
+            "description": "The latest scan ever; null before the first.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "scansThisWeek": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Always the last 7 days, today included, whatever the period."
+          },
+          "scans": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "In the period."
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "example": "2026-12-14"
+                },
+                "qr": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "direct": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "date",
+                "qr",
+                "direct"
+              ],
+              "additionalProperties": false
+            },
+            "description": "One per day of the period, oldest first; the last is today."
+          },
+          "dailyAverage": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Scans in the period ÷ its days, to one decimal.",
+            "example": 249.4
+          },
+          "peak": {
+            "nullable": true,
+            "description": "The busiest day of the period (the latest, on a tie).",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "example": "2026-12-14"
+              },
+              "scans": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "date",
+              "scans"
+            ],
+            "additionalProperties": false
+          },
+          "countriesReached": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Countries seen in the period."
+          },
+          "topProducts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "views": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Scans in the period."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "views"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Up to 10, most viewed in the period first. Deleted products are left out (their scans still count in every total)."
+          },
+          "countries": {
+            "$ref": "#/components/schemas/Breakdown"
+          },
+          "browsers": {
+            "$ref": "#/components/schemas/Breakdown"
+          },
+          "operatingSystems": {
+            "$ref": "#/components/schemas/Breakdown"
+          },
+          "languages": {
+            "$ref": "#/components/schemas/Breakdown"
+          },
+          "latestScans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LatestScan"
+            },
+            "description": "The 20 most recent, whatever the period."
+          }
+        },
+        "required": [
+          "timeZone",
+          "days",
+          "scansToday",
+          "lastScanAt",
+          "scansThisWeek",
+          "scans",
+          "daily",
+          "dailyAverage",
+          "peak",
+          "countriesReached",
+          "topProducts",
+          "countries",
+          "browsers",
+          "operatingSystems",
+          "languages",
+          "latestScans"
+        ],
+        "additionalProperties": false
+      },
+      "Breakdown": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Scans in the period: what every share is of."
+          },
+          "top": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "example": "IT"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "What to show: a country’s name, else the value.",
+                  "example": "Italy"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "value",
+                "label",
+                "count"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The 4 most frequent, most first."
+          },
+          "others": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many other values: \"19 others\"."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Their scans together."
+              }
+            },
+            "required": [
+              "values",
+              "count"
+            ],
+            "additionalProperties": false,
+            "description": "Everything after the top 4."
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Scans that didn’t tell: no such header, or no public address."
+          }
+        },
+        "required": [
+          "total",
+          "top",
+          "others",
+          "unknown"
+        ],
+        "additionalProperties": false
+      },
+      "LatestScan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ScanSource"
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": {
+                "type": "string",
+                "example": "Arctic Trail Shell Jacket"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "country": {
+            "nullable": true,
+            "description": "Approximate.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "browser": {
+            "nullable": true,
+            "example": "Mobile Safari",
+            "type": "string"
+          },
+          "browserVersion": {
+            "nullable": true,
+            "description": "Major version.",
+            "example": "18",
+            "type": "string"
+          },
+          "os": {
+            "nullable": true,
+            "example": "iOS",
+            "type": "string"
+          },
+          "osVersion": {
+            "nullable": true,
+            "example": "18.2",
+            "type": "string"
+          },
+          "language": {
+            "nullable": true,
+            "description": "The browser’s preferred language.",
+            "example": "it-IT",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "source",
+          "product",
+          "country",
+          "browser",
+          "browserVersion",
+          "os",
+          "osVersion",
+          "language"
+        ],
+        "additionalProperties": false
+      },
+      "ScanSource": {
+        "type": "string",
+        "enum": [
+          "QR",
+          "DIRECT"
+        ],
+        "description": "QR: the code was scanned. DIRECT: the page was opened by link."
       },
       "ProductList": {
         "type": "object",

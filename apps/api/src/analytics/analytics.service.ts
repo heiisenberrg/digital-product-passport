@@ -1,0 +1,272 @@
+import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { Analytics } from './analytics.schemas.js';
+import {
+  breakdown,
+  type DailyScans,
+  dailyAverage,
+  daysEnding,
+  peakOf,
+} from './summaries.js';
+
+type Days = Analytics['days'];
+
+/** How many products "Most viewed products" lists. */
+const TOP_PRODUCTS = 10;
+/** How many scans "Latest scans" lists. */
+const LATEST_SCANS = 20;
+
+/** Where today, the last 7 days and the period start, where the organization is. */
+interface Bounds {
+  /** Today's date there, YYYY-MM-DD. */
+  today: string;
+  todayStart: Date;
+  weekStart: Date;
+  periodStart: Date;
+}
+
+/**
+ * The Analytics page's figures, from the scan events: QR scans and direct
+ * visits alike, withdrawn passports' included. Days follow the
+ * organization's calendar (its time zone), not the server's.
+ */
+@Injectable()
+export class AnalyticsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async summary(
+    organizationId: string,
+    days: Days,
+    now = new Date(),
+  ): Promise<Analytics> {
+    const { timezone } = await this.prisma.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: { timezone: true },
+    });
+    const bounds = await this.bounds(timezone, days, now);
+    const inPeriod: Prisma.ScanEventWhereInput = {
+      organizationId,
+      occurredAt: { gte: bounds.periodStart },
+    };
+
+    const [scansToday, scansThisWeek, last, daily, values, topProducts] =
+      await Promise.all([
+        this.prisma.scanEvent.count({
+          where: { organizationId, occurredAt: { gte: bounds.todayStart } },
+        }),
+        this.prisma.scanEvent.count({
+          where: { organizationId, occurredAt: { gte: bounds.weekStart } },
+        }),
+        this.prisma.scanEvent.findFirst({
+          where: { organizationId },
+          orderBy: { occurredAt: 'desc' },
+          select: { occurredAt: true },
+        }),
+        this.daily(organizationId, timezone, bounds, days),
+        this.valueCounts(inPeriod),
+        this.topProducts(inPeriod),
+      ]);
+    const countryNames = await this.countryNames(values.countries);
+    const scans = daily.reduce((sum, day) => sum + day.qr + day.direct, 0);
+
+    return {
+      timeZone: timezone,
+      days,
+      scansToday,
+      lastScanAt: last?.occurredAt.toISOString() ?? null,
+      scansThisWeek,
+      scans,
+      daily,
+      dailyAverage: dailyAverage(scans, days),
+      peak: peakOf(daily),
+      countriesReached: values.countries.filter((row) => row.value !== null)
+        .length,
+      topProducts,
+      countries: breakdown(
+        values.countries,
+        (code) => countryNames.get(code) ?? code,
+      ),
+      browsers: breakdown(values.browsers),
+      operatingSystems: breakdown(values.operatingSystems),
+      languages: breakdown(values.languages),
+      latestScans: await this.latestScans(organizationId),
+    };
+  }
+
+  /** Local midnights, computed by Postgres so daylight saving is right. */
+  private async bounds(
+    timeZone: string,
+    days: Days,
+    now: Date,
+  ): Promise<Bounds> {
+    const rows = await this.prisma.$queryRaw<
+      {
+        today: string;
+        today_start: Date;
+        week_start: Date;
+        period_start: Date;
+      }[]
+    >`
+      SELECT to_char(d, 'YYYY-MM-DD') AS today,
+             d::timestamp AT TIME ZONE ${timeZone}::text AS today_start,
+             (d - 6)::timestamp AT TIME ZONE ${timeZone}::text AS week_start,
+             (d - ${days - 1}::int)::timestamp AT TIME ZONE ${timeZone}::text AS period_start
+      FROM (SELECT (${now}::timestamptz AT TIME ZONE ${timeZone}::text)::date AS d) AS local`;
+    const row = rows[0];
+    if (!row) throw new Error('The period’s bounds came back empty.');
+    return {
+      today: row.today,
+      todayStart: row.today_start,
+      weekStart: row.week_start,
+      periodStart: row.period_start,
+    };
+  }
+
+  /** Scans per local day of the period, days without any included. */
+  private async daily(
+    organizationId: string,
+    timeZone: string,
+    bounds: Bounds,
+    days: Days,
+  ): Promise<DailyScans[]> {
+    const rows = await this.prisma.$queryRaw<
+      { date: string; qr: bigint; direct: bigint }[]
+    >`
+      SELECT to_char(occurred_at AT TIME ZONE ${timeZone}::text, 'YYYY-MM-DD') AS date,
+             count(*) FILTER (WHERE source = 'QR') AS qr,
+             count(*) FILTER (WHERE source = 'DIRECT') AS direct
+      FROM scan_events
+      WHERE organization_id = ${organizationId}::uuid
+        AND occurred_at >= ${bounds.periodStart}
+      GROUP BY 1`;
+    const byDate = new Map(rows.map((row) => [row.date, row]));
+    return daysEnding(bounds.today, days).map((date) => {
+      const row = byDate.get(date);
+      return {
+        date,
+        qr: Number(row?.qr ?? 0),
+        direct: Number(row?.direct ?? 0),
+      };
+    });
+  }
+
+  /** How many of the period's scans had each country, browser, system and language. */
+  private async valueCounts(where: Prisma.ScanEventWhereInput) {
+    const [countries, browsers, systems, languages] = await Promise.all([
+      this.prisma.scanEvent.groupBy({
+        by: ['countryCode'],
+        where,
+        _count: { _all: true },
+      }),
+      this.prisma.scanEvent.groupBy({
+        by: ['browser'],
+        where,
+        _count: { _all: true },
+      }),
+      this.prisma.scanEvent.groupBy({
+        by: ['os'],
+        where,
+        _count: { _all: true },
+      }),
+      this.prisma.scanEvent.groupBy({
+        by: ['language'],
+        where,
+        _count: { _all: true },
+      }),
+    ]);
+    return {
+      countries: countries.map((row) => ({
+        value: row.countryCode,
+        count: row._count._all,
+      })),
+      browsers: browsers.map((row) => ({
+        value: row.browser,
+        count: row._count._all,
+      })),
+      operatingSystems: systems.map((row) => ({
+        value: row.os,
+        count: row._count._all,
+      })),
+      languages: languages.map((row) => ({
+        value: row.language,
+        count: row._count._all,
+      })),
+    };
+  }
+
+  private async countryNames(
+    rows: { value: string | null }[],
+  ): Promise<Map<string, string>> {
+    const codes = rows.flatMap((row) => (row.value ? [row.value] : []));
+    if (codes.length === 0) return new Map();
+    const countries = await this.prisma.country.findMany({
+      where: { code: { in: codes } },
+      select: { code: true, name: true },
+    });
+    return new Map(countries.map((country) => [country.code, country.name]));
+  }
+
+  /** The period's most viewed products, deleted ones left out. */
+  private async topProducts(
+    where: Prisma.ScanEventWhereInput,
+  ): Promise<Analytics['topProducts']> {
+    const byPassport = await this.prisma.scanEvent.groupBy({
+      by: ['passportId'],
+      where,
+      _count: { _all: true },
+    });
+    if (byPassport.length === 0) return [];
+    const views = new Map(
+      byPassport.map((row) => [row.passportId, row._count._all]),
+    );
+    const passports = await this.prisma.passport.findMany({
+      where: { id: { in: [...views.keys()] }, product: { deletedAt: null } },
+      select: { id: true, product: { select: { id: true, name: true } } },
+    });
+    return passports
+      .map((passport) => ({
+        id: passport.product.id,
+        name: passport.product.name,
+        views: views.get(passport.id) ?? 0,
+      }))
+      .sort((a, b) => b.views - a.views || a.name.localeCompare(b.name))
+      .slice(0, TOP_PRODUCTS);
+  }
+
+  private async latestScans(
+    organizationId: string,
+  ): Promise<Analytics['latestScans']> {
+    const rows = await this.prisma.scanEvent.findMany({
+      where: { organizationId },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      take: LATEST_SCANS,
+      select: {
+        id: true,
+        occurredAt: true,
+        source: true,
+        browser: true,
+        browserVersion: true,
+        os: true,
+        osVersion: true,
+        language: true,
+        country: { select: { code: true, name: true } },
+        passport: {
+          select: { product: { select: { id: true, name: true } } },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      occurredAt: row.occurredAt.toISOString(),
+      source: row.source,
+      product: row.passport.product,
+      country: row.country,
+      browser: row.browser,
+      browserVersion: row.browserVersion,
+      os: row.os,
+      osVersion: row.osVersion,
+      language: row.language,
+    }));
+  }
+}

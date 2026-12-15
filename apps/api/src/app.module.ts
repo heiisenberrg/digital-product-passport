@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
+import { AnalyticsModule } from './analytics/analytics.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { FilesModule } from './files/files.module.js';
@@ -53,6 +54,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     PassportsModule,
     TrackingModule,
+    AnalyticsModule,
     FilesModule,
     ProductsModule,
     HealthModule,
