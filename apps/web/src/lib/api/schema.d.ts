@@ -381,6 +381,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{id}/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a product’s QR code
+         * @description The code of its passport, which never changes. 409 until the first publish.
+         */
+        get: operations["QrCodes_product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/passport/{publicId}/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the QR code on a passport page
+         * @description An SVG, for "Scan to open this passport".
+         */
+        get: operations["QrCodes_passport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/q/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a scanned QR code
+         * @description What the code encodes: forwards to the passport page with ?src=qr. An unknown or withdrawn passport is the page’s to explain.
+         */
+        get: operations["QrCodes_scan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -1008,6 +1068,11 @@ export interface components {
              * @description The day of the first publish where the organization is (its timezone).
              */
             createdOn: string;
+            /**
+             * @description The QR code (SVG), relative to the API’s base URL: /passport/{publicId}/qr on the public page, /products/{id}/qr (signed in) in a preview.
+             * @example /passport/7c9e6679-7425-40de-944b-e07fc1f90ae7/qr
+             */
+            qrCode: string;
             /** @description Null in a preview: the saved changes aren’t a version. */
             verification: {
                 /** @description The version’s content still hashes to the value saved when it was published. */
@@ -1072,6 +1137,16 @@ export interface components {
                 withdrawnOn: string;
                 organization: components["schemas"]["PassportOrganization"];
             };
+        };
+        QrCodeQuery: {
+            /**
+             * @description SVG scales for print; PNG is 1024 px square.
+             * @default svg
+             * @enum {string}
+             */
+            format: "svg" | "png";
+            /** @description True to save it as a file named after the SKU, with the standard print margin; false to show it on screen. */
+            download?: string;
         };
         ProductList: {
             /** @description The organization’s products, most recently updated first. */
@@ -2434,6 +2509,152 @@ export interface operations {
                     "image/png": components["schemas"]["ErrorResponse"];
                     "image/webp": components["schemas"]["ErrorResponse"];
                     "application/pdf": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    QrCodes_product: {
+        parameters: {
+            query?: {
+                /** @description Default false. True saves it as "{SKU}-qr.{format}" with the standard print margin. */
+                download?: boolean;
+                /** @description Default svg. SVG scales for print; PNG is 1024 px square. */
+                format?: "svg" | "png";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The QR code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                    "image/png": string;
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already exists, or clashes with its current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    QrCodes_passport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The QR code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gone: it existed but was withdrawn. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    QrCodes_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To /passport/{publicId}?src=qr. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

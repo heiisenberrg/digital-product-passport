@@ -10,6 +10,7 @@ import MoreVertOutlined from '@mui/icons-material/MoreVertOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
@@ -37,6 +38,7 @@ import { ApiError } from '@/lib/api/client';
 import { formatDayMonth } from '@/lib/format/date';
 import { fileSrc, type ProductSummary, useProducts } from '../api';
 import { DeleteProductDialog } from './DeleteProductDialog';
+import { QrCodeDialog, QrCodeImage, type QrSubject } from './QrCodeDialog';
 
 type SortKey = 'name' | 'sku' | 'status';
 type Sort = { key: SortKey; direction: 'asc' | 'desc' } | null;
@@ -60,6 +62,11 @@ export function ProductsView() {
     open: boolean;
     product: ProductSummary;
   } | null>(null);
+  const [showingQr, setShowingQr] = useState<{
+    key: number;
+    open: boolean;
+    product: QrSubject;
+  } | null>(null);
   const opened = useRef(0);
 
   const all = products.data ?? [];
@@ -68,7 +75,9 @@ export function ProductsView() {
 
   const askDelete = (product: ProductSummary) =>
     setDeleting({ key: ++opened.current, open: true, product });
-  const actions = { isAdmin, onDelete: askDelete };
+  const showQr = (product: QrSubject) =>
+    setShowingQr({ key: ++opened.current, open: true, product });
+  const actions = { isAdmin, onDelete: askDelete, onShowQr: showQr };
 
   return (
     <Stack sx={{ gap: 5 }}>
@@ -184,20 +193,18 @@ export function ProductsView() {
                       </Stack>
                     </TableCell>
                     <TableCell>
-                      <Typography
-                        sx={{ fontSize: 12, color: 'text.secondary' }}
-                      >
-                        {product.passport ? (
-                          <>
-                            <span aria-hidden>—</span>
-                            <Box component="span" sx={visuallyHidden}>
-                              Not available yet
-                            </Box>
-                          </>
-                        ) : (
-                          'On publish'
-                        )}
-                      </Typography>
+                      {product.passport ? (
+                        <QrThumb
+                          product={{ ...product, passport: product.passport }}
+                          onShow={showQr}
+                        />
+                      ) : (
+                        <Typography
+                          sx={{ fontSize: 12, color: 'text.secondary' }}
+                        >
+                          On publish
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell align="right">
                       <Typography
@@ -244,6 +251,16 @@ export function ProductsView() {
             setDeleting((current) => current && { ...current, open: false })
           }
           product={deleting.product}
+        />
+      )}
+      {showingQr && (
+        <QrCodeDialog
+          key={showingQr.key}
+          open={showingQr.open}
+          onClose={() =>
+            setShowingQr((current) => current && { ...current, open: false })
+          }
+          product={showingQr.product}
         />
       )}
     </Stack>
@@ -412,22 +429,43 @@ interface ActionProps {
   product: ProductSummary;
   isAdmin: boolean;
   onDelete: (product: ProductSummary) => void;
+  onShowQr: (product: QrSubject) => void;
 }
 
-/** An action this row can't take yet, shown disabled with the reason. */
-function NotYet({
-  label,
-  reason = 'Available after publishing',
-  children,
+/** A published row's QR code, small: opens the QR dialog. */
+function QrThumb({
+  product,
+  onShow,
 }: {
-  label: string;
-  reason?: string;
-  children: ReactNode;
+  product: QrSubject;
+  onShow: (product: QrSubject) => void;
 }) {
   return (
-    <Tooltip title={reason}>
+    <ButtonBase
+      aria-label={`Show QR code for ${product.name}`}
+      onClick={() => onShow(product)}
+      sx={{
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: '6px',
+        bgcolor: 'common.white',
+        overflow: 'hidden',
+      }}
+    >
+      <QrCodeImage productId={product.id} size={44} />
+    </ButtonBase>
+  );
+}
+
+/** A draft's action that needs a passport: disabled, with the reason. */
+function NotYet({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Tooltip title="Available after publishing">
       <span>
-        <IconButton disabled aria-label={`${label} (${reason.toLowerCase()})`}>
+        <IconButton
+          disabled
+          aria-label={`${label} (available after publishing)`}
+        >
           {children}
         </IconButton>
       </span>
@@ -435,7 +473,8 @@ function NotYet({
   );
 }
 
-function RowActions({ product, isAdmin, onDelete }: ActionProps) {
+function RowActions({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
+  const { passport } = product;
   return (
     <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
       <IconButton
@@ -460,12 +499,18 @@ function RowActions({ product, isAdmin, onDelete }: ActionProps) {
           <OpenInNewOutlined sx={{ fontSize: 20 }} />
         </NotYet>
       )}
-      <NotYet
-        label="Download QR code"
-        reason={product.passport ? 'Not available yet' : undefined}
-      >
-        <DownloadOutlined sx={{ fontSize: 20 }} />
-      </NotYet>
+      {passport ? (
+        <IconButton
+          aria-label={`Download QR code for ${product.name}`}
+          onClick={() => onShowQr({ ...product, passport })}
+        >
+          <DownloadOutlined sx={{ fontSize: 20 }} />
+        </IconButton>
+      ) : (
+        <NotYet label="Download QR code">
+          <DownloadOutlined sx={{ fontSize: 20 }} />
+        </NotYet>
+      )}
       {isAdmin && (
         <IconButton
           aria-label={`Delete ${product.name}`}
@@ -480,8 +525,9 @@ function RowActions({ product, isAdmin, onDelete }: ActionProps) {
 }
 
 /** Phones: one card per product, its actions in a menu. */
-function ProductCard({ product, isAdmin, onDelete }: ActionProps) {
+function ProductCard({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const { passport } = product;
   const menuId = `actions-${product.id}`;
   return (
     <Card
@@ -541,10 +587,18 @@ function ProductCard({ product, isAdmin, onDelete }: ActionProps) {
         ) : (
           <MenuItem disabled>Open passport · after publishing</MenuItem>
         )}
-        <MenuItem disabled>
-          Download QR code
-          {product.passport ? ' · not available yet' : ' · after publishing'}
-        </MenuItem>
+        {passport ? (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              onShowQr({ ...product, passport });
+            }}
+          >
+            Download QR code
+          </MenuItem>
+        ) : (
+          <MenuItem disabled>Download QR code · after publishing</MenuItem>
+        )}
         {isAdmin && (
           <MenuItem
             onClick={() => {

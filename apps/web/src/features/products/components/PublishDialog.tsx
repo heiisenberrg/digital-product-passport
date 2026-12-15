@@ -1,6 +1,7 @@
 'use client';
 
 import CancelOutlined from '@mui/icons-material/CancelOutlined';
+import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -20,6 +21,7 @@ import {
   usePublish,
 } from '../api';
 import { blockedItems, thingsNeeded } from '../readiness';
+import { QrCodeImage } from './QrCodeDialog';
 import { sectionHref, sectionLabel } from '../sections';
 
 export type PublishStep = 'confirm' | 'blocked';
@@ -31,6 +33,8 @@ interface PublishDialogProps {
   readiness: PublishReadiness | undefined;
   /** What the Publish button found: ready to confirm, or blocked. */
   step: PublishStep;
+  /** "Download QR" on the success step: this dialog closes, the QR dialog opens. */
+  onShowQr: (passport: PassportBrief) => void;
 }
 
 /**
@@ -38,6 +42,7 @@ interface PublishDialogProps {
  * time, "Publish version 4?" after that, then "Version 4 is live". Not ready:
  * what's missing, each with a link to its tab. A publish the server refuses
  * (someone changed the product meanwhile) turns into the blocked list too.
+ * Success shows the new QR code, with Download QR to get it in a file.
  */
 export function PublishDialog({
   open,
@@ -45,6 +50,7 @@ export function PublishDialog({
   product,
   readiness,
   step,
+  onShowQr,
 }: PublishDialogProps) {
   const toast = useToast();
   const publish = usePublish(product.id);
@@ -82,67 +88,105 @@ export function PublishDialog({
         describedBy={descriptionId}
         actions={
           <>
-            <Button variant="outlined" color="inherit" onClick={onClose}>
-              Close
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={() => onShowQr(published)}
+              startIcon={<DownloadOutlined />}
+            >
+              Download QR
             </Button>
             <Button
               id={openId}
               href={published.url}
               target="_blank"
               rel="noopener"
-              endIcon={<OpenInNewOutlined />}
+              startIcon={<OpenInNewOutlined />}
             >
               Open passport
             </Button>
           </>
         }
       >
-        <Box sx={{ ...BODY, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <Box>
-            <Typography
-              id={`${openId}-label`}
-              sx={{ fontSize: 13, fontWeight: 500, color: 'dpp.textBody' }}
-            >
-              Passport ID
-            </Typography>
-            <Box
-              sx={{
-                mt: 1.5,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                pl: 3.5,
-                pr: 1,
-                minHeight: 44,
-                border: 1,
-                borderColor: 'dpp.inputBorder',
-                borderRadius: '8px',
-                bgcolor: 'dpp.surfaceMuted',
-              }}
-            >
-              <Typography
-                aria-labelledby={`${openId}-label`}
-                variant="mono"
-                sx={{ flex: 1, minWidth: 0, wordBreak: 'break-all' }}
-              >
-                {published.publicId}
-              </Typography>
-              <CopyButton value={published.publicId} label="Copy passport ID" />
-            </Box>
-          </Box>
-          <Typography
-            id={descriptionId}
+        <Box
+          sx={{
+            p: '16px 24px 20px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'flex-start',
+            gap: 6,
+          }}
+        >
+          <Box
             sx={{
-              p: '12px 14px',
-              borderRadius: '10px',
-              bgcolor: 'dpp.deactivatedBg',
-              fontSize: 13,
-              lineHeight: '20px',
+              flex: 'none',
+              p: '10px',
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: '12px',
+              bgcolor: 'common.white',
             }}
           >
-            This version is frozen: later edits don’t change it until you
-            publish again.
-          </Typography>
+            <QrCodeImage productId={product.id} size={160} />
+          </Box>
+          <Box
+            sx={{
+              flex: '1 1 260px',
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+          >
+            <Box>
+              <Typography
+                id={`${openId}-label`}
+                sx={{ fontSize: 13, fontWeight: 500, color: 'dpp.textBody' }}
+              >
+                Passport ID
+              </Typography>
+              <Box
+                sx={{
+                  mt: 1.5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  pl: 3.5,
+                  pr: 1,
+                  minHeight: 44,
+                  border: 1,
+                  borderColor: 'dpp.inputBorder',
+                  borderRadius: '8px',
+                  bgcolor: 'dpp.surfaceMuted',
+                }}
+              >
+                <Typography
+                  aria-labelledby={`${openId}-label`}
+                  variant="mono"
+                  sx={{ flex: 1, minWidth: 0, wordBreak: 'break-all' }}
+                >
+                  {published.publicId}
+                </Typography>
+                <CopyButton
+                  value={published.publicId}
+                  label="Copy passport ID"
+                />
+              </Box>
+            </Box>
+            <Typography
+              id={descriptionId}
+              sx={{
+                p: '12px 14px',
+                borderRadius: '10px',
+                bgcolor: 'dpp.deactivatedBg',
+                fontSize: 13,
+                lineHeight: '20px',
+              }}
+            >
+              This version is frozen: later edits don’t change it until you
+              publish again.
+            </Typography>
+          </Box>
         </Box>
       </AppDialog>
     );

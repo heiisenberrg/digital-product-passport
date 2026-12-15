@@ -1,0 +1,166 @@
+'use client';
+
+import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
+import Typography from '@mui/material/Typography';
+import { useId } from 'react';
+import { AppDialog } from '@/components/dialogs/AppDialog';
+import { CopyButton } from '@/components/feedback/CopyButton';
+import { withoutScheme } from '@/lib/format/url';
+import type { PassportBrief } from '../api';
+
+/** A published product, as the QR dialog names it. */
+export interface QrSubject {
+  id: string;
+  name: string;
+  sku: string;
+  passport: PassportBrief;
+}
+
+/** Where the browser gets a product's QR code: from the API, through /api. */
+export function qrCodeSrc(
+  productId: string,
+  download?: { format: 'svg' | 'png' },
+): string {
+  const path = `/api/products/${productId}/qr`;
+  return download ? `${path}?format=${download.format}&download=true` : path;
+}
+
+/** A published product's QR code. Dark on white, in dark mode too: scanners expect it. */
+export function QrCodeImage({
+  productId,
+  size,
+}: {
+  productId: string;
+  size: number;
+}) {
+  return (
+    <Box
+      component="img"
+      src={qrCodeSrc(productId)}
+      alt="QR code linking to the product passport"
+      width={size}
+      height={size}
+      sx={{ display: 'block', width: size, height: size }}
+    />
+  );
+}
+
+/**
+ * The QR code at a size to scan from the screen, the passport link with a copy
+ * button, and the code as an SVG (scales for print) or a PNG to download.
+ */
+export function QrCodeDialog({
+  open,
+  onClose,
+  product,
+}: {
+  open: boolean;
+  onClose: () => void;
+  product: QrSubject;
+}) {
+  const labelId = useId();
+  const { passport } = product;
+  return (
+    <AppDialog
+      open={open}
+      onClose={onClose}
+      title="QR code"
+      subtitle={`${product.name} · ${product.sku}`}
+      maxWidth={480}
+      top={120}
+      actions={
+        <>
+          <Button
+            variant="outlined"
+            color="inherit"
+            href={qrCodeSrc(product.id, { format: 'svg' })}
+            download
+            startIcon={<DownloadOutlined />}
+          >
+            Download SVG
+          </Button>
+          <Button
+            href={qrCodeSrc(product.id, { format: 'png' })}
+            download
+            startIcon={<DownloadOutlined />}
+          >
+            Download PNG
+          </Button>
+        </>
+      }
+    >
+      <Box
+        sx={{
+          p: '20px 24px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 5,
+        }}
+      >
+        <Box
+          sx={{
+            p: '14px',
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: '12px',
+            bgcolor: 'common.white',
+          }}
+        >
+          <QrCodeImage productId={product.id} size={220} />
+        </Box>
+        <Box
+          sx={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.5,
+          }}
+        >
+          <Typography
+            id={labelId}
+            sx={{ fontSize: 13, fontWeight: 500, color: 'dpp.textBody' }}
+          >
+            Passport link
+          </Typography>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 2,
+              minHeight: 44,
+              pl: 3,
+              pr: 1,
+              border: 1,
+              borderColor: 'dpp.inputBorder',
+              borderRadius: '8px',
+              bgcolor: 'dpp.surfaceMuted',
+            }}
+          >
+            <Link
+              aria-describedby={labelId}
+              href={passport.url}
+              target="_blank"
+              rel="noopener"
+              variant="mono"
+              color="inherit"
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                py: 2,
+                fontSize: 12,
+                wordBreak: 'break-all',
+              }}
+            >
+              {withoutScheme(passport.url)}
+            </Link>
+            <CopyButton value={passport.url} label="Copy passport link" />
+          </Box>
+        </Box>
+      </Box>
+    </AppDialog>
+  );
+}

@@ -11,6 +11,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { type ReactNode, useState } from 'react';
 import { useOrganization } from '@/features/organization/api';
 import { PassportView } from '@/features/passports/components/PassportView';
+import { withoutScheme } from '@/lib/format/url';
 import { type Product, usePassportPreview } from '../api';
 
 type Width = 'desktop' | 'mobile';
@@ -123,10 +124,6 @@ function FrameUrl({ product }: { product: Product }) {
     ? withoutScheme(organization.data.publicBaseUrl)
     : '…';
   return <>{`${base}/passport/(assigned when published)`}</>;
-}
-
-function withoutScheme(url: string): string {
-  return url.replace(/^https?:\/\//, '');
 }
 
 /** The design's browser window: grey bar, three dots, the address, and a scrolling page. */

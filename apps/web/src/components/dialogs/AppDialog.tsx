@@ -6,12 +6,15 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
+import Typography from '@mui/material/Typography';
 import { type FormEvent, type ReactNode, useRef } from 'react';
 
 interface AppDialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Under the title, e.g. the product of the QR dialog: "Arctic Trail Shell Jacket · NVK-JKT-2041". */
+  subtitle?: string;
   /** Before the title, e.g. the red bin of "Delete Arctic Trail Shell Jacket?". */
   icon?: ReactNode;
   /** `alertdialog` for confirmations ("Archive Footwear?"). */
@@ -39,6 +42,7 @@ export function AppDialog({
   open,
   onClose,
   title,
+  subtitle,
   icon,
   role = 'dialog',
   maxWidth = 520,
@@ -85,7 +89,20 @@ export function AppDialog({
       >
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 4 }}>
           {icon}
-          <DialogTitle sx={{ p: 0, pt: 2 }}>{title}</DialogTitle>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, pt: 2 }}>
+            <DialogTitle sx={{ p: 0 }}>{title}</DialogTitle>
+            {subtitle && (
+              <Typography
+                sx={{
+                  fontSize: 14,
+                  lineHeight: '20px',
+                  color: 'text.secondary',
+                }}
+              >
+                {subtitle}
+              </Typography>
+            )}
+          </Box>
         </Box>
         <IconButton
           size="large"

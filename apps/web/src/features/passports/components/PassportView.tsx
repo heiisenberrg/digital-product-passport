@@ -1033,10 +1033,20 @@ function PassportRecord({
   }
   const active = record.status === 'ACTIVE';
   return (
-    <Box sx={{ ...CARD, p: 6 }}>
+    <Box
+      sx={{
+        ...CARD,
+        p: 6,
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 7,
+      }}
+    >
       <Box
         component="dl"
         sx={{
+          flex: '1 1 380px',
           m: 0,
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
@@ -1102,6 +1112,33 @@ function PassportRecord({
             )}
           </div>
         )}
+      </Box>
+      {/* Dark on white in dark mode too: scanners expect it. */}
+      <Box
+        sx={{
+          flex: 'none',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 2,
+          p: 3,
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: '12px',
+          bgcolor: 'common.white',
+        }}
+      >
+        <Box
+          component="img"
+          src={src(record.qrCode)}
+          alt="QR code linking to this passport"
+          width={132}
+          height={132}
+          sx={{ display: 'block', width: 132, height: 132 }}
+        />
+        <Box component="span" sx={{ fontSize: 12, color: '#555555' }}>
+          Scan to open this passport
+        </Box>
       </Box>
     </Box>
   );

@@ -1,9 +1,11 @@
 'use client';
 
 import CheckOutlined from '@mui/icons-material/CheckOutlined';
+import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import LinkOutlined from '@mui/icons-material/LinkOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import { useEffect, useId, useState } from 'react';
@@ -11,11 +13,13 @@ import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { formatShortDate } from '@/lib/format/date';
 import type { PassportBrief, Product } from '../api';
+import { QrCodeDialog, QrCodeImage } from './QrCodeDialog';
 
 /**
  * The rail's "Product passport" card. Before the first publish: a placeholder
  * where the QR code will be, and what publishing will create. After it: the
- * version, when it was first published, and the passport ID with its link.
+ * QR code, the version, when it was first published, and the passport ID
+ * with its link.
  */
 export function PassportStatusCard({ product }: { product?: Product }) {
   const titleId = useId();
@@ -45,8 +49,8 @@ export function PassportStatusCard({ product }: { product?: Product }) {
           <StatusPill tone="neutral">Active</StatusPill>
         )}
       </Box>
-      {passport ? (
-        <Published passport={passport} />
+      {product && passport ? (
+        <Published product={product} passport={passport} />
       ) : (
         <NotPublished created={Boolean(product)} />
       )}
@@ -54,27 +58,59 @@ export function PassportStatusCard({ product }: { product?: Product }) {
   );
 }
 
-function Published({ passport }: { passport: PassportBrief }) {
+function Published({
+  product,
+  passport,
+}: {
+  product: Product;
+  passport: PassportBrief;
+}) {
+  const [qr, setQr] = useState({ key: 0, open: false });
+  const showQr = () =>
+    setQr((current) => ({ key: current.key + 1, open: true }));
   return (
     <>
-      <Box
-        component="dl"
-        sx={{
-          m: 0,
-          display: 'grid',
-          gridTemplateColumns: 'auto 1fr',
-          gap: '6px 10px',
-          fontSize: 13,
-          '& dt': { color: 'text.secondary' },
-          '& dd': { m: 0 },
-        }}
-      >
-        <dt>Version</dt>
-        <Box component="dd" sx={{ fontWeight: 600 }}>
-          v{passport.version}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <ButtonBase
+          aria-label="Show QR code"
+          onClick={showQr}
+          sx={{
+            flex: 'none',
+            p: '6px',
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: '8px',
+            bgcolor: 'common.white',
+          }}
+        >
+          <QrCodeImage productId={product.id} size={104} />
+        </ButtonBase>
+        {/* Label over value: beside the QR code, a 300px rail leaves too
+            little room for two columns. */}
+        <Box
+          component="dl"
+          sx={{
+            m: 0,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2.5,
+            fontSize: 13,
+            '& dt': { fontSize: 12, color: 'text.secondary' },
+            '& dd': { m: 0, mt: '2px' },
+          }}
+        >
+          <div>
+            <dt>Version</dt>
+            <Box component="dd" sx={{ fontWeight: 600 }}>
+              v{passport.version}
+            </Box>
+          </div>
+          <div>
+            <dt>First published</dt>
+            <dd>{formatShortDate(new Date(passport.firstPublishedAt))}</dd>
+          </div>
         </Box>
-        <dt>First published</dt>
-        <dd>{formatShortDate(new Date(passport.firstPublishedAt))}</dd>
       </Box>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
@@ -87,7 +123,26 @@ function Published({ passport }: { passport: PassportBrief }) {
           {passport.publicId}
         </Typography>
       </Box>
-      <CopyLinkButton url={passport.url} />
+      <Box sx={{ display: 'flex', gap: 2 }}>
+        <Button
+          variant="outlined"
+          color="inherit"
+          onClick={showQr}
+          startIcon={<DownloadOutlined />}
+          sx={{ flex: 1, height: 40, fontSize: 13 }}
+        >
+          Download QR
+        </Button>
+        <CopyLinkButton url={passport.url} />
+      </Box>
+      {qr.key > 0 && (
+        <QrCodeDialog
+          key={qr.key}
+          open={qr.open}
+          onClose={() => setQr((current) => ({ ...current, open: false }))}
+          product={{ ...product, passport }}
+        />
+      )}
     </>
   );
 }
@@ -119,7 +174,7 @@ function CopyLinkButton({ url }: { url: string }) {
         color="inherit"
         onClick={copy}
         startIcon={copied ? <CheckOutlined /> : <LinkOutlined />}
-        sx={{ height: 40, fontSize: 13 }}
+        sx={{ flex: 1, height: 40, fontSize: 13 }}
       >
         {copied ? 'Link copied' : 'Copy link'}
       </Button>

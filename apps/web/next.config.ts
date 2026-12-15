@@ -17,9 +17,15 @@ const nextConfig: NextConfig = {
    * forwarded to `${API_INTERNAL_URL}/products` (the prefix is stripped: the API's
    * paths are the brief's exact paths). One origin means the auth cookies are
    * first-party and no CORS setup is needed.
+   *
+   * `/q/{publicId}` is the address in the QR codes: the API answers it with a
+   * redirect to the passport page (and, later, counts the scan).
    */
   async rewrites() {
-    return [{ source: '/api/:path*', destination: `${apiInternalUrl}/:path*` }];
+    return [
+      { source: '/api/:path*', destination: `${apiInternalUrl}/:path*` },
+      { source: '/q/:publicId', destination: `${apiInternalUrl}/q/:publicId` },
+    ];
   },
 };
 

@@ -12,10 +12,11 @@ import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useState } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
-import type { Product, PublishReadiness } from '../api';
+import type { PassportBrief, Product, PublishReadiness } from '../api';
 import { thingsNeeded } from '../readiness';
 import { type EditorSection, SECTIONS } from '../sections';
 import { PublishDialog, type PublishStep } from './PublishDialog';
+import { QrCodeDialog } from './QrCodeDialog';
 
 export type { EditorSection } from '../sections';
 
@@ -192,6 +193,11 @@ function EditorActions({
     open: boolean;
     step: PublishStep;
   } | null>(null);
+  const [qr, setQr] = useState<{
+    key: number;
+    open: boolean;
+    passport: PassportBrief;
+  } | null>(null);
   const blocked = readiness !== undefined && !readiness.ready;
   const nextVersion = (product.passport?.version ?? 0) + 1;
 
@@ -255,7 +261,7 @@ function EditorActions({
       </Button>
       {dialog && (
         <PublishDialog
-          key={dialog.key}
+          key={`publish-${dialog.key}`}
           open={dialog.open}
           onClose={() =>
             setDialog((current) => current && { ...current, open: false })
@@ -263,6 +269,24 @@ function EditorActions({
           product={product}
           readiness={readiness}
           step={dialog.step}
+          onShowQr={(passport) => {
+            setDialog((current) => current && { ...current, open: false });
+            setQr((current) => ({
+              key: (current?.key ?? 0) + 1,
+              open: true,
+              passport,
+            }));
+          }}
+        />
+      )}
+      {qr && (
+        <QrCodeDialog
+          key={`qr-${qr.key}`}
+          open={qr.open}
+          onClose={() =>
+            setQr((current) => current && { ...current, open: false })
+          }
+          product={{ ...product, passport: qr.passport }}
         />
       )}
     </Box>
