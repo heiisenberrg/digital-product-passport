@@ -1,0 +1,86 @@
+import { Controller, Get, Param, Req, Res } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
+import { serveFile, StorageDisk } from '@nestjs/storage';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiProduces,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+import { z } from 'zod';
+import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
+import {
+  type PublicPassport,
+  publicPassportSchema,
+  withdrawnPassportErrorSchema,
+} from './passports.schemas.js';
+import { PublicPassportsService } from './public-passports.service.js';
+
+const publicId = z.uuid('Not a passport id.');
+const fileId = z.uuid('Not a file id.');
+
+/** What a passport's link and QR code open: no sign-in. */
+@ApiTags('Public passports')
+@Public()
+@Controller('passport/:publicId')
+export class PublicPassportsController {
+  constructor(
+    private readonly passports: PublicPassportsService,
+    private readonly disk: StorageDisk,
+  ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Get a published passport',
+    description:
+      'The live version, exactly as it was published, for the public page. ' +
+      '`passport.verification.verified` is false if the stored version no ' +
+      'longer hashes to the value saved when it was published.',
+  })
+  @ApiOkResponse({ standardSchema: publicPassportSchema })
+  @ApiErrorResponses(400, 404)
+  @ApiResponse({
+    status: 410,
+    description:
+      'Withdrawn (the product was deleted). `passport` says who withdrew it and when.',
+    standardSchema: withdrawnPassportErrorSchema,
+  })
+  view(
+    @Param('publicId', { schema: publicId }) id: string,
+  ): Promise<PublicPassport> {
+    return this.passports.view(id);
+  }
+
+  @Get('files/:fileId')
+  @ApiOperation({
+    summary: 'Get a file of a published passport',
+    description:
+      'Only files the live version shows: its images, certificates, ' +
+      'documents and the organization’s logo. A withdrawn passport keeps ' +
+      'only the logo.',
+  })
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
+  @ApiOkResponse({
+    description: 'The file’s bytes.',
+    schema: { type: 'string', format: 'binary' },
+  })
+  @ApiErrorResponses(400, 404, 410)
+  async file(
+    @Param('publicId', { schema: publicId }) id: string,
+    @Param('fileId', { schema: fileId }) file: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const stored = await this.passports.file(id, file);
+    return serveFile(this.disk, stored.storageKey, {
+      req,
+      res,
+      disposition: 'inline',
+      filename: stored.originalName,
+      // Short: once the product is deleted its files should stop showing soon.
+      cacheControl: 'public, max-age=300',
+    });
+  }
+}

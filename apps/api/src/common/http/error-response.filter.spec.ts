@@ -6,6 +6,7 @@ import {
   ConflictError,
   DuplicateError,
   ForbiddenError,
+  GoneError,
   NotFoundError,
 } from '../errors/domain-errors.js';
 import { ErrorResponseFilter } from './error-response.filter.js';
@@ -78,6 +79,7 @@ describe('ErrorResponseFilter', () => {
       'Too much.',
     ],
     [new ForbiddenError('No.'), 403, 'urn:dpp:error:forbidden', 'No.'],
+    [new GoneError('Withdrawn.'), 410, 'urn:dpp:error:gone', 'Withdrawn.'],
   ])('maps %o to %i', (error, status, type, detail) => {
     const { host, sent } = httpHost();
 
@@ -91,6 +93,26 @@ describe('ErrorResponseFilter', () => {
       detail,
       instance: '/products/42',
       requestId: 'req-1',
+    });
+  });
+
+  it('adds a gone error’s extra members, never over the standard ones', () => {
+    const { host, sent } = httpHost();
+
+    filter.catch(
+      new GoneError('This passport was withdrawn.', {
+        passport: { publicId: 'p-1', withdrawnOn: '2026-12-12' },
+        status: 200,
+      }),
+      host,
+    );
+
+    expect(sent.status).toBe(410);
+    expect(sent.body).toMatchObject({
+      type: 'urn:dpp:error:gone',
+      status: 410,
+      detail: 'This passport was withdrawn.',
+      passport: { publicId: 'p-1', withdrawnOn: '2026-12-12' },
     });
   });
 

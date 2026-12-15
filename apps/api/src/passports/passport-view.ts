@@ -19,7 +19,6 @@ export function toPassportView(
   context: PassportViewContext,
 ): PublicPassport {
   const { fileUrl } = context;
-  const { organization } = snapshot;
   const file = (stored: SnapshotFile) => ({
     url: fileUrl(stored.id),
     name: stored.name,
@@ -37,14 +36,7 @@ export function toPassportView(
 
   return {
     preview: context.preview,
-    organization: {
-      name: organization.name,
-      website: organization.website,
-      brandColor: organization.brandColor,
-      logo: organization.logo
-        ? { url: fileUrl(organization.logo.id), altText: organization.name }
-        : null,
-    },
+    organization: toPassportOrganization(snapshot.organization, fileUrl),
     product: { ...snapshot.product },
     coverImage: snapshot.coverImage ? image(snapshot.coverImage) : null,
     gallery: snapshot.gallery.map(image),
@@ -64,5 +56,21 @@ export function toPassportView(
       file: file(document.file),
     })),
     passport: context.passport,
+  };
+}
+
+/** The issuer as the passport shows it: its frozen name, site, colour and logo. */
+export function toPassportOrganization(
+  organization: PassportSnapshot['organization'],
+  fileUrl: (fileId: string) => string,
+): PublicPassport['organization'] {
+  return {
+    name: organization.name,
+    website: organization.website,
+    brandColor: organization.brandColor,
+    // The logo is the organization's name, as an image.
+    logo: organization.logo
+      ? { url: fileUrl(organization.logo.id), altText: organization.name }
+      : null,
   };
 }

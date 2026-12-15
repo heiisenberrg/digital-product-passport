@@ -54,6 +54,7 @@ export const ErrorType = {
   conflict: 'urn:dpp:error:conflict',
   businessRule: 'urn:dpp:error:business-rule',
   forbidden: 'urn:dpp:error:forbidden',
+  gone: 'urn:dpp:error:gone',
   internal: 'urn:dpp:error:internal',
 } as const;
 

@@ -1,4 +1,4 @@
-import { isoDay, toDate, todayIn } from './dates.js';
+import { dayIn, isoDay, toDate, todayIn } from './dates.js';
 
 describe('calendar days', () => {
   it('turns a day into midnight UTC and back', () => {
@@ -27,5 +27,14 @@ describe('todayIn', () => {
     expect(todayIn('Asia/Tokyo', new Date('2026-01-04T12:00:00Z'))).toBe(
       '2026-01-04',
     );
+  });
+});
+
+describe('dayIn', () => {
+  it('puts a moment on the calendar day it was where the organization is', () => {
+    // Published at 00:30 in Rome: still the 12th in UTC.
+    const at = new Date('2026-12-12T23:30:00Z');
+    expect(dayIn('Europe/Rome', at)).toBe('2026-12-13');
+    expect(dayIn('UTC', at)).toBe('2026-12-12');
   });
 });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { countrySchema } from '../catalog/catalog.schemas.js';
+import { errorResponseSchema } from '../common/http/error-response.js';
 import { certificationStatusSchema } from '../products/certifications/certifications.schemas.js';
 import { documentKindSchema } from '../products/documents/documents.schemas.js';
 import { passportBriefSchema } from '../products/products.schemas.js';
@@ -48,7 +49,8 @@ export const publishReadinessSchema = z
 export type PublishReadiness = z.infer<typeof publishReadinessSchema>;
 
 const fileUrlDescription =
-  'Relative to the API’s base URL. In a preview, served to signed-in users only.';
+  'Relative to the API’s base URL: /passport/{publicId}/files/{fileId} on a ' +
+  'published passport, /files/{fileId} (signed in only) in a preview.';
 
 export const passportFileSchema = z
   .object({
@@ -69,6 +71,18 @@ export const passportImageSchema = z
   })
   .meta({ id: 'PassportImage' });
 
+const passportOrganizationSchema = z
+  .object({
+    name: z.string().meta({ example: 'Nordvik Outdoor' }),
+    website: z.string().nullable(),
+    brandColor: z.string().nullable().meta({ example: '#2F3281' }),
+    logo: passportImageSchema.nullable(),
+  })
+  .describe(
+    'As published: a new logo or colour shows once the product is published again.',
+  )
+  .meta({ id: 'PassportOrganization' });
+
 /**
  * What a passport page shows. The public page shows a published version;
  * the editor's Preview tab shows the saved draft in the same shape.
@@ -80,17 +94,7 @@ export const publicPassportSchema = z
       .describe(
         'True for GET /products/{id}/preview: the saved changes, not a published version.',
       ),
-    organization: z
-      .object({
-        name: z.string().meta({ example: 'Nordvik Outdoor' }),
-        website: z.string().nullable(),
-        brandColor: z.string().nullable().meta({ example: '#2F3281' }),
-        logo: passportImageSchema.nullable(),
-      })
-      .describe(
-        'As published: a new logo or colour shows once the product is published again.',
-      )
-      .meta({ id: 'PassportOrganization' }),
+    organization: passportOrganizationSchema,
     product: z
       .object({
         name: z.string(),
@@ -150,6 +154,11 @@ export const publicPassportSchema = z
       .describe('User manual, warranty, technical datasheet: those present.'),
     passport: passportBriefSchema
       .extend({
+        createdOn: z.iso
+          .date()
+          .describe(
+            'The day of the first publish where the organization is (its timezone).',
+          ),
         verification: z
           .object({
             verified: z
@@ -168,3 +177,22 @@ export const publicPassportSchema = z
   })
   .meta({ id: 'PublicPassport' });
 export type PublicPassport = z.infer<typeof publicPassportSchema>;
+
+/**
+ * The 410 from GET /passport/{publicId} when the passport was withdrawn:
+ * enough for the page to say who withdrew it and when.
+ */
+export const withdrawnPassportErrorSchema = errorResponseSchema
+  .extend({
+    passport: z.object({
+      publicId: z.uuid(),
+      withdrawnOn: z.iso
+        .date()
+        .describe('The day it was withdrawn where the organization is.'),
+      organization: passportOrganizationSchema,
+    }),
+  })
+  .meta({ id: 'WithdrawnPassportError' });
+export type WithdrawnPassport = z.infer<
+  typeof withdrawnPassportErrorSchema
+>['passport'];

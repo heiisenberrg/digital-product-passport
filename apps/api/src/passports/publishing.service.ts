@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../auth/authenticated-user.js';
-import { todayIn } from '../common/dates.js';
+import { dayIn, todayIn } from '../common/dates.js';
 import { NotFoundError } from '../common/errors/domain-errors.js';
 import type { Env } from '../config/env.schema.js';
 import { fileUrl } from '../files/files.schemas.js';
@@ -67,12 +67,21 @@ export class PublishingService {
       this.draft(organizationId, productId),
       this.organization(organizationId),
     ]);
-    const brief = row.passport
-      ? toPassportBrief(row.passport, this.publicBaseUrl)
-      : null;
+    const { passport } = row;
+    const brief = passport && toPassportBrief(passport, this.publicBaseUrl);
     return toPassportView(buildSnapshot(row, organization), {
       preview: true,
-      passport: brief ? { ...brief, verification: null } : null,
+      passport:
+        passport && brief
+          ? {
+              ...brief,
+              createdOn: dayIn(
+                organization.timezone,
+                passport.firstPublishedAt,
+              ),
+              verification: null,
+            }
+          : null,
       fileUrl,
       today: todayIn(organization.timezone),
     });

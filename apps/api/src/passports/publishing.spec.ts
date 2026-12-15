@@ -5,6 +5,8 @@ import {
   buildSnapshot as build,
   type DraftRow,
   type IssuerRow,
+  readSnapshot,
+  snapshotFiles,
 } from './passport-snapshot.js';
 import { toPassportView } from './passport-view.js';
 import {
@@ -261,5 +263,44 @@ describe('toPassportView', () => {
     expect(view.sustainability).toBeNull();
     expect(view.organization.logo).toBeNull();
     expect(view.certifications[0]?.status).toBe('expired');
+  });
+});
+
+describe('snapshotFiles', () => {
+  it('lists every file the page shows: logo, cover, gallery, certificates, documents', () => {
+    const files = snapshotFiles(buildSnapshot(readyRow()));
+    expect([...files.keys()].sort()).toEqual(
+      ['c1', 'cert', 'g1', 'logo', 'm', 'w'].sort(),
+    );
+    expect(files.get('c1')?.sha256).toBe('a'.repeat(64));
+  });
+
+  it('leaves out what isn’t there', () => {
+    const row = {
+      ...readyRow(),
+      images: [],
+      certifications: [],
+      documents: [],
+    };
+    const files = snapshotFiles(
+      buildSnapshot(row, { ...ISSUER, logoFile: null }),
+    );
+    expect(files.size).toBe(0);
+  });
+});
+
+describe('readSnapshot', () => {
+  it('reads back a stored snapshot', () => {
+    const snapshot = buildSnapshot(readyRow());
+    const stored = JSON.parse(JSON.stringify(snapshot)) as Prisma.JsonValue;
+    expect(readSnapshot(stored)).toEqual(snapshot);
+  });
+
+  it('refuses a shape it doesn’t know', () => {
+    expect(() => readSnapshot({ schemaVersion: 2 })).toThrow(
+      'Unknown passport snapshot version.',
+    );
+    expect(() => readSnapshot([])).toThrow();
+    expect(() => readSnapshot(null)).toThrow();
   });
 });

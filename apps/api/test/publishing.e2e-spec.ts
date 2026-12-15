@@ -306,7 +306,12 @@ describe('Publishing (e2e)', () => {
         product: { description: 'Now with a helmet-compatible hood.' },
         coverImage: { url: expect.stringMatching(/^\/files\/[0-9a-f-]{36}$/) },
         sustainability: FIGURES,
-        passport: { ...brief, verification: null },
+        // The test organization's timezone is UTC.
+        passport: {
+          ...brief,
+          createdOn: brief.firstPublishedAt.slice(0, 10),
+          verification: null,
+        },
       });
     });
   });

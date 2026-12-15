@@ -16,7 +16,12 @@ export abstract class DomainError extends Error {
 }
 
 export type DomainErrorKind =
-  'not-found' | 'duplicate' | 'conflict' | 'business-rule' | 'forbidden';
+  | 'not-found'
+  | 'duplicate'
+  | 'conflict'
+  | 'business-rule'
+  | 'forbidden'
+  | 'gone';
 
 /** A field-level error, e.g. `{ path: 'materials.2.percentage', message: 'Must be above 0' }`. */
 export interface FieldIssue {
@@ -78,4 +83,20 @@ export class BusinessRuleError extends DomainError {
 /** The user is signed in but may not do this. → 403 */
 export class ForbiddenError extends DomainError {
   readonly kind = 'forbidden';
+}
+
+/**
+ * It existed but was withdrawn, e.g. the passport of a deleted product. → 410
+ * `extensions` become extra members of the error, for what the client
+ * still needs to explain it (RFC 9457 allows them).
+ */
+export class GoneError extends DomainError {
+  readonly kind = 'gone';
+
+  constructor(
+    message: string,
+    readonly extensions: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
 }

@@ -8,7 +8,11 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Prisma } from '../../generated/prisma/client.js';
-import { DomainError, type DomainErrorKind } from '../errors/domain-errors.js';
+import {
+  DomainError,
+  type DomainErrorKind,
+  GoneError,
+} from '../errors/domain-errors.js';
 import {
   ERROR_MEDIA_TYPE,
   type ErrorResponse,
@@ -48,13 +52,18 @@ const DOMAIN_STATUS: Record<
     type: ErrorType.forbidden,
     title: 'You are not allowed to do this.',
   },
+  gone: {
+    status: HttpStatus.GONE,
+    type: ErrorType.gone,
+    title: 'This is no longer available.',
+  },
 };
 
 /**
  * The one place that turns any thrown error into an HTTP response.
  *
  * Registered globally (APP_FILTER), so every controller can just throw:
- * - our `DomainError`s map to 404 / 409 / 422 / 403;
+ * - our `DomainError`s map to 404 / 409 / 422 / 403 / 410;
  * - validation failures become 400 with one entry per field in `errors`;
  * - Prisma's "unique constraint" and "record not found" become 409 and 404,
  *   as a safety net for the cases a use case didn't handle itself;
@@ -103,7 +112,10 @@ export class ErrorResponseFilter implements ExceptionFilter {
     if (exception instanceof DomainError) {
       const mapped = DOMAIN_STATUS[exception.kind];
       const issues = 'issues' in exception ? exception.issues : undefined;
+      const extensions =
+        exception instanceof GoneError ? exception.extensions : {};
       return {
+        ...extensions,
         ...mapped,
         detail: exception.message,
         ...(Array.isArray(issues) && issues.length > 0

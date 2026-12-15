@@ -251,3 +251,30 @@ export function sustainabilityFilled(
 ): number {
   return Object.values(sustainability).filter((value) => value !== null).length;
 }
+
+/** A stored snapshot read back. A shape this code doesn't know is a bug, not bad input. */
+export function readSnapshot(json: Prisma.JsonValue): PassportSnapshot {
+  if (
+    typeof json !== 'object' ||
+    json === null ||
+    Array.isArray(json) ||
+    json['schemaVersion'] !== 1
+  ) {
+    throw new Error('Unknown passport snapshot version.');
+  }
+  return json as unknown as PassportSnapshot;
+}
+
+/** Every file a snapshot shows, by id: all its public page may serve. */
+export function snapshotFiles(
+  snapshot: PassportSnapshot,
+): Map<string, SnapshotFile> {
+  const files = [
+    snapshot.organization.logo,
+    snapshot.coverImage?.file ?? null,
+    ...snapshot.gallery.map((image) => image.file),
+    ...snapshot.certifications.map((certification) => certification.file),
+    ...snapshot.documents.map((document) => document.file),
+  ].filter((file): file is SnapshotFile => file !== null);
+  return new Map(files.map((file) => [file.id, file]));
+}

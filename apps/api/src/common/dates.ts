@@ -22,11 +22,19 @@ export function isoDay(date: Date | null): string | null {
  * while it is still the 13th in UTC. `now` is for tests.
  */
 export function todayIn(timeZone: string, now: Date = new Date()): string {
+  return dayIn(timeZone, now);
+}
+
+/**
+ * The calendar day a moment falls on where the organization is: a passport
+ * published at 00:30 in Rome was published on that day, not the UTC one before.
+ */
+export function dayIn(timeZone: string, at: Date): string {
   // en-CA writes dates as YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(now);
+  }).format(at);
 }
