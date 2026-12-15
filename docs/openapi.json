@@ -1784,43 +1784,6 @@
         ]
       }
     },
-    "/q/{publicId}": {
-      "get": {
-        "description": "What the code encodes: forwards to the passport page with ?src=qr. An unknown or withdrawn passport is the page’s to explain.",
-        "operationId": "QrCodes_scan",
-        "parameters": [
-          {
-            "name": "publicId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "To /passport/{publicId}?src=qr."
-          },
-          "400": {
-            "description": "Invalid input: `errors` lists each field at fault.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Open a scanned QR code",
-        "tags": [
-          "QR codes"
-        ]
-      }
-    },
     "/passports": {
       "get": {
         "description": "Every passport the organization has published, withdrawn ones included (with why and when): active first, then the most recently published first.",
@@ -1859,6 +1822,120 @@
         "summary": "List passports",
         "tags": [
           "Passports"
+        ]
+      }
+    },
+    "/q/{publicId}": {
+      "get": {
+        "description": "What the code encodes. Records the scan (withdrawn passports’ too; an unknown passport records nothing) and forwards to the passport page with ?src=qr, which then doesn’t count the visit again.",
+        "operationId": "Tracking_scan",
+        "parameters": [
+          {
+            "name": "publicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To /passport/{publicId}?src=qr."
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: wait and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open a scanned QR code",
+        "tags": [
+          "Tracking"
+        ]
+      }
+    },
+    "/passport/{publicId}/views": {
+      "post": {
+        "description": "The public page calls it once per browser session when it wasn’t opened from a QR code (a scan is counted by /q).",
+        "operationId": "Tracking_view",
+        "parameters": [
+          {
+            "name": "publicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Counted."
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone: it existed but was withdrawn.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: wait and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count a direct visit",
+        "tags": [
+          "Tracking"
         ]
       }
     },
@@ -5229,6 +5306,13 @@
             ],
             "additionalProperties": false,
             "description": "The product as it is now (deleted ones included), which may differ from its published version."
+          },
+          "views": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "QR scans plus direct visits, withdrawn time included.",
+            "example": 1284
           }
         },
         "required": [
@@ -5239,7 +5323,8 @@
           "firstPublishedAt",
           "publishedAt",
           "withdrawal",
-          "product"
+          "product",
+          "views"
         ],
         "additionalProperties": false
       },
@@ -5319,6 +5404,13 @@
               }
             ]
           },
+          "views": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Visits to its passport: QR scans plus direct visits. 0 until the first publish.",
+            "example": 1284
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -5335,6 +5427,7 @@
           "originCountry",
           "coverImage",
           "passport",
+          "views",
           "updatedAt"
         ],
         "additionalProperties": false
@@ -5497,6 +5590,13 @@
               }
             ]
           },
+          "views": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Visits to its passport: QR scans plus direct visits. 0 until the first publish.",
+            "example": 1284
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -5528,6 +5628,7 @@
           "originCountry",
           "coverImage",
           "passport",
+          "views",
           "updatedAt",
           "description",
           "productionDate",

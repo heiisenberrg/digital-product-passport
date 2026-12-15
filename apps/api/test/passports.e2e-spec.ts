@@ -21,6 +21,7 @@ interface Item {
   publishedAt: string;
   withdrawal: { reason: string; at: string } | null;
   product: { id: string; name: string; sku: string };
+  views: number;
 }
 
 describe('Passports (e2e)', () => {
@@ -141,6 +142,7 @@ describe('Passports (e2e)', () => {
         name: 'Arctic Trail Shell Jacket',
         sku: 'NVK-JKT-2041',
       },
+      views: 0,
     });
     expect(Date.parse(first.publishedAt)).toBeGreaterThan(
       Date.parse(first.firstPublishedAt),

@@ -66,7 +66,12 @@ const SUMMARY_FIELDS = {
     select: { fileId: true, altText: true },
     take: 1,
   },
-  passport: { select: PASSPORT_BRIEF_FIELDS },
+  passport: {
+    select: {
+      ...PASSPORT_BRIEF_FIELDS,
+      _count: { select: { scanEvents: true } },
+    },
+  },
 } as const satisfies Prisma.ProductSelect;
 
 const PRODUCT_FIELDS = {
@@ -394,6 +399,7 @@ function toSummary(row: SummaryRow, publicBaseUrl: string): ProductSummary {
     passport: row.passport
       ? toPassportBrief(row.passport, publicBaseUrl)
       : null,
+    views: row.passport?._count.scanEvents ?? 0,
     updatedAt: row.updatedAt.toISOString(),
   };
 }

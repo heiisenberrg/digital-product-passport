@@ -29,12 +29,13 @@ model Organization {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  logoFile   File?      @relation("OrganizationLogo", fields: [logoFileId], references: [id], onDelete: Restrict)
+  logoFile   File?       @relation("OrganizationLogo", fields: [logoFileId], references: [id], onDelete: Restrict)
   categories Category[]
   users      User[]
   products   Product[]
-  files      File[]     @relation("OrganizationFiles")
+  files      File[]      @relation("OrganizationFiles")
   passports  Passport[]
+  scanEvents ScanEvent[]
 
   @@index([logoFileId])
   @@map("organizations")
@@ -46,8 +47,9 @@ model Country {
   code String @id @db.Char(2)
   name String
 
-  products  Product[]
-  materials Material[]
+  products   Product[]
+  materials  Material[]
+  scanEvents ScanEvent[]
 
   @@map("countries")
 }
@@ -408,6 +410,7 @@ model Passport {
   product        Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
   currentVersion PassportVersion?  @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: Restrict)
   versions       PassportVersion[] @relation("PassportVersions")
+  scanEvents     ScanEvent[]
 
   /// The Passports page and the dashboard's counts.
   @@index([organizationId, status])
@@ -436,4 +439,61 @@ model PassportVersion {
   @@unique([passportId, version])
   @@index([publishedById])
   @@map("passport_versions")
+}
+
+/// How a visit reached the passport: its QR code (/q/{publicId}), or the link.
+enum ScanSource {
+  QR
+  DIRECT
+
+  @@map("scan_source")
+}
+
+enum DeviceType {
+  DESKTOP
+  MOBILE
+  TABLET
+  /// A TV, console, watch or other device that says what it is.
+  OTHER
+
+  @@map("device_type")
+}
+
+/// One visit to a public passport: a QR scan, or a direct visit counted once
+/// per browser session. Never updated or deleted. What the visitor's browser
+/// sent is kept parsed (browser, OS, device) next to the raw user agent.
+model ScanEvent {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  passportId     String      @map("passport_id") @db.Uuid
+  /// The passport's organization, copied so organization-wide analytics can use
+  /// an index without joining passports (a deliberate denormalization).
+  organizationId String      @map("organization_id") @db.Uuid
+  source         ScanSource
+  occurredAt     DateTime    @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  ipAddress      String?     @map("ip_address") @db.Inet
+  userAgent      String?     @map("user_agent") @db.VarChar(512)
+  /// "Mobile Safari", "Chrome Mobile", "Samsung Internet"…
+  browser        String?     @db.VarChar(64)
+  /// The major version: "18".
+  browserVersion String?     @map("browser_version") @db.VarChar(32)
+  /// "iOS", "Android", "Windows", "macOS"…
+  os             String?     @db.VarChar(64)
+  osVersion      String?     @map("os_version") @db.VarChar(32)
+  /// Null when the user agent says nothing about it (curl, bots).
+  deviceType     DeviceType? @map("device_type")
+  /// The browser's preferred language, e.g. "it-IT".
+  language       String?     @db.VarChar(35)
+  /// Approximate: see MockGeoLocator. Null when it can't be told.
+  countryCode    String?     @map("country_code") @db.Char(2)
+
+  passport     Passport     @relation(fields: [passportId], references: [id], onDelete: Restrict)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  country      Country?     @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+
+  /// A passport's views (the lists' counts).
+  @@index([passportId, occurredAt(sort: Desc)])
+  /// Analytics and the dashboard, per organization and period.
+  @@index([organizationId, occurredAt(sort: Desc)])
+  @@index([countryCode])
+  @@map("scan_events")
 }

@@ -232,6 +232,12 @@ export const passportListItemSchema = passportBriefSchema
         'The product as it is now (deleted ones included), which may differ ' +
           'from its published version.',
       ),
+    views: z
+      .number()
+      .int()
+      .min(0)
+      .describe('QR scans plus direct visits, withdrawn time included.')
+      .meta({ example: 1284 }),
   })
   .meta({ id: 'PassportListItem' });
 export type PassportListItem = z.infer<typeof passportListItemSchema>;

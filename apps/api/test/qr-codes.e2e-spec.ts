@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -17,12 +16,10 @@ const PNG = Buffer.from(
 describe('QR codes (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
-  let publicBaseUrl: string;
 
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
-    publicBaseUrl = app.get(ConfigService).get<string>('PUBLIC_BASE_URL') ?? '';
   });
 
   afterAll(async () => {
@@ -178,17 +175,6 @@ describe('QR codes (e2e)', () => {
       await http().delete(`/products/${productId}`).set(admin).expect(204);
       await http().get(`/passport/${publicId}/qr`).expect(410);
       await http().get(`/passport/${randomUUID()}/qr`).expect(404);
-    });
-  });
-
-  describe('GET /q/:publicId', () => {
-    it('forwards a scan to the passport page, marked as a scan', async () => {
-      const { publicId } = await published();
-      const response = await http().get(`/q/${publicId}`).expect(302);
-      expect(response.headers.location).toBe(
-        `${publicBaseUrl}/passport/${publicId}?src=qr`,
-      );
-      await http().get('/q/not-a-uuid').expect(400);
     });
   });
 });

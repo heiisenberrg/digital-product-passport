@@ -37,6 +37,7 @@ export class PassportsService {
         withdrawnAt: true,
         withdrawalReason: true,
         product: { select: { id: true, name: true, sku: true } },
+        _count: { select: { scanEvents: true } },
       },
     });
     return rows.flatMap((row) => {
@@ -50,6 +51,7 @@ export class PassportsService {
             ? { reason: withdrawalReason, at: withdrawnAt.toISOString() }
             : null,
         product: row.product,
+        views: row._count.scanEvents,
       };
     });
   }

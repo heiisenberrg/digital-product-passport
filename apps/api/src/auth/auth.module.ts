@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
-import { ThrottlerModule } from '@nestjs/throttler';
 import type { Env } from '../config/env.schema.js';
 import {
   BearerTokenProvider,
@@ -40,11 +39,6 @@ import { PrismaRefreshTokenStore } from './prisma-refresh-token.store.js';
       }),
     }),
     AuthorizationModule.forRoot(),
-    // Only routes with a ThrottlerGuard are limited: today, sign-in.
-    ThrottlerModule.forRoot({
-      throttlers: [{ name: 'sign-in', ttl: 60_000, limit: 5 }],
-      errorMessage: 'Too many sign-in attempts. Try again in a minute.',
-    }),
   ],
   controllers: [AuthController, AccountController],
   providers: [

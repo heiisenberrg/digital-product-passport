@@ -152,6 +152,15 @@ export const productSummarySchema = z
         'Null until the first publish. Edits made since then aren’t on it ' +
           'until the product is published again.',
       ),
+    views: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'Visits to its passport: QR scans plus direct visits. 0 until the ' +
+          'first publish.',
+      )
+      .meta({ example: 1284 }),
     updatedAt: z.iso.datetime(),
   })
   .meta({ id: 'ProductSummary' });

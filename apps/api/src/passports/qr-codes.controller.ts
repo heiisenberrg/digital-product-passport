@@ -4,7 +4,6 @@ import {
   Header,
   Param,
   Query,
-  Redirect,
   StreamableFile,
 } from '@nestjs/common';
 import { CurrentUser, Public } from '@nestjs/authentication';
@@ -16,7 +15,6 @@ import {
   ApiOperation,
   ApiProduces,
   ApiQuery,
-  ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -60,8 +58,7 @@ function send(file: QrFile, download: boolean): StreamableFile {
 
 /**
  * A passport's QR code encodes PUBLIC_BASE_URL/q/{publicId}: GET /q/{publicId}
- * forwards to the passport page, so a scan can later be counted apart from a
- * plain visit.
+ * (TrackingController) counts the scan and forwards to the passport page.
  */
 @ApiTags('QR codes')
 @Controller()
@@ -124,23 +121,5 @@ export class QrCodesController {
     @Param('publicId', { schema: publicId }) id: string,
   ): Promise<StreamableFile> {
     return send(await this.qrCodes.forPassport(id), false);
-  }
-
-  @Get('q/:publicId')
-  @Public()
-  @Redirect()
-  @ApiOperation({
-    summary: 'Open a scanned QR code',
-    description:
-      'What the code encodes: forwards to the passport page with ?src=qr. ' +
-      'An unknown or withdrawn passport is the page’s to explain.',
-  })
-  @ApiResponse({ status: 302, description: 'To /passport/{publicId}?src=qr.' })
-  @ApiErrorResponses(400)
-  scan(@Param('publicId', { schema: publicId }) id: string): {
-    url: string;
-    statusCode: number;
-  } {
-    return { url: this.qrCodes.passportPage(id), statusCode: 302 };
   }
 }

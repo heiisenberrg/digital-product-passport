@@ -81,11 +81,6 @@ export class QrCodesService {
     return this.render(publicId, 'svg', false, 'passport');
   }
 
-  /** Where a scan of the code lands. */
-  passportPage(publicId: string): string {
-    return `${this.publicBaseUrl}/passport/${publicId}?src=qr`;
-  }
-
   private async render(
     publicId: string,
     format: QrFormat,

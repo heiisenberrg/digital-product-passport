@@ -92,6 +92,7 @@ describe('Products (e2e)', () => {
         originCountry: { code: 'PT', name: 'Portugal' },
         coverImage: null,
         passport: null,
+        views: 0,
         description: null,
         productionDate: '2026-09-14',
         createdAt: expect.any(String),
@@ -251,6 +252,7 @@ describe('Products (e2e)', () => {
         originCountry: null,
         coverImage: null,
         passport: null,
+        views: 0,
         updatedAt: expect.any(String),
       });
     });

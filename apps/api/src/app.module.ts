@@ -1,6 +1,7 @@
 import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -14,6 +15,7 @@ import { OrganizationModule } from './organization/organization.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { PassportsModule } from './passports/passports.module.js';
+import { TrackingModule } from './tracking/tracking.module.js';
 import { UsersModule } from './users/users.module.js';
 
 /** The root module: everything the API is made of is imported here. */
@@ -35,12 +37,22 @@ import { UsersModule } from './users/users.module.js';
         }),
     }),
     PrismaModule,
+    // Request limits, in memory. Only routes with a ThrottlerGuard are limited,
+    // each guard by its own throttler: SignInThrottlerGuard (5 a minute per IP
+    // and email) and TrackingThrottlerGuard (60 a minute per IP).
+    ThrottlerModule.forRoot({
+      throttlers: [
+        { name: 'sign-in', ttl: 60_000, limit: 5 },
+        { name: 'tracking', ttl: 60_000, limit: 60 },
+      ],
+    }),
     // Global guards: every route needs a signed-in user unless marked @Public().
     AuthModule,
     CatalogModule,
     OrganizationModule,
     UsersModule,
     PassportsModule,
+    TrackingModule,
     FilesModule,
     ProductsModule,
     HealthModule,
