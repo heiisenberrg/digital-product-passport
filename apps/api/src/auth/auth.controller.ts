@@ -126,7 +126,9 @@ export class AuthController {
       'Revokes the sign-in the refresh token cookie belongs to and clears both cookies. ' +
       'Works with an expired access token, and answers 204 even without cookies.',
   })
-  @ApiNoContentResponse()
+  @ApiNoContentResponse({
+    description: 'Signed out: both cookies are cleared.',
+  })
   async logout(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,

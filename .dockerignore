@@ -1,0 +1,22 @@
+# The images are built from the repository root (the pnpm workspace). Everything
+# below stays out of the build context: dependencies are installed inside the
+# image, and secrets and local data never enter it.
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/coverage
+apps/api/src/generated
+apps/api/uploads
+
+# Secrets and local settings (.env.example files are kept: they hold no secrets)
+**/.env
+**/.env.*
+!**/.env.example
+
+.git
+.gstack
+**/.claude
+**/.agents
+**/.DS_Store
+**/*.log

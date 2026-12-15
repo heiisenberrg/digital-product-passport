@@ -1860,6 +1860,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Signed out: both cookies are cleared. */
             204: {
                 headers: {
                     [name: string]: unknown;

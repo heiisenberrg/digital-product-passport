@@ -104,7 +104,7 @@
         "parameters": [],
         "responses": {
           "204": {
-            "description": ""
+            "description": "Signed out: both cookies are cleared."
           }
         },
         "summary": "Sign out this device",

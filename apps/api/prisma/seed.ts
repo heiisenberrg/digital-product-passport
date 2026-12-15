@@ -3,7 +3,10 @@ import { resolve } from 'node:path';
 import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { z } from 'zod';
-import { validateEnv } from '../src/config/env.schema.js';
+import {
+  EXAMPLE_SECRET_PREFIX,
+  validateEnv,
+} from '../src/config/env.schema.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { COUNTRIES } from './data/countries.js';
 import { DEFAULT_CATEGORIES, ORGANIZATION } from './data/organization.js';
@@ -42,6 +45,15 @@ async function main(): Promise<void> {
       .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
       .join('\n');
     throw new Error(`Invalid seed configuration:\n${errors}`);
+  }
+  // The .env.example passwords are published: fine on a laptop, never on a real site.
+  const examplePasswords = Object.entries(seedEnv.data)
+    .filter(([, password]) => password.startsWith(EXAMPLE_SECRET_PREFIX))
+    .map(([key]) => key);
+  if (env.APP_ORIGIN.startsWith('https:') && examplePasswords.length > 0) {
+    throw new Error(
+      `Invalid seed configuration:\n  - ${examplePasswords.join(', ')}: the published example value; set your own before serving over https`,
+    );
   }
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
