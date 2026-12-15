@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { categoriesKey } from '@/features/categories/api';
 import { analyticsRoot } from '@/features/analytics/api';
+import { dashboardRoot } from '@/features/dashboard/api';
 import { passportsRoot } from '@/features/passports/api';
 import { api, unwrap } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
@@ -121,6 +122,7 @@ export function usePublish(id: string) {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: productListKey });
       void queryClient.invalidateQueries({ queryKey: passportsRoot });
+      void queryClient.invalidateQueries({ queryKey: dashboardRoot });
       // A refused publish changes no data, so its key stays: ask again.
       void queryClient.invalidateQueries({ queryKey: readinessRoot(id) });
       return queryClient.invalidateQueries({
@@ -141,6 +143,7 @@ export function useCreateProduct() {
       queryClient.setQueryData(productKey(product.id), product);
       void queryClient.invalidateQueries({ queryKey: productListKey });
       void queryClient.invalidateQueries({ queryKey: categoriesKey });
+      void queryClient.invalidateQueries({ queryKey: dashboardRoot });
     },
   });
 }
@@ -179,6 +182,7 @@ export function useDeleteProduct() {
       // most viewed products.
       void queryClient.invalidateQueries({ queryKey: passportsRoot });
       void queryClient.invalidateQueries({ queryKey: analyticsRoot });
+      void queryClient.invalidateQueries({ queryKey: dashboardRoot });
       return queryClient.invalidateQueries({ queryKey: productListKey });
     },
   });

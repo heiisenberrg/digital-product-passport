@@ -1,6 +1,7 @@
 'use client';
 
 import Skeleton from '@mui/material/Skeleton';
+import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useCurrentUser } from '@/features/auth/session';
 import { formatLongDate } from '@/lib/format/date';
@@ -10,7 +11,7 @@ import { formatLongDate } from '@/lib/format/date';
  * The date is today's in the browser's time zone, so it's written only in the
  * browser, once the user has loaded (never in the prerendered page).
  */
-export function DashboardHeader() {
+export function DashboardHeader({ actions }: { actions?: ReactNode }) {
   const { data: user } = useCurrentUser();
   return (
     <PageHeader
@@ -22,6 +23,7 @@ export function DashboardHeader() {
           <Skeleton width={260} />
         )
       }
+      actions={actions}
     />
   );
 }

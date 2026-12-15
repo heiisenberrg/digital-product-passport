@@ -501,6 +501,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard
+         * @description The organization at a glance: products, live and withdrawn passports, views this week against the week before, scans for each of the last 7 days, the most viewed products ever, and what needs attention (expired certifications, drafts missing sustainability figures). Days start at midnight in the organization’s time zone.
+         */
+        get: operations["Dashboard_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -1389,6 +1409,83 @@ export interface components {
          * @enum {string}
          */
         ScanSource: "QR" | "DIRECT";
+        Dashboard: {
+            /**
+             * @description The organization’s: every day starts at its midnight.
+             * @example Europe/Rome
+             */
+            timeZone: string;
+            products: {
+                /** @description Products in the catalogue: deleted ones aren’t. */
+                total: number;
+                /** @description Of those, created since the first of this month. */
+                addedThisMonth: number;
+            };
+            passports: {
+                /** @description Active passports of products in the catalogue: one per published product. */
+                live: number;
+                /** @description Every passport ever created, withdrawn ones included: each has its QR code. */
+                created: number;
+                /** @description Created but not live: their product was deleted. */
+                withdrawn: number;
+            };
+            views: {
+                /** @description QR scans and direct visits ever, withdrawn passports’ included. */
+                total: number;
+                /** @description In the last 7 days, today included. */
+                thisWeek: number;
+                /** @description In the 7 days before those. */
+                previousWeek: number;
+                /** @description Since midnight. */
+                today: number;
+            };
+            /** @description Scans per day of the last 7, oldest first; the last is today. */
+            week: {
+                /**
+                 * Format: date
+                 * @example 2026-12-14
+                 */
+                date: string;
+                qr: number;
+                direct: number;
+            }[];
+            /** @description Up to 10, most viewed ever first. Deleted products are left out. */
+            topProducts: {
+                /** Format: uuid */
+                id: string;
+                /** @example Arctic Trail Shell Jacket */
+                name: string;
+                /** @description Ever. */
+                views: number;
+            }[];
+            attention: {
+                /** @description Certifications past their expiry date, on products in the catalogue: the most recently expired first. */
+                expiredCertifications: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @example OEKO-TEX Standard 100 */
+                    name: string;
+                    /**
+                     * Format: date
+                     * @example 2026-12-14
+                     */
+                    expiryDate: string;
+                    product: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @example Arctic Trail Shell Jacket */
+                        name: string;
+                    };
+                }[];
+                /** @description Drafts without all five sustainability figures, which publishing needs: by name. */
+                draftsMissingSustainability: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @example Lofoten Down Parka */
+                    name: string;
+                }[];
+            };
+        };
         ProductList: {
             /** @description The organization’s products, most recently updated first. */
             data: components["schemas"]["ProductSummary"][];
@@ -3030,6 +3127,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Dashboard_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
                 };
             };
             /** @description Not signed in, or the session expired. */

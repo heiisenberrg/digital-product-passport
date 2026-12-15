@@ -1,6 +1,5 @@
 'use client';
 
-import AddOutlined from '@mui/icons-material/AddOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
@@ -39,6 +38,7 @@ import { formatDayMonth } from '@/lib/format/date';
 import { countOf, formatNumber } from '@/lib/format/number';
 import { fileSrc, type ProductSummary, useProducts } from '../api';
 import { DeleteProductDialog } from './DeleteProductDialog';
+import { NewProductButton } from './NewProductButton';
 import { QrCodeDialog, QrCodeImage, type QrSubject } from './QrCodeDialog';
 
 type SortKey = 'name' | 'sku' | 'status';
@@ -287,18 +287,6 @@ function placeOf(product: ProductSummary): string {
   return product.originCountry
     ? `${category} · ${product.originCountry.name}`
     : category;
-}
-
-function NewProductButton({ label }: { label: string }) {
-  return (
-    <Button
-      component={NextLink}
-      href="/products/new"
-      startIcon={<AddOutlined />}
-    >
-      {label}
-    </Button>
-  );
 }
 
 /** "v2 · 14 Sep" once published (the live version and when); "Edited 14 Sep" on a draft. */

@@ -18,11 +18,19 @@ export interface BarRow {
 /**
  * Labelled rows, each with its number and a bar under it: "Most viewed
  * products" and the breakdowns. The bars are drawn only; the number says it.
+ * A ranking (the dashboard's "1 · Arctic Trail Shell Jacket") is an ordered
+ * list, its labels a little bolder.
  */
-export function BarList({ rows }: { rows: BarRow[] }) {
+export function BarList({
+  rows,
+  ranked = false,
+}: {
+  rows: BarRow[];
+  ranked?: boolean;
+}) {
   return (
     <Box
-      component="ul"
+      component={ranked ? 'ol' : 'ul'}
       sx={{
         m: 0,
         p: 0,
@@ -51,6 +59,7 @@ export function BarList({ rows }: { rows: BarRow[] }) {
               variant={row.mono ? 'mono' : undefined}
               sx={{
                 fontSize: row.mono ? 13 : 14,
+                fontWeight: ranked ? 500 : undefined,
                 minWidth: 0,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
