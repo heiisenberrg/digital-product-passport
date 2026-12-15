@@ -1,2 +1,269 @@
-# digital-product-passport
-A platform that allows companies to create, manage, and publish digital passports for their products.
+# Digital Product Passport
+
+A platform where a company records its products (materials, sustainability figures,
+certifications, documents, pictures) and publishes a **digital product passport** for
+each one: a public page behind a QR code, with a frozen, verifiable version of the
+data. Every QR scan and page view is recorded and shown in the back office's analytics.
+
+- **Back office** (sign-in): dashboard, products and their 7-tab editor, passports, analytics,
+  users, categories, organization, settings.
+- **Public passport** (no sign-in): `/passport/{uuid}`, responsive, with PDF downloads and
+  a "Verified" badge.
+- **API**: NestJS, the brief's exact paths (`POST /auth/login`, `GET /products`, …), documented
+  with Swagger.
+
+How it is built and why: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## Quick start (Docker)
+
+You need **Docker** with Compose v2 (Docker Desktop, Colima or OrbStack).
+
+```bash
+git clone <this repository> digital-product-passport
+cd digital-product-passport
+cp .env.example .env
+docker compose up --build
+```
+
+The first build takes a few minutes. When the log shows `web-1 … Ready`, open:
+
+| What | Where |
+|---|---|
+| The app | http://localhost:3000 |
+| Swagger UI (API docs, try it out) | http://localhost:4000/docs |
+| OpenAPI document | http://localhost:4000/docs-json (also committed as [docs/openapi.json](docs/openapi.json)) |
+
+Sign in with one of the two seeded people (passwords from `.env`):
+
+| Person | Role | Email | Password |
+|---|---|---|---|
+| Elena Rossi | Administrator | `elena.rossi@nordvik.example` | `SEED_ADMIN_PASSWORD` (`local-only-admin-password`) |
+| Marco Bianchi | Editor | `marco.bianchi@nordvik.example` | `SEED_EDITOR_PASSWORD` (`local-only-editor-password`) |
+
+**What starts:** `postgres`, then `migrate` (applies the committed migrations and runs the
+seed, then exits), then `api`, then `web`. Each waits for the previous one to be healthy.
+
+**What the seed puts in a new database** (fictional company *Nordvik Outdoor*): 249
+countries, 8 categories, the two people above, 12 products with materials and
+sustainability figures, 8 of them published (the jacket three times, so it is at version
+3), placeholder pictures and PDFs, and about 600 scans over the last 14 days. It is safe to
+run again: it never duplicates or overwrites, and it adds the demo only to an organization
+that hasn't published anything yet.
+
+**Stop:** `Ctrl+C`, or `docker compose down`. **Start over with an empty database:**
+`docker compose down -v` (removes the database and uploaded files), then `up` again.
+
+> The values in `.env.example` are for your own machine only. They are published in this
+> repository: replace every password and `JWT_SECRET` before running the app anywhere else.
+> The API refuses to start with the example `JWT_SECRET` when `APP_ORIGIN` is https.
+
+### Try it
+
+1. Sign in as Elena. The **Dashboard** shows the totals, the week's scans and what needs attention.
+2. **Products → New product**, fill the tabs, upload a cover, then **Publish** in the editor's
+   header. The product gets a passport, a QR code and a public URL.
+3. Open the passport (**Product Passports**, or **Open passport** in the editor), or scan its
+   QR code.
+4. Simulate a phone scan, then watch **Analytics**:
+   ```bash
+   curl -i -H 'User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' \
+        -H 'Accept-Language: it-IT' http://localhost:3000/q/<passport uuid>
+   ```
+   The answer is a `302` to `/passport/<uuid>?src=qr`, and the scan appears with iOS,
+   Mobile Safari, it-IT and Italy.
+5. Sign in as Marco (Editor): the Administration pages (Users, Categories, Organization) and
+   Delete are not offered, and the API answers `403` if asked directly.
+
+---
+
+## Local development
+
+The database runs in Docker; the two apps run on your machine with hot reload.
+
+**You need:** Node.js 24 and pnpm 10 (`corepack enable` gives you the pinned version),
+plus Docker for the database.
+
+```bash
+cp .env.example .env                        # database settings for docker compose
+cp apps/api/.env.example apps/api/.env      # the API's settings (match the root .env)
+cp apps/web/.env.example apps/web/.env.local
+corepack enable
+pnpm install                                # also generates the Prisma client
+
+docker compose up -d postgres               # only the database, on 127.0.0.1:5432
+pnpm db:migrate                             # apply the migrations
+pnpm db:seed                                # reference data, the two people, the demo
+
+pnpm dev:api                                # http://localhost:4000 (Swagger at /docs)
+pnpm dev:web                                # http://localhost:3000
+```
+
+The web app forwards `/api/*` and `/q/*` to the API, so the browser only ever talks to
+`localhost:3000`.
+
+The full stack and local development share the database (same Compose project), but not
+uploaded files: the stack keeps them in a Docker volume, `pnpm dev:api` in
+`apps/api/uploads`. Use one or the other with a given database, or start over.
+
+### Commands
+
+Run from the repository root.
+
+| Command | What it does |
+|---|---|
+| `pnpm dev:api` / `pnpm dev:web` | The API / web app with hot reload |
+| `pnpm build` | Builds both apps |
+| `pnpm lint` | oxlint (API, type-aware) and ESLint (web) |
+| `pnpm typecheck` | TypeScript in both apps |
+| `pnpm test` | Unit tests of both apps (Vitest) |
+| `pnpm --filter api test:e2e` | The API's end-to-end tests: the real app on a real database (see *Tests*) |
+| `pnpm db:migrate` | Applies new migrations (`prisma migrate dev`), regenerates the client |
+| `pnpm db:seed` | Runs the seed (safe to repeat) |
+| `pnpm db:reset` | Drops the database, re-applies every migration, runs the seed |
+| `pnpm db:studio` | Prisma Studio, a table browser |
+| `pnpm --filter api openapi:export` | Writes `docs/openapi.json` from the code |
+| `pnpm --filter web api:types` | Regenerates the web app's API types from `docs/openapi.json` |
+
+### Environment variables
+
+Every value is checked when the app starts; a missing or invalid one stops it with a
+message naming the variable.
+
+**Root `.env`** (docker compose)
+
+| Variable | Default in `.env.example` | Meaning |
+|---|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `dpp`, `local-only-db-password`, `dpp` | The database's account and name |
+| `POSTGRES_PORT` | `5432` | The database's port on this machine (127.0.0.1 only) |
+| `WEB_PORT`, `API_PORT` | `3000`, `4000` | The ports of the web app and the API on this machine |
+| `APP_ORIGIN` | `http://localhost:3000` | The web app's address as the browser sees it. Writes are accepted only from it (CSRF); cookies are Secure when it is https |
+| `PUBLIC_BASE_URL` | `http://localhost:3000` | Where public passport pages live. QR codes and passport links start with it |
+| `JWT_SECRET` | `local-only-…` | Signs sign-in tokens, at least 32 characters (`openssl rand -base64 32`) |
+| `LOG_LEVEL` | `info` | `fatal` … `trace`, or `silent` |
+| `SEED_ON_START` | `true` | Run the seed when the stack starts |
+| `SEED_ADMIN_PASSWORD`, `SEED_EDITOR_PASSWORD` | `local-only-…` | First passwords of the two seeded people (at least 12 characters). A password changed in the app is kept |
+
+**`apps/api/.env`** (the API on your machine): the same API settings, plus
+`DATABASE_URL` (e.g. `postgresql://dpp:local-only-db-password@localhost:5432/dpp`),
+`TRUST_PROXY` (`loopback`: whose `X-Forwarded-For` to believe) and `UPLOADS_DIR`
+(`uploads`, relative to `apps/api`).
+
+**`apps/web/.env.local`**: `API_INTERNAL_URL`, where the web server reaches the API
+(`http://localhost:4000`; `http://api:4000` inside Docker).
+
+### Tests
+
+- **Unit** (`pnpm test`): the business rules (materials total, publish readiness, snapshot
+  and hash, user-agent parsing, dates and time zones, dashboard and analytics figures) and
+  the web app's helpers.
+- **End to end** (`pnpm --filter api test:e2e`): every endpoint through HTTP against a real
+  PostgreSQL. They use their own database, `<your database>_test`, created and migrated
+  automatically, so your data is never touched. Needs `docker compose up -d postgres`.
+
+---
+
+## Project structure
+
+```
+apps/
+  api/                  NestJS 12 API (ESM, TypeScript, Prisma 7, Vitest)
+    prisma/             schema.prisma, migrations/ (committed), seed.ts, data/, demo/
+    src/
+      auth/             sign-in, refresh, sign-out, the signed-in account
+      products/         products and their materials, sustainability, images,
+                        certifications, documents
+      passports/        publishing (snapshot, version, hash), public passports, QR codes
+      tracking/         QR redirect /q/{uuid}, page-view beacon, user-agent and country
+      analytics/        GET /analytics
+      dashboard/        GET /dashboard
+      users/ organization/ catalog/ files/ health/
+      common/ config/   errors (problem+json), validation, OpenAPI, dates, env schema
+    test/               end-to-end tests
+    Dockerfile
+  web/                  Next.js 16 app (App Router, React 19, MUI 9, TanStack Query)
+    src/
+      app/              routes: (app)/… the back office, passport/[publicId], login
+      features/         one folder per area: api hooks, components, pure helpers
+      components/       app shell, shared UI
+      lib/api/          typed API client (generated from docs/openapi.json)
+      theme/            design tokens, light and dark
+    Dockerfile
+docs/
+  ARCHITECTURE.md       the architecture document
+  openapi.json          the API contract, exported from the code
+docker-compose.yml      the full stack, or only the database
+```
+
+---
+
+## Features, mapped to the brief
+
+**Core**
+
+- [x] Sign-in with email and password; Administrator and Editor roles; JWT (access token
+  15 min + rotating refresh token, both in httpOnly cookies)
+- [x] Dashboard: total products, published passports, generated QR codes, total passport views
+  (plus the week's scans, most viewed and what needs attention)
+- [x] Products: name, SKU, serial number, category, description, production date, country of
+  origin, status (Draft / Published)
+- [x] Materials (name, %, country of origin, recyclable), totalling 100%
+- [x] Sustainability: carbon footprint, water consumption, recycled material %, repairability
+  score, recyclable
+- [x] Certifications with issuing authority, dates and a PDF
+- [x] Documents: user manual, warranty, technical datasheet
+- [x] Images: cover and gallery
+- [x] Publish: a UUID, a QR code and the public URL `/passport/{uuid}`; re-publishing adds a
+  version under the same UUID and QR code
+- [x] Public page: header (logo, picture, name, SKU, serial, Verified badge), information,
+  materials, certifications and documents with downloads, sustainability cards, passport
+  information (ID, dates, version, status, verification)
+- [x] Scan tracking: time, IP, browser, OS, language, country (mocked from the language or the
+  address, as the brief allows)
+- [x] Analytics: scans today, weekly scans, most viewed products, latest scans (plus breakdowns
+  by country, browser, OS and language)
+- [x] Back office: navigation, product list (picture, name, SKU, status, QR, views, actions:
+  view, edit, delete, open passport, download QR), the 7-tab editor with a preview identical
+  to the public page
+- [x] The required endpoints at their exact paths: `POST /auth/login`, `GET/POST /products`,
+  `PATCH/DELETE /products/{id}`, `POST /products/{id}/publish`, `GET /passport/{uuid}`,
+  `GET /analytics`, `GET /dashboard`
+- [x] Deliverables: source code, both projects, Docker Compose, migrations and seed, Swagger /
+  OpenAPI, this README, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
+**Bonus**
+
+- [ ] Full-text search, pagination and advanced filtering
+- [ ] Soft delete with restore and unpublish (deleting is already soft in core)
+- [ ] Passport version history and diff
+- [ ] Audit logs
+- [ ] Redis caching
+- [ ] Drag-and-drop uploads
+- [ ] PDF export
+- [ ] Automated test suites and CI
+
+---
+
+## Troubleshooting
+
+- **`port is already allocated` / address in use:** something else uses 3000, 4000 or 5432.
+  Set `WEB_PORT`, `API_PORT` or `POSTGRES_PORT` in `.env`; if you change `WEB_PORT`, set
+  `APP_ORIGIN` and `PUBLIC_BASE_URL` to the new address too.
+- **`migrate` exits with an error:** read it with `docker compose logs migrate`. "Invalid seed
+  configuration" means `SEED_ADMIN_PASSWORD` or `SEED_EDITOR_PASSWORD` is missing or shorter
+  than 12 characters.
+- **The API won't start:** `docker compose logs api`. "Invalid environment configuration" lists
+  each setting that is missing or wrong (often `JWT_SECRET`, at least 32 characters).
+- **Signing in says the password is wrong after changing `SEED_*_PASSWORD`:** the seed sets a
+  password only when it creates the person. Change it in the app (Users), or start over
+  with `docker compose down -v`.
+- **Pictures are missing after switching between the stack and `pnpm dev:api`:** the two keep
+  uploaded files in different places (see *Local development*).
+- **Sign-in doesn't stick on another device on your network:** the stack is set up for
+  `localhost`. To open it from a phone, set `APP_ORIGIN` and `PUBLIC_BASE_URL` to
+  `http://<this machine's IP>:3000` and restart.
+
+## License
+
+[MIT](LICENSE)

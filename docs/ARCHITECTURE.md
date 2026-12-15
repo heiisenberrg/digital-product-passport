@@ -1,0 +1,175 @@
+# Architecture
+
+Digital Product Passport (DPP): a company records its products and publishes a public,
+verifiable passport for each one behind a QR code; every scan is counted. This document
+covers the system, the main decisions, the database, security, scaling and what comes next.
+How to run it: [README](../README.md).
+
+## 1. System architecture
+
+```mermaid
+flowchart LR
+  browser["Browser<br/>back office"]
+  phone["Phone<br/>scans a QR code"]
+  subgraph stack["docker compose"]
+    web["web<br/>Next.js 16 :3000<br/>pages, /api and /q rewrites"]
+    api["api<br/>NestJS 12 :4000<br/>REST, Swagger at /docs"]
+    migrate["migrate<br/>runs once:<br/>migrations + seed"]
+    db[("PostgreSQL 17")]
+    files[("uploads volume<br/>pictures, PDFs")]
+  end
+  browser -->|"same origin"| web
+  phone -->|"GET /q/{uuid}"| web
+  web -->|"/api/* (prefix removed), /q/*"| api
+  web -->|"server-side: GET /passport/{uuid}"| api
+  api --> db
+  api --> files
+  migrate --> db
+  migrate --> files
+```
+
+- **Two apps, one origin.** The browser only talks to the web app. Next.js forwards
+  `/api/*` to the API (removing the prefix) and `/q/*` unchanged, so sign-in cookies are
+  first-party and no CORS is needed. The API keeps the brief's exact paths with no prefix:
+  `GET :4000/passport/{uuid}` returns JSON.
+- **The API is a modular monolith**: one NestJS process, one module per area: `auth`,
+  `users`, `organization`, `catalog` (countries, categories), `products` (with materials,
+  sustainability, images, certifications, documents), `files`, `passports` (publishing,
+  public passports, QR codes), `tracking`, `analytics`, `dashboard`, `health`.
+- **The web app** renders the public passport on the server (no sign-in, cacheable shell);
+  the back office is client-rendered with TanStack Query over a client generated from the
+  API's OpenAPI document.
+
+**Publishing a product** (`POST /products/{id}/publish`), in one transaction: lock the
+product row, read the draft, build a **snapshot** (every field the public page shows, the
+organization's branding included), check it is complete (description, dates, origin, cover,
+sustainability, materials totalling 100%), hash it (SHA-256 of canonical JSON), then create
+the passport on first publish (a random public UUID, which the QR code encodes) and add
+version *n + 1*. The public page reads only the current snapshot, never the editable draft.
+
+**A QR scan:** the code holds `{PUBLIC_BASE_URL}/q/{uuid}`. The API records a scan event
+(time, IP, browser, OS, device, language, country) and answers `302` to
+`/passport/{uuid}?src=qr`. Opening the page directly sends a view beacon instead (once
+per browser session), so every visit is counted once, as `QR` or `DIRECT`.
+
+## 2. Design decisions
+
+| Decision | Why | Trade-off |
+|---|---|---|
+| **Modular monolith**, not microservices | One team, one database, transactions across products and passports | Modules keep their boundaries by discipline |
+| **Frozen snapshot per version** (`passport_versions.snapshot` jsonb + content hash) | A published passport must not change when the draft is edited; the hash makes the "Verified" badge checkable | Data is copied per version (a few KB) |
+| **QR code points at a redirect** (`/q/{uuid}`), drawn on request | Scans are counted without JavaScript; the code never changes, even across versions; nothing to store | A scan costs one extra round trip |
+| **JWT access token (15 min) + rotating refresh token (7 days), both httpOnly cookies** | No token in JavaScript (XSS can't steal it); reuse of a rotated refresh token revokes the whole family | Cookies need CSRF protection (below) |
+| **Every query scoped by the signed-in user's organization** | Company data is isolated by construction; the organization never comes from the request | Shared tables rather than a schema per company |
+| **Exact brief paths, no `/api` prefix on the API** | The brief's endpoints are literal; the prefix exists only on the web origin | Two path spaces to keep in mind |
+| **One schema per contract** (Zod → validation, OpenAPI, web types) | Request validation, Swagger and the web app's types can't drift apart | Schemas are written with OpenAPI in mind |
+| **Swappable edges**: file storage (`@nestjs/storage`, local disk now), `GeoLocator` (a mock now) | The brief allows a mock country; S3 and a GeoIP database plug in without touching use cases | |
+| **Soft delete** (`deleted_at`) for products and categories | A deleted product's passport stays reachable as "withdrawn", with its scan history | Unique rules are partial indexes over live rows |
+| **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
+
+## 3. Database design
+
+```mermaid
+erDiagram
+  organizations ||--o{ users : employs
+  organizations ||--o{ categories : defines
+  organizations ||--o{ products : owns
+  organizations ||--o{ files : stores
+  users ||--o{ refresh_token_families : "signs in"
+  refresh_token_families ||--o{ refresh_tokens : rotates
+  categories ||--o{ products : classifies
+  countries ||--o{ products : "origin of"
+  countries ||--o{ materials : "origin of"
+  products ||--o{ materials : "made of"
+  products ||--o| product_sustainability : has
+  products ||--o{ product_images : shows
+  products ||--o{ certifications : holds
+  products ||--o{ product_documents : documents
+  files ||--o{ product_images : "stored as"
+  files ||--o{ certifications : "stored as"
+  files ||--o{ product_documents : "stored as"
+  products ||--o| passports : "published as"
+  passports ||--|{ passport_versions : versions
+  passports ||--o{ scan_events : "scanned as"
+```
+
+- **Normalized to 3NF.** Countries (ISO 3166-1) and categories are lookup tables;
+  measurements and percentages are `numeric`, never floats; ids are UUIDs; times are
+  `timestamptz`. Files are immutable rows (`storage_key`, type, size, SHA-256) that a
+  picture, certificate or document points at.
+- **Two deliberate exceptions.** `passport_versions.snapshot` copies the published data, so
+  a passport is an immutable record (see above). `scan_events.organization_id` repeats the
+  passport's organization so organization-wide analytics use one index.
+- **Rules in the database, not only in code.** CHECK constraints (hand-written in the
+  migrations): material percentage in (0, 100], recycled share 0–100, repairability 0–10,
+  certificate expiry ≥ issue date, normalized emails, non-blank names, a withdrawal date and
+  reason exactly when a passport is withdrawn. Partial unique indexes: SKU + serial number
+  per organization and category names among live rows, one cover per product; also one
+  document of each kind per product. Foreign keys are `RESTRICT`, except a product's own
+  parts (materials, sustainability, images, certifications, documents), which cascade.
+- **Indexes for the reads that matter:** `scan_events (organization_id, occurred_at DESC)` and
+  `(passport_id, occurred_at DESC)` for analytics and the dashboard, `products
+  (organization_id, status)` for lists, `passports (organization_id, status)`.
+- **Migrations** are committed SQL (Prisma Migrate). The seed is idempotent and runs on every
+  stack start.
+
+## 4. Security approach
+
+- **Authentication:** email + password hashed with scrypt (Node's crypto, self-describing
+  parameters). Sign-in is limited to 5 attempts a minute per IP and email. Access tokens are
+  HS256 JWTs signed with `JWT_SECRET`; refresh tokens are random, stored as SHA-256 hashes,
+  single use, grouped in families so a replayed token ends that session everywhere.
+- **Authorization:** deny by default; every route declares who may call it.
+
+  | | Administrator | Editor | Signed out |
+  |---|---|---|---|
+  | Products and their parts, uploads, publish | ✓ | ✓ | |
+  | Delete products | ✓ | | |
+  | Users, categories, organization | ✓ | | |
+  | Dashboard, analytics, passports list | ✓ | ✓ | |
+  | Public passport, QR redirect, view beacon, health | ✓ | ✓ | ✓ |
+
+- **CSRF:** writes are refused when the browser reports another site (`Sec-Fetch-Site`,
+  `Origin`); the web app's origin is trusted explicitly. Cookies are `SameSite=Lax`, and
+  `Secure` when the app is served over https.
+- **Validation:** every body, parameter and query goes through a Zod schema; errors come back
+  as RFC 9457 problem+json listing each field.
+- **Uploads:** the file type is read from the bytes, not the name (JPEG, PNG, WebP up to 5 MB;
+  PDF up to 20 MB; SVG refused); files get random keys and are served with their detected type.
+- **Headers:** helmet defaults (CSP, frame-ancestors, nosniff), HSTS over https, no
+  `X-Powered-By`.
+- **Secrets:** only in environment variables, validated at start; `.env` files are
+  gitignored. The example secrets start with `local-only`, and the API and seed refuse them
+  when the app is served over https.
+- **Logs:** structured JSON (pino) with a request id; only method, URL and status are logged,
+  never headers, cookies or bodies.
+- **Visitor data:** scan events keep the IP address, as the brief asks; the public page sets
+  no cookies. *Known limit:* per-IP limits rely on `X-Forwarded-For`, and with no reverse proxy
+  in front of the web app a client can choose its own value. In production a proxy (Caddy, a
+  load balancer) sets it; making this safe without one is part of the hardening phase.
+- **Containers** run as a non-root user; the database and API ports bind to 127.0.0.1.
+
+## 5. Scalability considerations
+
+- **Stateless API**: sessions live in the database and cookies, so API instances scale
+  horizontally behind a load balancer. The rate-limit counters (in memory today) and caches
+  move to Redis for that.
+- **Reads dominate**: the public passport is one indexed lookup of an immutable snapshot, which
+  caches well (CDN or Redis, invalidated on publish). Analytics and dashboard queries are
+  index-backed aggregates and can move to a read replica.
+- **Scan volume**: `scan_events` grows with traffic. Next steps, in order: monthly partitions on
+  `occurred_at`, daily roll-up tables for analytics, then queue-based ingestion so a burst of
+  scans never slows the redirect.
+- **Files**: the storage interface already supports S3; with object storage and a CDN, the
+  API stops serving file bytes.
+
+## 6. Possible future improvements
+
+- The planned bonus phases: search, pagination and filters; restore and unpublish; version
+  history and diff; audit logs; Redis caching; drag-and-drop uploads; PDF export; full
+  automated suites with CI.
+- A real GeoIP database instead of the mock; IP truncation and a retention period for scans.
+- The EU ESPR data model and GS1 Digital Link URIs in the QR codes.
+- The public page in the visitor's language.
+- Company self-registration, email invitations, password reset.
+- Webhooks on publish; S3 storage and a cloud deployment with HTTPS.

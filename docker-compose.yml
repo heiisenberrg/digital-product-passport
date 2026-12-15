@@ -1,5 +1,25 @@
 name: dpp
 
+# One file, two ways to run it (README "Quick start" and "Local development"):
+#   docker compose up --build        the whole stack: database, migrations + seed, API, web app
+#   docker compose up -d postgres    only the database, for `pnpm dev:api` / `pnpm dev:web`
+# Settings come from the root .env (copy .env.example).
+
+# The API's settings, shared by the server and the one-off migrate service.
+x-api-environment: &api-environment
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  POSTGRES_DB: ${POSTGRES_DB}
+  # docker-entrypoint.sh builds DATABASE_URL from the three values above.
+  POSTGRES_HOST: postgres
+  APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
+  JWT_SECRET: ${JWT_SECRET:-}
+  # The web app's /api rewrite reaches the API from another container on this
+  # network (a private address), so its X-Forwarded-For is believed.
+  TRUST_PROXY: loopback, uniquelocal
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -17,5 +37,86 @@ services:
       timeout: 3s
       retries: 10
 
+  # Runs once, then exits: applies the committed migrations, then the idempotent
+  # seed (reference data, the two seeded people, and the demo on a fresh database).
+  # The API starts only after it succeeds.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: build
+    environment:
+      <<: *api-environment
+      SEED_ON_START: ${SEED_ON_START:-true}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_EDITOR_PASSWORD: ${SEED_EDITOR_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - prisma migrate deploy && if [ "$$SEED_ON_START" = "true" ]; then tsx prisma/seed.ts; fi
+    volumes:
+      # The demo's pictures and PDFs go where the API serves files from.
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    environment: *api-environment
+    ports:
+      # Swagger UI at http://localhost:4000/docs. Reachable from this machine only.
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    init: true
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:4000
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    init: true
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  # Uploaded files (pictures, PDFs). Separate from apps/api/uploads, which the API
+  # uses when it runs on your machine with `pnpm dev:api`.
+  uploads:
