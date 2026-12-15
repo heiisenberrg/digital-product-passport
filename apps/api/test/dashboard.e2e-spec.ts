@@ -319,6 +319,18 @@ describe('Dashboard (e2e)', () => {
       { id: parka, name: 'Lofoten Down Parka' },
       { id: bottle, name: 'Vidda Insulated Bottle' },
     ]);
+
+    // A product gone from the catalogue isn't live, even with its passport
+    // left active (the app always withdraws it; this skips the app).
+    await prisma.product.update({
+      where: { id: backpack.productId },
+      data: { deletedAt: new Date() },
+    });
+    expect((await dashboard(org.admin)).passports).toEqual({
+      live: 1,
+      created: 3,
+      withdrawn: 2,
+    });
   });
 
   it('is all zeros for a new organization, for editors too', async () => {

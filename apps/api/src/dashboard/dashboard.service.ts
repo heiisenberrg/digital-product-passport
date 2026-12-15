@@ -45,8 +45,13 @@ export class DashboardService {
       this.prisma.product.count({
         where: { ...product, createdAt: { gte: bounds.monthStart } },
       }),
+      // Deleting a product withdraws its passport; this holds even if one wasn't.
       this.prisma.passport.count({
-        where: { organizationId, status: 'ACTIVE' },
+        where: {
+          organizationId,
+          status: 'ACTIVE',
+          product: { deletedAt: null },
+        },
       }),
       this.prisma.passport.count({ where: { organizationId } }),
       this.prisma.scanEvent.count({ where: scans }),

@@ -17,13 +17,16 @@ export const dashboardSchema = z
     }),
     passports: z.object({
       live: count.describe(
-        'Active passports: one per published product in the catalogue.',
+        'Active passports of products in the catalogue: one per published ' +
+          'product.',
       ),
       created: count.describe(
         'Every passport ever created, withdrawn ones included: each has ' +
           'its QR code.',
       ),
-      withdrawn: count.describe('Their product was deleted.'),
+      withdrawn: count.describe(
+        'Created but not live: their product was deleted.',
+      ),
     }),
     views: z.object({
       total: count.describe(

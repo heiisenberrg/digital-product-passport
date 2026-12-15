@@ -5855,7 +5855,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "Active passports: one per published product in the catalogue."
+                "description": "Active passports of products in the catalogue: one per published product."
               },
               "created": {
                 "type": "integer",
@@ -5867,7 +5867,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "Their product was deleted."
+                "description": "Created but not live: their product was deleted."
               }
             },
             "required": [
