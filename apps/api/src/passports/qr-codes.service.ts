@@ -32,7 +32,11 @@ export class QrCodesService {
     this.publicBaseUrl = config.get('PUBLIC_BASE_URL', { infer: true });
   }
 
-  /** A product's code, for the back office: 409 until its first publish. */
+  /**
+   * A product's code, for the back office: 409 until its first publish. A
+   * deleted product keeps its code if it was published: its withdrawn
+   * passport is still on the Passports page, and the code is still printed.
+   */
   async forProduct(
     organizationId: string,
     productId: string,
@@ -40,14 +44,18 @@ export class QrCodesService {
     forPrint: boolean,
   ): Promise<QrFile> {
     const product = await this.prisma.product.findFirst({
-      where: { id: productId, organizationId, deletedAt: null },
+      where: { id: productId, organizationId },
       select: {
         sku: true,
+        deletedAt: true,
         passport: { select: { publicId: true, currentVersionId: true } },
       },
     });
-    if (!product) throw new NotFoundError('Product');
-    if (!product.passport?.currentVersionId) {
+    const published = Boolean(product?.passport?.currentVersionId);
+    if (!product || (product.deletedAt && !published)) {
+      throw new NotFoundError('Product');
+    }
+    if (!product.passport || !published) {
       throw new ConflictError(
         'Publish the product first: its QR code is created on first publish.',
       );

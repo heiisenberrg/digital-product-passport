@@ -206,3 +206,44 @@ export const withdrawnPassportErrorSchema = errorResponseSchema
 export type WithdrawnPassport = z.infer<
   typeof withdrawnPassportErrorSchema
 >['passport'];
+
+/** One row of the Passports page. */
+export const passportListItemSchema = passportBriefSchema
+  .extend({
+    withdrawal: z
+      .object({
+        reason: z
+          .enum(['PRODUCT_DELETED', 'UNPUBLISHED'])
+          .describe(
+            'PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing.',
+          )
+          .meta({ id: 'WithdrawalReason' }),
+        at: z.iso.datetime(),
+      })
+      .nullable()
+      .describe('Why and when it was withdrawn; null while ACTIVE.'),
+    product: z
+      .object({
+        id: z.uuid(),
+        name: z.string().meta({ example: 'Arctic Trail Shell Jacket' }),
+        sku: z.string().meta({ example: 'NVK-JKT-2041' }),
+      })
+      .describe(
+        'The product as it is now (deleted ones included), which may differ ' +
+          'from its published version.',
+      ),
+  })
+  .meta({ id: 'PassportListItem' });
+export type PassportListItem = z.infer<typeof passportListItemSchema>;
+
+export const passportListSchema = z
+  .object({
+    data: z
+      .array(passportListItemSchema)
+      .describe(
+        'The organization’s passports: active ones first, then withdrawn, ' +
+          'each most recently published first.',
+      ),
+  })
+  .meta({ id: 'PassportList' });
+export type PassportList = z.infer<typeof passportListSchema>;

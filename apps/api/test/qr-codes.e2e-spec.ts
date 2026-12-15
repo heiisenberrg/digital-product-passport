@@ -136,8 +136,17 @@ describe('QR codes (e2e)', () => {
       await qr(admin, randomUUID()).expect(404);
     });
 
-    it('stops once the product is deleted', async () => {
+    it('stays for a deleted product’s withdrawn passport', async () => {
       const { admin, productId } = await published();
+      const before = await qr(admin, productId).expect(200);
+      await http().delete(`/products/${productId}`).set(admin).expect(204);
+
+      const after = await qr(admin, productId).expect(200);
+      expect(after.body).toEqual(before.body);
+    });
+
+    it('is not found for a deleted product that was never published', async () => {
+      const { admin, productId } = await readyProduct();
       await http().delete(`/products/${productId}`).set(admin).expect(204);
       await qr(admin, productId).expect(404);
     });

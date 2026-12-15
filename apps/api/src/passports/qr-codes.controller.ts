@@ -76,7 +76,9 @@ export class QrCodesController {
   @ApiOperation({
     summary: 'Get a product’s QR code',
     description:
-      'The code of its passport, which never changes. 409 until the first publish.',
+      'The code of its passport, which never changes. 409 until the first ' +
+      'publish. A deleted product that was published keeps its code, for ' +
+      'its withdrawn passport.',
   })
   @ApiProduces('image/svg+xml', 'image/png')
   @ApiQuery({

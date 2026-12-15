@@ -1590,7 +1590,7 @@
     },
     "/products/{id}/qr": {
       "get": {
-        "description": "The code of its passport, which never changes. 409 until the first publish.",
+        "description": "The code of its passport, which never changes. 409 until the first publish. A deleted product that was published keeps its code, for its withdrawn passport.",
         "operationId": "QrCodes_product",
         "parameters": [
           {
@@ -1818,6 +1818,47 @@
         "summary": "Open a scanned QR code",
         "tags": [
           "QR codes"
+        ]
+      }
+    },
+    "/passports": {
+      "get": {
+        "description": "Every passport the organization has published, withdrawn ones included (with why and when): active first, then the most recently published first.",
+        "operationId": "Passports_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List passports",
+        "tags": [
+          "Passports"
         ]
       }
     },
@@ -5092,6 +5133,123 @@
             "type": "string"
           }
         }
+      },
+      "PassportList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportListItem"
+            },
+            "description": "The organization’s passports: active ones first, then withdrawn, each most recently published first."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "PassportListItem": {
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The passport ID: permanent, in its link and QR code."
+          },
+          "url": {
+            "type": "string",
+            "description": "The public page, PUBLIC_BASE_URL/passport/{publicId}.",
+            "example": "https://dpp.example.com/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PassportStatus"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The latest published version, from 1.",
+            "example": 3
+          },
+          "firstPublishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When the latest version was published."
+          },
+          "withdrawal": {
+            "nullable": true,
+            "description": "Why and when it was withdrawn; null while ACTIVE.",
+            "type": "object",
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/WithdrawalReason"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "reason",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": {
+                "type": "string",
+                "example": "Arctic Trail Shell Jacket"
+              },
+              "sku": {
+                "type": "string",
+                "example": "NVK-JKT-2041"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "sku"
+            ],
+            "additionalProperties": false,
+            "description": "The product as it is now (deleted ones included), which may differ from its published version."
+          }
+        },
+        "required": [
+          "publicId",
+          "url",
+          "status",
+          "version",
+          "firstPublishedAt",
+          "publishedAt",
+          "withdrawal",
+          "product"
+        ],
+        "additionalProperties": false
+      },
+      "WithdrawalReason": {
+        "type": "string",
+        "enum": [
+          "PRODUCT_DELETED",
+          "UNPUBLISHED"
+        ],
+        "description": "PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing."
       },
       "ProductList": {
         "type": "object",
