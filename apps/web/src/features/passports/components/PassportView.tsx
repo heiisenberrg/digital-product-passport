@@ -10,10 +10,11 @@ import WaterDropOutlined from '@mui/icons-material/WaterDropOutlined';
 import Box from '@mui/material/Box';
 import type { ReactNode } from 'react';
 import type { components } from '@/lib/api/schema';
-import { formatDay, formatFullDate, formatLongDay } from '@/lib/format/date';
+import { formatDay, formatLongDay } from '@/lib/format/date';
 import { formatFileSize, formatNumber } from '@/lib/format/number';
 
 export type PublicPassport = components['schemas']['PublicPassport'];
+type PassportOrganization = components['schemas']['PassportOrganization'];
 type PassportFile = components['schemas']['PassportFile'];
 
 /** The design's default accent, when the organization has no brand colour. */
@@ -67,7 +68,7 @@ export function PassportView({ passport }: { passport: PublicPassport }) {
         color: 'text.primary',
       }}
     >
-      <PageHeader organization={organization} />
+      <PassportHeader organization={organization} />
       <Box
         component="main"
         sx={{
@@ -326,7 +327,14 @@ export function PassportView({ passport }: { passport: PublicPassport }) {
         </Section>
       </Box>
       <Box sx={{ flex: 1 }} />
-      <PageFooter passport={passport} />
+      <PassportFooter
+        organization={organization}
+        year={
+          passport.passport
+            ? Number(passport.passport.createdOn.slice(0, 4))
+            : null
+        }
+      />
     </Box>
   );
 }
@@ -381,10 +389,14 @@ function Section({
   );
 }
 
-function PageHeader({
+/**
+ * The issuer's logo (or its name) and "Digital Product Passport". Without an
+ * organization (a passport that doesn't exist), only the latter.
+ */
+export function PassportHeader({
   organization,
 }: {
-  organization: PublicPassport['organization'];
+  organization: PassportOrganization | null;
 }) {
   return (
     <Box
@@ -406,7 +418,7 @@ function PageHeader({
           flexWrap: 'wrap',
         }}
       >
-        {organization.logo ? (
+        {organization?.logo ? (
           <Box
             component="img"
             src={src(organization.logo.url)}
@@ -419,22 +431,26 @@ function PageHeader({
             }}
           />
         ) : (
-          <Box
-            component="span"
-            sx={{
-              fontSize: 18,
-              fontWeight: 700,
-              letterSpacing: '0.18em',
-              textTransform: 'uppercase',
-            }}
-          >
-            {organization.name}
-          </Box>
+          organization && (
+            <Box
+              component="span"
+              sx={{
+                fontSize: 18,
+                fontWeight: 700,
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+              }}
+            >
+              {organization.name}
+            </Box>
+          )
         )}
-        <Box
-          aria-hidden
-          sx={{ width: '1px', height: 24, bgcolor: 'divider' }}
-        />
+        {organization && (
+          <Box
+            aria-hidden
+            sx={{ width: '1px', height: 24, bgcolor: 'divider' }}
+          />
+        )}
         <Box component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>
           Digital Product Passport
         </Box>
@@ -1041,7 +1057,7 @@ function PassportRecord({
         </Box>
         <div>
           <dt>Created</dt>
-          <dd>{formatFullDate(new Date(record.firstPublishedAt))}</dd>
+          <dd>{formatLongDay(record.createdOn)}</dd>
         </div>
         {/* A preview isn't a version yet. */}
         {!passport.preview && (
@@ -1091,9 +1107,18 @@ function PassportRecord({
   );
 }
 
-function PageFooter({ passport }: { passport: PublicPassport }) {
-  const { organization } = passport;
-  const published = passport.passport?.publishedAt;
+/**
+ * "© 2026 Nordvik Outdoor · nordvik.example", then what a visit records.
+ * Without an organization (a passport that doesn't exist), no © line.
+ */
+export function PassportFooter({
+  organization,
+  year,
+}: {
+  organization: PassportOrganization | null;
+  /** The passport's year; none in a preview of a product never published. */
+  year: number | null;
+}) {
   return (
     <Box
       component="footer"
@@ -1112,23 +1137,24 @@ function PageFooter({ passport }: { passport: PublicPassport }) {
           color: 'text.secondary',
         }}
       >
-        <span>
-          ©{published ? ` ${new Date(published).getFullYear()}` : ''}{' '}
-          {organization.name}
-          {organization.website && (
-            <>
-              {' · '}
-              <Box
-                component="a"
-                href={organization.website}
-                rel="noopener"
-                sx={{ color: 'text.primary' }}
-              >
-                {hostOf(organization.website)}
-              </Box>
-            </>
-          )}
-        </span>
+        {organization && (
+          <span>
+            ©{year ? ` ${year}` : ''} {organization.name}
+            {organization.website && (
+              <>
+                {' · '}
+                <Box
+                  component="a"
+                  href={organization.website}
+                  rel="noopener"
+                  sx={{ color: 'text.primary' }}
+                >
+                  {hostOf(organization.website)}
+                </Box>
+              </>
+            )}
+          </span>
+        )}
         <span>
           When this page is opened we record the time, IP address, browser,
           operating system, language and approximate country, to count visits.

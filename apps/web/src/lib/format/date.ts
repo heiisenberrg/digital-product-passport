@@ -69,11 +69,6 @@ export function formatLongDay(day: string): string {
   return `${date} ${LONG_MONTHS[(month ?? 1) - 1]} ${year}`;
 }
 
-/** "2 October 2026", in the browser's time zone. */
-export function formatFullDate(date: Date): string {
-  return `${date.getDate()} ${LONG_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
-}
-
 /**
  * "11 Dec" for a date this year, "11 Dec 2025" for an older one: the design's
  * "Edited 11 Dec". `now` is a parameter so tests can fix it.

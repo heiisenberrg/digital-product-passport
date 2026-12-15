@@ -341,6 +341,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/passport/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a published passport
+         * @description The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published.
+         */
+        get: operations["PublicPassports_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/passport/{publicId}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a file of a published passport
+         * @description Only files the live version shows: its images, certificates, documents and the organization’s logo. A withdrawn passport keeps only the logo.
+         */
+        get: operations["PublicPassports_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -874,7 +914,7 @@ export interface components {
             logo: components["schemas"]["PassportImage"] | null;
         };
         PassportImage: {
-            /** @description Relative to the API’s base URL. In a preview, served to signed-in users only. */
+            /** @description Relative to the API’s base URL: /passport/{publicId}/files/{fileId} on a published passport, /files/{fileId} (signed in only) in a preview. */
             url: string;
             altText: string | null;
         };
@@ -920,7 +960,7 @@ export interface components {
         CertificationStatus: "valid" | "expired";
         PassportFile: {
             /**
-             * @description Relative to the API’s base URL. In a preview, served to signed-in users only.
+             * @description Relative to the API’s base URL: /passport/{publicId}/files/{fileId} on a published passport, /files/{fileId} (signed in only) in a preview.
              * @example /files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b
              */
             url: string;
@@ -963,6 +1003,11 @@ export interface components {
              * @description When the latest version was published.
              */
             publishedAt: string;
+            /**
+             * Format: date
+             * @description The day of the first publish where the organization is (its timezone).
+             */
+            createdOn: string;
             /** @description Null in a preview: the saved changes aren’t a version. */
             verification: {
                 /** @description The version’s content still hashes to the value saved when it was published. */
@@ -1000,6 +1045,33 @@ export interface components {
              * @description When the latest version was published.
              */
             publishedAt: string;
+        };
+        WithdrawnPassportError: {
+            /** @example urn:dpp:error:validation-failed */
+            type: string;
+            /** @example Your request has invalid fields. */
+            title: string;
+            /** @example 400 */
+            status: number;
+            detail?: string;
+            /** @example /auth/login */
+            instance: string;
+            /** @example 7f9c2b1e-4d1a-4c3e-9a51-2c0d8e6b1f20 */
+            requestId: string;
+            /** @description Machine-readable reason, when the type alone is not enough. */
+            code?: string;
+            /** @description The fields at fault, for validation and business-rule errors. */
+            errors?: components["schemas"]["FieldIssue"][];
+            passport: {
+                /** Format: uuid */
+                publicId: string;
+                /**
+                 * Format: date
+                 * @description The day it was withdrawn where the organization is.
+                 */
+                withdrawnOn: string;
+                organization: components["schemas"]["PassportOrganization"];
+            };
         };
         ProductList: {
             /** @description The organization’s products, most recently updated first. */
@@ -2252,6 +2324,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PublicPassports_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPassport"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Withdrawn (the product was deleted). `passport` says who withdrew it and when. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawnPassportError"];
+                };
+            };
+        };
+    };
+    PublicPassports_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file’s bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                    "image/webp": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                    "image/webp": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gone: it existed but was withdrawn. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                    "image/webp": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
                 };
             };
         };

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   formatDay,
   formatDayMonth,
-  formatFullDate,
   formatLongDate,
   formatLongDay,
   formatShortDate,
@@ -83,11 +82,5 @@ describe('formatLongDay', () => {
   it('writes the month in full, from the text alone', () => {
     expect(formatLongDay('2026-09-14')).toBe('14 September 2026');
     expect(formatLongDay('2027-01-01')).toBe('1 January 2027');
-  });
-});
-
-describe('formatFullDate', () => {
-  it('writes day, full month and year', () => {
-    expect(formatFullDate(new Date(2026, 9, 2))).toBe('2 October 2026');
   });
 });
