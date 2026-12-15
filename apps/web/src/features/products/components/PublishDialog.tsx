@@ -1,0 +1,284 @@
+'use client';
+
+import CancelOutlined from '@mui/icons-material/CancelOutlined';
+import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Skeleton from '@mui/material/Skeleton';
+import Typography from '@mui/material/Typography';
+import NextLink from 'next/link';
+import { useId, useState } from 'react';
+import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
+import { AppDialog } from '@/components/dialogs/AppDialog';
+import { CopyButton } from '@/components/feedback/CopyButton';
+import { useToast } from '@/components/feedback/Toaster';
+import { ApiError } from '@/lib/api/client';
+import {
+  type PassportBrief,
+  type Product,
+  type PublishReadiness,
+  usePublish,
+} from '../api';
+import { blockedItems, thingsNeeded } from '../readiness';
+import { sectionHref, sectionLabel } from '../sections';
+
+export type PublishStep = 'confirm' | 'blocked';
+
+interface PublishDialogProps {
+  open: boolean;
+  onClose: () => void;
+  product: Product;
+  readiness: PublishReadiness | undefined;
+  /** What the Publish button found: ready to confirm, or blocked. */
+  step: PublishStep;
+}
+
+/**
+ * What the header's Publish button opens. Ready: "Publish {name}?" the first
+ * time, "Publish version 4?" after that, then "Version 4 is live". Not ready:
+ * what's missing, each with a link to its tab. A publish the server refuses
+ * (someone changed the product meanwhile) turns into the blocked list too.
+ */
+export function PublishDialog({
+  open,
+  onClose,
+  product,
+  readiness,
+  step,
+}: PublishDialogProps) {
+  const toast = useToast();
+  const publish = usePublish(product.id);
+  const focus = useFocusAfterRender();
+  const descriptionId = useId();
+  const openId = useId();
+  const [published, setPublished] = useState<PassportBrief | null>(null);
+  const [refused, setRefused] = useState(false);
+
+  const nextVersion = (product.passport?.version ?? 0) + 1;
+  const confirm = () =>
+    publish.mutate(undefined, {
+      onSuccess: (passport) => {
+        setPublished(passport);
+        // The Publish button is gone: focus goes to the next thing to do.
+        focus(openId);
+      },
+      onError: (error) => {
+        if (error instanceof ApiError && error.status === 422) {
+          setRefused(true);
+        } else {
+          toast.error(error, 'Couldn’t publish. Try again.');
+        }
+      },
+    });
+
+  if (published) {
+    return (
+      <AppDialog
+        open={open}
+        onClose={onClose}
+        title={`Version ${published.version} is live`}
+        maxWidth={600}
+        top={96}
+        describedBy={descriptionId}
+        actions={
+          <>
+            <Button variant="outlined" color="inherit" onClick={onClose}>
+              Close
+            </Button>
+            <Button
+              id={openId}
+              href={published.url}
+              target="_blank"
+              rel="noopener"
+              endIcon={<OpenInNewOutlined />}
+            >
+              Open passport
+            </Button>
+          </>
+        }
+      >
+        <Box sx={{ ...BODY, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <Box>
+            <Typography
+              id={`${openId}-label`}
+              sx={{ fontSize: 13, fontWeight: 500, color: 'dpp.textBody' }}
+            >
+              Passport ID
+            </Typography>
+            <Box
+              sx={{
+                mt: 1.5,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                pl: 3.5,
+                pr: 1,
+                minHeight: 44,
+                border: 1,
+                borderColor: 'dpp.inputBorder',
+                borderRadius: '8px',
+                bgcolor: 'dpp.surfaceMuted',
+              }}
+            >
+              <Typography
+                aria-labelledby={`${openId}-label`}
+                variant="mono"
+                sx={{ flex: 1, minWidth: 0, wordBreak: 'break-all' }}
+              >
+                {published.publicId}
+              </Typography>
+              <CopyButton value={published.publicId} label="Copy passport ID" />
+            </Box>
+          </Box>
+          <Typography
+            id={descriptionId}
+            sx={{
+              p: '12px 14px',
+              borderRadius: '10px',
+              bgcolor: 'dpp.deactivatedBg',
+              fontSize: 13,
+              lineHeight: '20px',
+            }}
+          >
+            This version is frozen: later edits don’t change it until you
+            publish again.
+          </Typography>
+        </Box>
+      </AppDialog>
+    );
+  }
+
+  if (step === 'blocked' || refused) {
+    return (
+      <AppDialog
+        open={open}
+        onClose={onClose}
+        title={
+          readiness && !readiness.ready
+            ? thingsNeeded(readiness.missing)
+            : 'Checking what’s needed to publish'
+        }
+        maxWidth={600}
+        top={96}
+        describedBy={descriptionId}
+        actions={
+          <Button color="inverse" onClick={onClose}>
+            Close
+          </Button>
+        }
+      >
+        <Box sx={BODY}>
+          <Typography id={descriptionId} sx={{ mb: 3, fontSize: 15 }}>
+            Complete these before publishing:
+          </Typography>
+          {readiness ? (
+            <Box
+              component="ul"
+              sx={{
+                m: 0,
+                p: 0,
+                listStyle: 'none',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+              }}
+            >
+              {blockedItems(readiness).map((item) => (
+                <li key={item.label}>
+                  <Box
+                    component={NextLink}
+                    href={sectionHref(product.id, item.section)}
+                    onClick={onClose}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 2.5,
+                      minHeight: 44,
+                      px: 3,
+                      border: 1,
+                      borderColor: 'divider',
+                      borderRadius: '8px',
+                      color: 'text.primary',
+                      textDecoration: 'none',
+                      fontSize: 14,
+                      '&:hover': { bgcolor: 'dpp.surfaceMuted' },
+                    }}
+                  >
+                    <CancelOutlined
+                      aria-hidden
+                      sx={{ fontSize: 18, color: 'error.main' }}
+                    />
+                    <Box component="span" sx={{ flex: 1, fontWeight: 500 }}>
+                      {item.label}
+                    </Box>
+                    <Box
+                      component="span"
+                      sx={{
+                        fontSize: 13,
+                        color: 'text.secondary',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {sectionLabel(item.section)} →
+                    </Box>
+                  </Box>
+                </li>
+              ))}
+            </Box>
+          ) : (
+            <Skeleton variant="rounded" height={44} />
+          )}
+        </Box>
+      </AppDialog>
+    );
+  }
+
+  const first = !product.passport;
+  return (
+    <AppDialog
+      open={open}
+      onClose={onClose}
+      title={
+        first ? `Publish ${product.name}?` : `Publish version ${nextVersion}?`
+      }
+      maxWidth={600}
+      top={96}
+      describedBy={descriptionId}
+      busy={publish.isPending}
+      actions={
+        <>
+          <Button
+            variant="outlined"
+            color="inherit"
+            onClick={onClose}
+            disabled={publish.isPending}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={confirm}
+            loading={publish.isPending}
+            loadingPosition="start"
+          >
+            {publish.isPending ? 'Publishing…' : `Publish v${nextVersion}`}
+          </Button>
+        </>
+      }
+    >
+      <Typography id={descriptionId} sx={{ ...BODY, fontSize: 15 }}>
+        {first
+          ? 'This creates its permanent passport ID and QR code and makes the passport public.'
+          : 'The public passport updates to your saved changes. The passport ID and QR code stay the same.'}
+      </Typography>
+    </AppDialog>
+  );
+}
+
+/** The design's dialog body: 15/24, padded under the title. */
+const BODY = {
+  px: 6,
+  pt: 3,
+  pb: 5,
+  lineHeight: '24px',
+  color: 'dpp.textBody',
+} as const;

@@ -1,5 +1,6 @@
 'use client';
 
+import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
 import Box from '@mui/material/Box';
 import Breadcrumbs from '@mui/material/Breadcrumbs';
@@ -9,26 +10,24 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
+import { useState } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
-import type { Product } from '../api';
+import type { Product, PublishReadiness } from '../api';
+import { thingsNeeded } from '../readiness';
+import { type EditorSection, SECTIONS } from '../sections';
+import { PublishDialog, type PublishStep } from './PublishDialog';
 
-/**
- * The editor's sections, one URL each. A section joins this list in the
- * branch that builds it (Materials, Sustainability, …), so no tab ever
- * leads to a page that doesn't exist yet.
- */
-const SECTIONS = [
-  { key: 'general', label: 'General information', path: '/edit' },
-  { key: 'materials', label: 'Materials', path: '/materials' },
-  { key: 'sustainability', label: 'Sustainability', path: '/sustainability' },
-  { key: 'certifications', label: 'Certifications', path: '/certifications' },
-  { key: 'documents', label: 'Documents', path: '/documents' },
-  { key: 'images', label: 'Images', path: '/images' },
-] as const;
-export type EditorSection = (typeof SECTIONS)[number]['key'];
+export type { EditorSection } from '../sections';
 
 type ProductEditorHeaderProps =
-  { mode: 'new' } | { mode: 'edit'; product: Product; section: EditorSection };
+  | { mode: 'new' }
+  | {
+      mode: 'edit';
+      product: Product;
+      section: EditorSection;
+      /** Undefined while it loads. */
+      readiness: PublishReadiness | undefined;
+    };
 
 /** Breadcrumb, title, status and the section links of the product editor. */
 export function ProductEditorHeader(props: ProductEditorHeaderProps) {
@@ -84,8 +83,10 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
               </span>
             ) : (
               <>
-                {props.product.status === 'PUBLISHED' ? (
-                  <StatusPill tone="neutral">Published</StatusPill>
+                {props.product.passport ? (
+                  <StatusPill tone="neutral">
+                    Published · v{props.product.passport.version}
+                  </StatusPill>
                 ) : (
                   <>
                     <StatusPill tone="draft">Draft</StatusPill>
@@ -97,19 +98,8 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
             )}
           </Box>
         </Stack>
-        {props.mode === 'edit' && props.product.status === 'DRAFT' && (
-          <Tooltip title="Available after the first publish">
-            <span>
-              <Button
-                variant="outlined"
-                color="inherit"
-                disabled
-                startIcon={<OpenInNewOutlined />}
-              >
-                Open passport
-              </Button>
-            </span>
-          </Tooltip>
+        {props.mode === 'edit' && (
+          <EditorActions product={props.product} readiness={props.readiness} />
         )}
       </Box>
 
@@ -184,3 +174,97 @@ const TAB = {
   textDecoration: 'none',
   borderBottom: '3px solid transparent',
 } as const;
+
+/**
+ * "3 things needed to publish" (when it can't be yet), Open passport, and
+ * Publish v{next}, which always names the version it will create. Publish
+ * stays enabled while something is missing: it opens the list of what is.
+ */
+function EditorActions({
+  product,
+  readiness,
+}: {
+  product: Product;
+  readiness: PublishReadiness | undefined;
+}) {
+  const [dialog, setDialog] = useState<{
+    key: number;
+    open: boolean;
+    step: PublishStep;
+  } | null>(null);
+  const blocked = readiness !== undefined && !readiness.ready;
+  const nextVersion = (product.passport?.version ?? 0) + 1;
+
+  return (
+    <Box
+      sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2.5 }}
+    >
+      {blocked && (
+        <Link
+          href="#ready"
+          underline="hover"
+          sx={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 1.5,
+            minHeight: 44,
+            fontSize: 13,
+            fontWeight: 600,
+            color: 'error.main',
+          }}
+        >
+          <ErrorOutlineOutlined aria-hidden sx={{ fontSize: 16 }} />
+          {thingsNeeded(readiness.missing)}
+        </Link>
+      )}
+      {product.passport ? (
+        <Button
+          variant="outlined"
+          color="inherit"
+          href={product.passport.url}
+          target="_blank"
+          rel="noopener"
+          startIcon={<OpenInNewOutlined />}
+        >
+          Open passport
+        </Button>
+      ) : (
+        <Tooltip title="Available after the first publish">
+          <span>
+            <Button
+              variant="outlined"
+              color="inherit"
+              disabled
+              startIcon={<OpenInNewOutlined />}
+            >
+              Open passport
+            </Button>
+          </span>
+        </Tooltip>
+      )}
+      <Button
+        onClick={() =>
+          setDialog((current) => ({
+            key: (current?.key ?? 0) + 1,
+            open: true,
+            step: blocked ? 'blocked' : 'confirm',
+          }))
+        }
+      >
+        Publish v{nextVersion}
+      </Button>
+      {dialog && (
+        <PublishDialog
+          key={dialog.key}
+          open={dialog.open}
+          onClose={() =>
+            setDialog((current) => current && { ...current, open: false })
+          }
+          product={product}
+          readiness={readiness}
+          step={dialog.step}
+        />
+      )}
+    </Box>
+  );
+}

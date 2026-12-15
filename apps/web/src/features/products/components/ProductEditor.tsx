@@ -12,10 +12,12 @@ import { useParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { ApiError } from '@/lib/api/client';
-import { type Product, useProduct } from '../api';
+import { type Product, useProduct, useReadiness } from '../api';
 import { type EditorSection, ProductEditorHeader } from './ProductEditorHeader';
 import { PassportStatusCard } from './PassportStatusCard';
+import { PreviewSection } from './PreviewSection';
 import { ProductGeneralForm } from './ProductGeneralForm';
+import { ReadyToPublishCard } from './ReadyToPublishCard';
 import { CertificationsSection } from './CertificationsForm';
 import { DocumentsSection } from './DocumentsForm';
 import { ImagesSection } from './ImagesForm';
@@ -34,7 +36,7 @@ export function NewProductView() {
   );
 }
 
-/** /products/{id}/edit, /materials, /sustainability: one tab of a product. */
+/** /products/{id}/edit, /materials, … /preview: one tab of a product. */
 export function EditProductView({ section }: { section: EditorSection }) {
   const { id } = useParams<{ id: string }>();
   const product = useProduct(id);
@@ -61,10 +63,26 @@ function Editor({
   product: Product;
   section: EditorSection;
 }) {
+  const readiness = useReadiness(product);
   return (
     <Stack sx={{ gap: 6 }}>
-      <ProductEditorHeader mode="edit" product={product} section={section} />
-      <EditorColumns rail={<PassportStatusCard product={product} />}>
+      <ProductEditorHeader
+        mode="edit"
+        product={product}
+        section={section}
+        readiness={readiness.data}
+      />
+      <EditorColumns
+        rail={
+          <>
+            <PassportStatusCard product={product} />
+            <ReadyToPublishCard
+              productId={product.id}
+              readiness={readiness.data}
+            />
+          </>
+        }
+      >
         {/* Keyed by product: opening another product starts from its saved values. */}
         {section === 'general' && (
           <ProductGeneralForm key={product.id} product={product} />
@@ -84,6 +102,7 @@ function Editor({
         {section === 'images' && (
           <ImagesSection key={product.id} product={product} />
         )}
+        {section === 'preview' && <PreviewSection product={product} />}
       </EditorColumns>
     </Stack>
   );

@@ -281,6 +281,66 @@ export interface paths {
         patch: operations["Users_update"];
         trace?: never;
     };
+    "/products/{id}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check what publishing still needs
+         * @description The same checks POST /products/{id}/publish makes, on the saved data.
+         */
+        get: operations["Publishing_readiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the passport
+         * @description The saved changes as the public passport would show them, before they are published and even when they can’t be yet. File links are for signed-in users.
+         */
+        get: operations["Publishing_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the product
+         * @description Freezes the saved data as the passport’s next version and makes it public. The first publish creates the passport ID, which its link and QR code keep for good. 422 naming each missing field when it isn’t ready (GET /products/{id}/readiness says the same beforehand).
+         */
+        post: operations["Publishing_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -318,7 +378,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a product
-         * @description Administrators only. The product leaves the app and its SKU and serial number can be used again. 404 when it was already deleted.
+         * @description Administrators only. The product leaves the app and its SKU and serial number can be used again. Its passport, if published, is withdrawn: its link then says so. 404 when it was already deleted.
          */
         delete: operations["Products_delete"];
         options?: never;
@@ -751,6 +811,196 @@ export interface components {
             /** @description A new password, to reset a forgotten one. Their sessions end. */
             password?: string;
         };
+        PublishReadiness: {
+            /** @description True when POST /products/{id}/publish would succeed now. */
+            ready: boolean;
+            /** @description How many required checks fail: "3 things needed to publish". Name, SKU, serial number and category are required to save, so they never do. */
+            missing: number;
+            /** @description Description, production date and country of origin. */
+            details: {
+                ok: boolean;
+                missing: ("description" | "productionDate" | "originCountry")[];
+            };
+            coverImage: {
+                ok: boolean;
+            };
+            sustainability: {
+                ok: boolean;
+                /** @description How many of the five figures are filled in. */
+                filled: number;
+            };
+            /** @description Optional, but when there are any they must total exactly 100%. */
+            materials: {
+                ok: boolean;
+                count: number;
+                /** @example 92 */
+                totalPercent: number;
+            };
+            /** @description Optional. Expired ones are published too, marked Expired. */
+            certifications: {
+                count: number;
+                expired: number;
+            };
+            /** @description Optional: up to 3. */
+            documents: {
+                count: number;
+            };
+            /** @description Optional. */
+            galleryImages: {
+                count: number;
+            };
+        };
+        PublicPassport: {
+            /** @description True for GET /products/{id}/preview: the saved changes, not a published version. */
+            preview: boolean;
+            organization: components["schemas"]["PassportOrganization"];
+            product: components["schemas"]["PassportProduct"];
+            coverImage: components["schemas"]["PassportImage"] | null;
+            gallery: components["schemas"]["PassportImage"][];
+            materials: components["schemas"]["PassportMaterial"][];
+            sustainability: components["schemas"]["PassportSustainability"];
+            certifications: components["schemas"]["PassportCertification"][];
+            /** @description User manual, warranty, technical datasheet: those present. */
+            documents: components["schemas"]["PassportDocument"][];
+            passport: components["schemas"]["PassportRecord"];
+        };
+        /** @description As published: a new logo or colour shows once the product is published again. */
+        PassportOrganization: {
+            /** @example Nordvik Outdoor */
+            name: string;
+            website: string | null;
+            /** @example #2F3281 */
+            brandColor: string | null;
+            logo: components["schemas"]["PassportImage"] | null;
+        };
+        PassportImage: {
+            /** @description Relative to the API’s base URL. In a preview, served to signed-in users only. */
+            url: string;
+            altText: string | null;
+        };
+        PassportProduct: {
+            name: string;
+            sku: string;
+            serialNumber: string;
+            description: string | null;
+            /** @example Apparel */
+            category: string;
+            /** Format: date */
+            productionDate: string | null;
+            originCountry: components["schemas"]["Country"] | null;
+        };
+        PassportMaterial: {
+            name: string;
+            percentage: number;
+            originCountry: components["schemas"]["Country"] | null;
+            isRecyclable: boolean;
+        };
+        /** @description Null when none of the five is filled in (only in a preview). */
+        PassportSustainability: {
+            carbonFootprintKgCo2e: number | null;
+            waterConsumptionLiters: number | null;
+            recycledContentPct: number | null;
+            repairabilityScore: number | null;
+            isRecyclable: boolean | null;
+        } | null;
+        PassportCertification: {
+            name: string;
+            issuingAuthority: string;
+            /** Format: date */
+            issueDate: string;
+            /** Format: date */
+            expiryDate: string | null;
+            status: components["schemas"]["CertificationStatus"];
+            file: components["schemas"]["PassportFile"];
+        };
+        /**
+         * @description Expired once the expiry date has passed where the organization is. An expired certification stays on the passport, marked Expired.
+         * @enum {string}
+         */
+        CertificationStatus: "valid" | "expired";
+        PassportFile: {
+            /**
+             * @description Relative to the API’s base URL. In a preview, served to signed-in users only.
+             * @example /files/0b6f1c64-3c1e-4f4a-9a43-6f0d2f6f1a2b
+             */
+            url: string;
+            /** @example warranty.pdf */
+            name: string;
+            /** @example application/pdf */
+            contentType: string;
+            /** @example 319488 */
+            sizeBytes: number;
+        };
+        PassportDocument: {
+            kind: components["schemas"]["DocumentKind"];
+            title: string;
+            file: components["schemas"]["PassportFile"];
+        };
+        /** @enum {string} */
+        DocumentKind: "user_manual" | "warranty" | "technical_datasheet";
+        /** @description Null until the first publish (only in a preview). */
+        PassportRecord: {
+            /**
+             * Format: uuid
+             * @description The passport ID: permanent, in its link and QR code.
+             */
+            publicId: string;
+            /**
+             * @description The public page, PUBLIC_BASE_URL/passport/{publicId}.
+             * @example https://dpp.example.com/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            url: string;
+            status: components["schemas"]["PassportStatus"];
+            /**
+             * @description The latest published version, from 1.
+             * @example 3
+             */
+            version: number;
+            /** Format: date-time */
+            firstPublishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the latest version was published.
+             */
+            publishedAt: string;
+            /** @description Null in a preview: the saved changes aren’t a version. */
+            verification: {
+                /** @description The version’s content still hashes to the value saved when it was published. */
+                verified: boolean;
+                /** @example 3f9a2c1e… */
+                contentHash: string;
+            } | null;
+        } | null;
+        /**
+         * @description WITHDRAWN once the product is deleted.
+         * @enum {string}
+         */
+        PassportStatus: "ACTIVE" | "WITHDRAWN";
+        PassportBrief: {
+            /**
+             * Format: uuid
+             * @description The passport ID: permanent, in its link and QR code.
+             */
+            publicId: string;
+            /**
+             * @description The public page, PUBLIC_BASE_URL/passport/{publicId}.
+             * @example https://dpp.example.com/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            url: string;
+            status: components["schemas"]["PassportStatus"];
+            /**
+             * @description The latest published version, from 1.
+             * @example 3
+             */
+            version: number;
+            /** Format: date-time */
+            firstPublishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the latest version was published.
+             */
+            publishedAt: string;
+        };
         ProductList: {
             /** @description The organization’s products, most recently updated first. */
             data: components["schemas"]["ProductSummary"][];
@@ -769,6 +1019,8 @@ export interface components {
             originCountry: components["schemas"]["Country"] | null;
             /** @description Null until one is uploaded. Needed to publish. */
             coverImage: components["schemas"]["CoverImage"] | null;
+            /** @description Null until the first publish. Edits made since then aren’t on it until the product is published again. */
+            passport: components["schemas"]["PassportBrief"] | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -832,6 +1084,8 @@ export interface components {
             originCountry: components["schemas"]["Country"] | null;
             /** @description Null until one is uploaded. Needed to publish. */
             coverImage: components["schemas"]["CoverImage"] | null;
+            /** @description Null until the first publish. Edits made since then aren’t on it until the product is published again. */
+            passport: components["schemas"]["PassportBrief"] | null;
             /** Format: date-time */
             updatedAt: string;
             description: string | null;
@@ -988,11 +1242,6 @@ export interface components {
             /** @description The certificate, a PDF. */
             file: components["schemas"]["FileSummary"];
         };
-        /**
-         * @description Expired once the expiry date has passed where the organization is. An expired certification stays on the passport, marked Expired.
-         * @enum {string}
-         */
-        CertificationStatus: "valid" | "expired";
         ProductDocumentList: {
             /** @description The slots that have a PDF, in the passport’s order: user manual, warranty, technical datasheet. */
             data: components["schemas"]["ProductDocument"][];
@@ -1006,8 +1255,6 @@ export interface components {
             /** @description The document, a PDF. */
             file: components["schemas"]["FileSummary"];
         };
-        /** @enum {string} */
-        DocumentKind: "user_manual" | "warranty" | "technical_datasheet";
         UpdateDocumentRequest: {
             /**
              * @description Shown on the passport’s download link.
@@ -1829,6 +2076,159 @@ export interface operations {
             };
             /** @description Signed in, but not allowed to do this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Publishing_readiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishReadiness"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Publishing_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPassport"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Publishing_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassportBrief"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

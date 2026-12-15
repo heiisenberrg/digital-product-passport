@@ -48,6 +48,32 @@ export function formatDay(day: string): string {
   return `${date} ${SHORT_MONTHS[(month ?? 1) - 1]} ${year}`;
 }
 
+const LONG_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** A calendar day from the API, "2026-09-14", as "14 September 2026": the passport's dates. */
+export function formatLongDay(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return `${date} ${LONG_MONTHS[(month ?? 1) - 1]} ${year}`;
+}
+
+/** "2 October 2026", in the browser's time zone. */
+export function formatFullDate(date: Date): string {
+  return `${date.getDate()} ${LONG_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
 /**
  * "11 Dec" for a date this year, "11 Dec 2025" for an older one: the design's
  * "Edited 11 Dec". `now` is a parameter so tests can fix it.

@@ -179,7 +179,7 @@ export function ProductsView() {
                         <Typography
                           sx={{ fontSize: 12, color: 'text.secondary' }}
                         >
-                          Edited {formatDayMonth(new Date(product.updatedAt))}
+                          <StatusLine product={product} />
                         </Typography>
                       </Stack>
                     </TableCell>
@@ -187,7 +187,16 @@ export function ProductsView() {
                       <Typography
                         sx={{ fontSize: 12, color: 'text.secondary' }}
                       >
-                        On publish
+                        {product.passport ? (
+                          <>
+                            <span aria-hidden>—</span>
+                            <Box component="span" sx={visuallyHidden}>
+                              Not available yet
+                            </Box>
+                          </>
+                        ) : (
+                          'On publish'
+                        )}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
@@ -270,6 +279,18 @@ function NewProductButton({ label }: { label: string }) {
     >
       {label}
     </Button>
+  );
+}
+
+/** "v2 · 14 Sep" once published (the live version and when); "Edited 14 Sep" on a draft. */
+function StatusLine({ product }: { product: ProductSummary }) {
+  const { passport } = product;
+  return passport ? (
+    <>
+      v{passport.version} · {formatDayMonth(new Date(passport.publishedAt))}
+    </>
+  ) : (
+    <>Edited {formatDayMonth(new Date(product.updatedAt))}</>
   );
 }
 
@@ -393,15 +414,20 @@ interface ActionProps {
   onDelete: (product: ProductSummary) => void;
 }
 
-/** Published-only actions, shown disabled on a draft with the reason. */
-function NotYet({ label, children }: { label: string; children: ReactNode }) {
+/** An action this row can't take yet, shown disabled with the reason. */
+function NotYet({
+  label,
+  reason = 'Available after publishing',
+  children,
+}: {
+  label: string;
+  reason?: string;
+  children: ReactNode;
+}) {
   return (
-    <Tooltip title="Available after publishing">
+    <Tooltip title={reason}>
       <span>
-        <IconButton
-          disabled
-          aria-label={`${label} (available after publishing)`}
-        >
+        <IconButton disabled aria-label={`${label} (${reason.toLowerCase()})`}>
           {children}
         </IconButton>
       </span>
@@ -419,10 +445,25 @@ function RowActions({ product, isAdmin, onDelete }: ActionProps) {
       >
         <EditOutlined sx={{ fontSize: 20 }} />
       </IconButton>
-      <NotYet label="Open passport">
-        <OpenInNewOutlined sx={{ fontSize: 20 }} />
-      </NotYet>
-      <NotYet label="Download QR code">
+      {product.passport ? (
+        <IconButton
+          component="a"
+          href={product.passport.url}
+          target="_blank"
+          rel="noopener"
+          aria-label={`Open the passport of ${product.name} (opens in a new tab)`}
+        >
+          <OpenInNewOutlined sx={{ fontSize: 20 }} />
+        </IconButton>
+      ) : (
+        <NotYet label="Open passport">
+          <OpenInNewOutlined sx={{ fontSize: 20 }} />
+        </NotYet>
+      )}
+      <NotYet
+        label="Download QR code"
+        reason={product.passport ? 'Not available yet' : undefined}
+      >
         <DownloadOutlined sx={{ fontSize: 20 }} />
       </NotYet>
       {isAdmin && (
@@ -459,7 +500,7 @@ function ProductCard({ product, isAdmin, onDelete }: ActionProps) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
           <ProductStatus status={product.status} />
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-            Edited {formatDayMonth(new Date(product.updatedAt))}
+            <StatusLine product={product} />
           </Typography>
         </Box>
       </Stack>
@@ -487,8 +528,23 @@ function ProductCard({ product, isAdmin, onDelete }: ActionProps) {
         <MenuItem component={NextLink} href={`/products/${product.id}/edit`}>
           Edit
         </MenuItem>
-        <MenuItem disabled>Open passport · after publishing</MenuItem>
-        <MenuItem disabled>Download QR code · after publishing</MenuItem>
+        {product.passport ? (
+          <MenuItem
+            component="a"
+            href={product.passport.url}
+            target="_blank"
+            rel="noopener"
+            onClick={() => setAnchor(null)}
+          >
+            Open passport
+          </MenuItem>
+        ) : (
+          <MenuItem disabled>Open passport · after publishing</MenuItem>
+        )}
+        <MenuItem disabled>
+          Download QR code
+          {product.passport ? ' · not available yet' : ' · after publishing'}
+        </MenuItem>
         {isAdmin && (
           <MenuItem
             onClick={() => {

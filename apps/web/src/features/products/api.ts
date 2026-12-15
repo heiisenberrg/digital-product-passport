@@ -23,6 +23,9 @@ export type ImageKind = ProductImage['kind'];
 export type Certification = components['schemas']['Certification'];
 export type ProductDocument = components['schemas']['ProductDocument'];
 export type DocumentKind = ProductDocument['kind'];
+export type PassportBrief = components['schemas']['PassportBrief'];
+export type PublishReadiness = components['schemas']['PublishReadiness'];
+export type PublicPassport = components['schemas']['PublicPassport'];
 
 /** Every product query starts with this, so one invalidation reaches them all. */
 const productsRoot = ['products'] as const;
@@ -59,6 +62,69 @@ export function useProduct(id: string) {
     queryKey: productKey(id),
     queryFn: async () =>
       unwrap(await api.GET('/products/{id}', { params: { path: { id } } })),
+  });
+}
+
+/**
+ * Keyed by the product's last edit as well: every save moves it, so what
+ * publishing needs, and how the passport looks, follow each save.
+ */
+const readinessRoot = (id: string) => [...productKey(id), 'readiness'] as const;
+const readinessKey = (product: Product) =>
+  [...readinessRoot(product.id), product.updatedAt] as const;
+const previewKey = (product: Product) =>
+  [...productKey(product.id), 'preview', product.updatedAt] as const;
+
+/** What publishing still needs: the rail's checklist and the header's count. */
+export function useReadiness(product: Product) {
+  const { id } = product;
+  return useQuery({
+    queryKey: readinessKey(product),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/products/{id}/readiness', {
+          params: { path: { id } },
+        }),
+      ),
+    // The last answer stays on screen while the next one loads.
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** The saved draft as its passport page would show it. */
+export function usePassportPreview(product: Product) {
+  const { id } = product;
+  return useQuery({
+    queryKey: previewKey(product),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/products/{id}/preview', { params: { path: { id } } }),
+      ),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/**
+ * Publishes the saved data as the next version. Settles once the product
+ * (status, version) has been fetched again, so the dialog's next step and the
+ * header agree.
+ */
+export function usePublish(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST('/products/{id}/publish', { params: { path: { id } } }),
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: productListKey });
+      // A refused publish changes no data, so its key stays: ask again.
+      void queryClient.invalidateQueries({ queryKey: readinessRoot(id) });
+      return queryClient.invalidateQueries({
+        queryKey: productKey(id),
+        exact: true,
+      });
+    },
   });
 }
 
