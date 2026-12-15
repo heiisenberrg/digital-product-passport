@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { NextConfig } from 'next';
 
 /**
@@ -7,6 +8,15 @@ import type { NextConfig } from 'next';
 const apiInternalUrl = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
 const nextConfig: NextConfig = {
+  /**
+   * The Docker image (apps/web/Dockerfile) sets NEXT_OUTPUT=standalone: the build then
+   * writes a self-contained server.js with only the files it needs. Left off otherwise,
+   * so `next start` keeps working on your machine.
+   */
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
+  // The workspace root: the standalone build traces dependencies from there (pnpm
+  // keeps them in the root node_modules).
+  outputFileTracingRoot: join(__dirname, '../..'),
   cacheComponents: true,
   partialPrefetching: true,
   // Don't advertise the framework in every response.
