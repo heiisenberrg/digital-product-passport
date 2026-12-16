@@ -1,5 +1,4 @@
 import BuildOutlined from '@mui/icons-material/BuildOutlined';
-import CheckOutlined from '@mui/icons-material/CheckOutlined';
 import Co2Outlined from '@mui/icons-material/Co2Outlined';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
@@ -10,6 +9,10 @@ import WaterDropOutlined from '@mui/icons-material/WaterDropOutlined';
 import Box from '@mui/material/Box';
 import type { ReactNode } from 'react';
 import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
+import { CountUp } from '@/components/motion/CountUp';
+import { DrawnTick } from '@/components/motion/DrawnTick';
+import { FILLS_ON_REVEAL, pulseRing } from '@/components/motion/motion';
+import { Reveal } from '@/components/motion/Reveal';
 import { formatsFor } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
 import { messagesFor } from '@/i18n/messages';
@@ -422,33 +425,36 @@ function Section({
   children: ReactNode;
 }) {
   const headingId = `${id}-h`;
+  // Each section fades and rises in the first time it scrolls into view.
   return (
-    <Box
-      component="section"
-      id={id}
-      aria-labelledby={headingId}
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 4,
-        scrollMarginTop: '24px',
-      }}
-    >
+    <Reveal>
       <Box
-        component="h2"
-        id={headingId}
+        component="section"
+        id={id}
+        aria-labelledby={headingId}
         sx={{
-          m: 0,
-          fontSize: 22,
-          lineHeight: '30px',
-          fontWeight: 600,
-          letterSpacing: '-0.01em',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+          scrollMarginTop: '24px',
         }}
       >
-        {title}
+        <Box
+          component="h2"
+          id={headingId}
+          sx={{
+            m: 0,
+            fontSize: 22,
+            lineHeight: '30px',
+            fontWeight: 600,
+            letterSpacing: '-0.01em',
+          }}
+        >
+          {title}
+        </Box>
+        {children}
       </Box>
-      {children}
-    </Box>
+    </Reveal>
   );
 }
 
@@ -663,9 +669,11 @@ function Hero({
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                // Once the tick has drawn itself, a ring pulses out once.
+                ...pulseRing('text.primary', 400),
               }}
             >
-              <CheckOutlined sx={{ fontSize: 15 }} />
+              <DrawnTick size={15} />
             </Box>
             {t.common.verifiedProduct}
           </Box>
@@ -844,6 +852,7 @@ function Bar({
           height: 6,
           borderRadius: '3px',
           bgcolor: accent,
+          ...FILLS_ON_REVEAL,
         }}
       />
     </Box>
@@ -980,7 +989,6 @@ function Sustainability({
   locale: Locale;
 }) {
   const t = messagesFor(locale);
-  const fmt = formatsFor(locale);
   if (!figures) {
     return (
       <Box
@@ -997,7 +1005,7 @@ function Sustainability({
     );
   }
   const show = (value: number | null) =>
-    value === null ? null : fmt.number(value);
+    value === null ? null : <CountUp value={value} locale={locale} />;
   const recycled = figures.recycledContentPct;
   return (
     <>
@@ -1025,7 +1033,13 @@ function Sustainability({
         <Figure
           icon={<RecyclingOutlined />}
           label={t.common.recycledMaterial}
-          value={recycled === null ? null : `${fmt.number(recycled)}%`}
+          value={
+            recycled === null ? null : (
+              <>
+                <CountUp value={recycled} locale={locale} />%
+              </>
+            )
+          }
           locale={locale}
         >
           {recycled !== null && <Bar value={recycled} accent={accent} wide />}
@@ -1065,7 +1079,7 @@ function Figure({
   icon: ReactNode;
   label: string;
   /** Null when it isn't filled in (only in a preview). */
-  value: string | null;
+  value: ReactNode;
   unit?: string;
   locale: Locale;
   children?: ReactNode;
