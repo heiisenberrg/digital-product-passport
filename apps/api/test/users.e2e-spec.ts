@@ -9,6 +9,7 @@ import {
   createOrganization,
   createUser,
   TEST_PASSWORD,
+  testClientAddress,
 } from './support/fixtures.js';
 
 type Headers = { Authorization: string };
@@ -43,7 +44,10 @@ describe('Users (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
   const login = (email: string, password = TEST_PASSWORD) =>
-    http().post('/auth/login').send({ email, password });
+    http()
+      .post('/auth/login')
+      .set('X-Forwarded-For', testClientAddress())
+      .send({ email, password });
   const refreshWith = (refreshToken: string) =>
     http().post('/auth/refresh').set('Cookie', `refresh_token=${refreshToken}`);
 

@@ -15,9 +15,11 @@ x-api-environment: &api-environment
   APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
   JWT_SECRET: ${JWT_SECRET:-}
-  # The web app's /api rewrite reaches the API from another container on this
-  # network (a private address), so its X-Forwarded-For is believed.
-  TRUST_PROXY: loopback, uniquelocal
+  # The web app adds the address that reached it to X-Forwarded-For
+  # (apps/web/src/instrumentation.ts): believe that one hop, and nothing a
+  # client wrote before it. Safe because only the web app and this machine
+  # reach the API. "2" with a reverse proxy in front of the web app.
+  TRUST_PROXY: "1"
   LOG_LEVEL: ${LOG_LEVEL:-info}
 
 services:

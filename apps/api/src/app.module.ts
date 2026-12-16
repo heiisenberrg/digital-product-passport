@@ -49,14 +49,16 @@ import { UsersModule } from './users/users.module.js';
     CachingModule,
     // Request limits, counted in Redis when there is one (shared by every API
     // instance), in memory otherwise. Only routes with a ThrottlerGuard are
-    // limited, each guard by its own throttler: SignInThrottlerGuard (5 a
-    // minute per IP and email) and TrackingThrottlerGuard (60 a minute per IP).
+    // limited, each guard by its own throttlers: SignInThrottlerGuard (5 a
+    // minute per IP and email, and 20 a minute per IP whatever the email) and
+    // TrackingThrottlerGuard (60 a minute per IP).
     ThrottlerModule.forRootAsync({
       imports: [RedisModule],
       inject: [RedisConnection],
       useFactory: (redis: RedisConnection) => ({
         throttlers: [
           { name: 'sign-in', ttl: 60_000, limit: 5 },
+          { name: 'sign-in-address', ttl: 60_000, limit: 20 },
           { name: 'tracking', ttl: 60_000, limit: 60 },
         ],
         storage: redis.client

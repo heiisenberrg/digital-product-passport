@@ -23,7 +23,7 @@ RUN corepack enable
 WORKDIR /repo
 
 FROM base AS deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
 COPY apps/api/package.json apps/api/prisma7.config.ts apps/api/
 # The postinstall step (`prisma generate`) reads the schema.
 COPY apps/api/prisma/schema.prisma apps/api/prisma/
@@ -45,14 +45,17 @@ USER node
 ENTRYPOINT ["dpp-entrypoint"]
 
 FROM base AS prod-deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
 COPY apps/api/package.json apps/api/
 # --ignore-scripts: the only install scripts are Prisma's CLI setup, which the server
 # doesn't use (the compiled Prisma client queries through the pg driver).
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   pnpm install --frozen-lockfile --prod --ignore-scripts --filter api --store-dir /pnpm/store
 
-FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+# Alpine: the server needs no OpenSSL or other system library (Prisma queries
+# through the pg driver). prod-deps installs on Debian, which works because no
+# dependency is a native addon: one that is would need installing on Alpine.
+FROM node:${NODE_VERSION}-alpine AS runtime
 ENV NODE_ENV=production \
   PORT=4000 \
   UPLOADS_DIR=/data/uploads

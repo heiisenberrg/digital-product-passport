@@ -68,7 +68,8 @@ export class AuthController {
     description:
       'Sets the `access_token` and `refresh_token` httpOnly cookies, and returns the access token for API clients. ' +
       'Every failure answers the same 401, whichever of the email or the password was wrong. ' +
-      'Limited to 5 attempts a minute per IP and email (429 after that).',
+      'Limited to 5 attempts a minute per IP and email, and 20 a minute per IP ' +
+      'whatever the email (429 after that).',
   })
   @ApiOkResponse({ standardSchema: signInResponseSchema })
   @ApiErrorResponses(400, 401, 429)

@@ -40,8 +40,10 @@ export function setupSwaggerUi(
   app: INestApplication,
   document: OpenAPIObject,
 ): void {
+  // A token pasted into "Authorize" is forgotten on reload: kept, it would sit
+  // in localStorage on the web app's origin (the docs are also at /api/docs),
+  // where any script on a page could read it.
   SwaggerModule.setup('docs', app, document, {
     customSiteTitle: 'DPP API docs',
-    swaggerOptions: { persistAuthorization: true },
   });
 }

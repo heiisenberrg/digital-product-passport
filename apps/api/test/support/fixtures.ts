@@ -36,6 +36,19 @@ export async function createUser(
   });
 }
 
+let lastClientAddress = Math.floor(Math.random() * 30_000);
+
+/**
+ * A client address of its own, from 198.18.0.0/15 (set aside for tests). A
+ * suite signs in many times a minute; one address would meet the sign-in limit
+ * per address (20 a minute), which is meant for one client trying many emails.
+ */
+export function testClientAddress(): string {
+  lastClientAddress += 1;
+  const n = lastClientAddress % 65_536;
+  return `198.18.${Math.floor(n / 256)}.${n % 256}`;
+}
+
 /**
  * Signs in a new user of `organizationId` through POST /auth/login and returns
  * the header that authenticates their requests.
@@ -49,6 +62,7 @@ export async function bearerFor(
   const user = await createUser(prisma, organizationId, { role });
   const response = await request(app.getHttpServer())
     .post('/auth/login')
+    .set('X-Forwarded-For', testClientAddress())
     .send({ email: user.email, password: TEST_PASSWORD })
     .expect(200);
   const { accessToken } = response.body as { accessToken: string };

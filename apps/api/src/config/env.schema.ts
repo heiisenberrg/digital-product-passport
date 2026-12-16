@@ -40,8 +40,11 @@ export const envSchema = z
       .min(32, 'must be at least 32 characters (openssl rand -base64 32)'),
     /**
      * Which proxies in front of the API to believe about the client's IP
-     * (X-Forwarded-For), in Express "trust proxy" syntax. The web app's /api
-     * rewrite is one: on one machine it is "loopback".
+     * (X-Forwarded-For), in Express "trust proxy" syntax: addresses or a hop
+     * count. The web app is one: it adds the address that reached it to the
+     * header (apps/web/src/instrumentation.ts). "loopback" by default, which
+     * fails safe when the API can be reached directly; 1 where only the web
+     * app reaches it (Docker, CI), 2 with a reverse proxy in front of that.
      */
     TRUST_PROXY: z.string().min(1).default('loopback'),
     /**

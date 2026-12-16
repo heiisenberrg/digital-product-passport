@@ -8,6 +8,7 @@ import {
   createUser,
   setCookie,
   TEST_PASSWORD,
+  testClientAddress,
 } from './support/fixtures.js';
 
 describe('Auth (e2e)', () => {
@@ -25,8 +26,15 @@ describe('Auth (e2e)', () => {
     await app.close();
   });
 
-  const signIn = (email: string, password = TEST_PASSWORD) =>
-    request(app.getHttpServer()).post('/auth/login').send({ email, password });
+  const signIn = (
+    email: string,
+    password = TEST_PASSWORD,
+    address = testClientAddress(),
+  ) =>
+    request(app.getHttpServer())
+      .post('/auth/login')
+      .set('X-Forwarded-For', address)
+      .send({ email, password });
 
   /** Signs a new user in; returns them and the two cookie values. */
   async function signedIn(role: 'ADMIN' | 'EDITOR' = 'EDITOR') {
@@ -121,11 +129,14 @@ describe('Auth (e2e)', () => {
 
     it('allows 5 attempts a minute per email, then answers 429', async () => {
       const user = await createUser(prisma, organization.id);
+      const address = testClientAddress();
       for (let attempt = 0; attempt < 5; attempt++) {
-        await signIn(user.email, 'wrong password').expect(401);
+        await signIn(user.email, 'wrong password', address).expect(401);
       }
 
-      const limited = await signIn(user.email).expect(429);
+      const limited = await signIn(user.email, TEST_PASSWORD, address).expect(
+        429,
+      );
       expect(limited.body).toMatchObject({
         status: 429,
         detail: 'Too many sign-in attempts. Try again in a minute.',
@@ -133,7 +144,29 @@ describe('Auth (e2e)', () => {
 
       // Another account from the same client is not affected.
       const other = await createUser(prisma, organization.id);
-      await signIn(other.email).expect(200);
+      await signIn(other.email, TEST_PASSWORD, address).expect(200);
+    });
+
+    it('allows 20 attempts a minute per address, whatever the email, then answers 429', async () => {
+      const from = (address: string, email: string) =>
+        request(app.getHttpServer())
+          .post('/auth/login')
+          .set('X-Forwarded-For', address)
+          .send({ email, password: 'not the password' });
+      for (let attempt = 0; attempt < 20; attempt++) {
+        await from('203.0.113.60', `nobody-${attempt}@example.test`).expect(
+          401,
+        );
+      }
+
+      const limited = await from(
+        '203.0.113.60',
+        'one-more@example.test',
+      ).expect(429);
+      expect(limited.body).toMatchObject({ status: 429 });
+
+      // Another address is not affected.
+      await from('203.0.113.61', 'one-more@example.test').expect(401);
     });
   });
 

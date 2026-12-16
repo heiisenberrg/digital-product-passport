@@ -6,6 +6,7 @@ import {
   createOrganization,
   createUser,
   TEST_PASSWORD,
+  testClientAddress,
 } from './support/fixtures.js';
 
 type Headers = { Authorization: string };
@@ -58,6 +59,7 @@ describe('Audit log (e2e)', () => {
     const user = await createUser(prisma, organizationId, { role, name });
     const response = await http()
       .post('/auth/login')
+      .set('X-Forwarded-For', testClientAddress())
       .send({ email: user.email, password: TEST_PASSWORD })
       .expect(200);
     const { accessToken } = response.body as { accessToken: string };
