@@ -70,6 +70,10 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **Versions compared in the browser**: the API serves any version as its passport page showed it (`GET /products/{id}/versions/{n}`), and the web app diffs two of them, or one and the preview of the saved changes | The API stays two plain reads of frozen snapshots; the wording of a change ("Elastane added · 2%", a word-level diff of the description) is presentation, tested as a pure function | Another client would have to diff for itself; a compare endpoint can be added if one needs it |
 | **Search in Postgres**: a generated, weighted `tsvector` (name, SKU and serial number above the description) with a GIN index, plus `pg_trgm` for parts of words and codes | No search service to run or keep in sync: "jackets" finds "Jacket" (English stemming), "fjell" finds "Fjellvind" (prefix), "JKT-20" finds a SKU (trigram `ILIKE`). Exact matches rank first, then those that start with the search, then the rest by text rank | No typo tolerance or synonyms; a dedicated engine (OpenSearch, Meilisearch) is the step up if the catalogue outgrows it |
 | **A list's search, filters, order and page live in the URL** (`?q=&status=&page=&rows=`) | A search can be shared, bookmarked and come back to with Back; typing replaces the history entry instead of adding one per word | Those pages read the request, so they render behind a Suspense boundary |
+| **Audit entries written in the change's own transaction** (`recordChange(tx, …)` in each service) | An entry exists exactly when its change does: a refused or failed change records nothing, a saved one can't lose its entry | Each service names its action and fields; a change made outside the services (a SQL fix) goes unrecorded |
+| **The request id and IP reach services through `AsyncLocalStorage`**, set by a global interceptor | Services keep plain signatures; an entry carries the same request id as the server log and the error a person quotes | An implicit context: outside a request (the seed, a script) both are null |
+| **Changes stored as the words people read** (`{field, before, after}`, "62% · Italy · recyclable", "14 Sep 2026") | An entry reads as it did when written, even after a category is renamed or a product deleted; nothing to join or re-derive | Wording is frozen per entry: rephrasing a label later leaves older entries as they were |
+| **Append-only, in the database**: a trigger refuses `UPDATE` and `DELETE` on `audit_logs` | Not even the application, or someone with its SQL access, can rewrite history | A wrong entry is corrected by a later one; purging old entries needs the trigger lifted on purpose |
 | **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
 
 ## 3. Database design
@@ -96,6 +100,8 @@ erDiagram
   products ||--o| passports : "published as"
   passports ||--|{ passport_versions : versions
   passports ||--o{ scan_events : "scanned as"
+  organizations ||--o{ audit_logs : records
+  users ||--o{ audit_logs : "acts in"
 ```
 
 - **Normalized to 3NF.** Countries (ISO 3166-1) and categories are lookup tables;
@@ -105,6 +111,12 @@ erDiagram
 - **Two deliberate exceptions.** `passport_versions.snapshot` copies the published data, so
   a passport is an immutable record (see above). `scan_events.organization_id` repeats the
   passport's organization so organization-wide analytics use one index.
+- **The audit log** (`audit_logs`) names its entity by type, id and name rather than by
+  foreign key, so an entry outlives what it describes; its details and changes are jsonb (an
+  object and an array, by CHECK), and a trigger makes the table append-only. Indexed by
+  `(organization_id, created_at DESC)` for the log and `(entity_type, entity_id, created_at
+  DESC)` for a product's history. The migration backfilled what the existing data already
+  told: each product's creation, each published version and each delete.
 - **Rules in the database, not only in code.** CHECK constraints (hand-written in the
   migrations): material percentage in (0, 100], recycled share 0–100, repairability 0–10,
   certificate expiry ≥ issue date, normalized emails, non-blank names, a withdrawal date and
@@ -153,7 +165,8 @@ erDiagram
   never headers, cookies or bodies.
 - **Visitor data:** scan events keep the IP address, as the brief asks; the public page sets
   no cookies. *Known limit:* per-IP limits rely on `X-Forwarded-For`, and with no reverse proxy
-  in front of the web app a client can choose its own value. In production a proxy (Caddy, a
+  in front of the web app a client can choose its own value, which also goes for the IP address
+  an audit entry records. In production a proxy (Caddy, a
   load balancer) sets it; making this safe without one is part of the hardening phase.
 - **Containers** run as a non-root user; the database and API ports bind to 127.0.0.1.
 
@@ -173,7 +186,7 @@ erDiagram
 
 ## 6. Possible future improvements
 
-- The planned bonus phases still to come: audit logs; Redis caching; drag-and-drop uploads;
+- The planned bonus phases still to come: Redis caching; drag-and-drop uploads;
   PDF export; full automated suites with CI.
 - A real GeoIP database instead of the mock; IP truncation and a retention period for scans.
 - The EU ESPR data model and GS1 Digital Link URIs in the QR codes.

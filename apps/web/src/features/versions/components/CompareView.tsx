@@ -8,7 +8,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
-import { type ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   fileSrc,
   type PassportBrief,
@@ -26,6 +26,11 @@ import {
   PublishDialog,
   type PublishStep,
 } from '@/features/products/components/PublishDialog';
+import {
+  ChangeMark,
+  MARK_SHAPE,
+  MARKS,
+} from '@/components/feedback/ChangeMark';
 import { QrCodeDialog } from '@/features/products/components/QrCodeDialog';
 import { formatDateTime, formatSavedAt } from '@/lib/format/date';
 import { formatNumber } from '@/lib/format/number';
@@ -468,9 +473,9 @@ function ItemList({ items }: { items: ItemChange[] }) {
             </>
           ) : (
             <>
-              <Mark change={item.kind}>
+              <ChangeMark change={item.kind}>
                 {item.name} {item.kind}
-              </Mark>{' '}
+              </ChangeMark>{' '}
               · {item.detail}
             </>
           )}
@@ -490,8 +495,17 @@ function BeforeAfter({
 }) {
   return (
     <>
-      {before === null ? <NotSet /> : <Mark change="removed">{before}</Mark>} →{' '}
-      {after === null ? <NotSet /> : <Mark change="added">{after}</Mark>}
+      {before === null ? (
+        <NotSet />
+      ) : (
+        <ChangeMark change="removed">{before}</ChangeMark>
+      )}{' '}
+      →{' '}
+      {after === null ? (
+        <NotSet />
+      ) : (
+        <ChangeMark change="added">{after}</ChangeMark>
+      )}
     </>
   );
 }
@@ -510,9 +524,9 @@ function Words({ pieces }: { pieces: Piece[] }) {
     piece.change === 'same' ? (
       <span key={place}>{piece.text}</span>
     ) : (
-      <Mark key={place} change={piece.change}>
+      <ChangeMark key={place} change={piece.change}>
         {piece.text}
-      </Mark>
+      </ChangeMark>
     ),
   );
 }
@@ -652,52 +666,6 @@ function Thumb({
           {caption}
         </Box>
       )}
-    </Box>
-  );
-}
-
-const MARK_SHAPE = { borderRadius: '3px', px: 0.5 } as const;
-
-const MARKS = {
-  added: { bgcolor: 'dpp.blueTint', color: 'dpp.blueTintText' },
-  removed: { bgcolor: 'dpp.errorTint', color: 'dpp.errorStrong' },
-} as const;
-
-/** Off screen: what a screen reader says before a marked change. */
-const SPOKEN = {
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  overflow: 'hidden',
-  clipPath: 'inset(50%)',
-  whiteSpace: 'nowrap',
-} as const;
-
-/**
- * Added text (blue) or removed text (red, struck through), as <ins> and
- * <del>, each announced as such: colour alone doesn't say which is which.
- */
-function Mark({
-  change,
-  children,
-}: {
-  change: 'added' | 'removed';
-  children: ReactNode;
-}) {
-  return (
-    <Box
-      component={change === 'added' ? 'ins' : 'del'}
-      sx={{
-        ...MARKS[change],
-        ...MARK_SHAPE,
-        textDecoration: change === 'added' ? 'none' : 'line-through',
-        '&::before': {
-          content: change === 'added' ? '"added: "' : '"removed: "',
-          ...SPOKEN,
-        },
-      }}
-    >
-      {children}
     </Box>
   );
 }

@@ -250,7 +250,12 @@ docker-compose.yml      the full stack, or only the database
   changed between two versions, or between the live one and the saved changes, section by
   section with a word-level diff of the description. Products with saved changes say
   "Published · changes pending" in the list and the editor, and the list counts them
-- [ ] Audit logs
+- [x] Audit logs: every change in the back office (products and each of their sections,
+  publishing, users, passwords, categories, the organization) is recorded with who, when, the
+  fields before and after, the request id and the IP address, in the same transaction as the
+  change. Administrators read it under Organization › Audit log, filtered by person, kind of
+  change and days; the dashboard shows the latest five; each product's editor shows its
+  audit trail and its whole History. Entries can't be changed or deleted, even in SQL
 - [ ] Redis caching
 - [ ] Drag-and-drop uploads
 - [ ] PDF export

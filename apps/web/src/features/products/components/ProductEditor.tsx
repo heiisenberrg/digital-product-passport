@@ -11,6 +11,7 @@ import NextLink from 'next/link';
 import { useParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
+import { AuditTrailCard } from '@/features/audit/components/AuditTrailCard';
 import { ApiError } from '@/lib/api/client';
 import { type Product, useProduct, useReadiness } from '../api';
 import { type EditorSection, ProductEditorHeader } from './ProductEditorHeader';
@@ -80,6 +81,7 @@ function Editor({
               productId={product.id}
               readiness={readiness.data}
             />
+            <AuditTrailCard product={product} />
           </>
         }
       >

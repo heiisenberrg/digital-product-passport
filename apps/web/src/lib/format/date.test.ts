@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dayIn,
   formatAgo,
+  formatDateTimeIn,
+  formatTimeIn,
   formatDay,
   formatDayMonth,
   formatLongDate,
@@ -150,5 +153,27 @@ describe('formatTimeZone', () => {
   it('spells the underscores as spaces', () => {
     expect(formatTimeZone('America/New_York')).toBe('America/New York');
     expect(formatTimeZone('Europe/Rome')).toBe('Europe/Rome');
+  });
+});
+
+describe('times in the organization’s time zone', () => {
+  // 23:30 UTC on 12 December is 00:30 on the 13th in Rome.
+  const late = new Date('2026-12-12T23:30:00Z');
+
+  it('writes the day and time where the organization is', () => {
+    expect(formatDateTimeIn(late, 'Europe/Rome')).toBe('13 Dec 2026, 00:30');
+    expect(formatDateTimeIn(late, 'UTC')).toBe('12 Dec 2026, 23:30');
+    expect(formatTimeIn(late, 'Europe/Rome')).toBe('00:30');
+  });
+
+  it('tells which calendar day a moment falls on there', () => {
+    expect(dayIn(late, 'Europe/Rome')).toBe('2026-12-13');
+    expect(dayIn(late, 'America/New_York')).toBe('2026-12-12');
+  });
+
+  it('writes September as Sep', () => {
+    expect(formatDateTimeIn(new Date('2026-09-14T08:05:00Z'), 'UTC')).toBe(
+      '14 Sep 2026, 08:05',
+    );
   });
 });

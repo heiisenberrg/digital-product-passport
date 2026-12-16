@@ -13,6 +13,8 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
+import { RecentActivity } from '@/features/audit/components/RecentActivity';
+import { useCurrentUser } from '@/features/auth/session';
 import { BarList } from '@/features/analytics/components/BarList';
 import { StatCard } from '@/features/analytics/components/StatCard';
 import { NewProductButton } from '@/features/products/components/NewProductButton';
@@ -40,11 +42,13 @@ const ROW = {
 
 /**
  * Where signing in lands: the catalogue, its passports and their views at a
- * glance, the week's scans, the most viewed products and what needs
- * attention. Before the first product, a way to create it.
+ * glance, the week's scans, the most viewed products, the latest changes
+ * (administrators) and what needs attention. Before the first product, a way
+ * to create it.
  */
 export function DashboardView() {
   const dashboard = useDashboard();
+  const isAdmin = useCurrentUser().data?.role === 'ADMIN';
   const data = dashboard.data;
   const firstRun = data?.products.total === 0;
 
@@ -102,6 +106,7 @@ export function DashboardView() {
             <MostViewed products={data.topProducts} />
           </Box>
           <Box sx={ROW}>
+            {isAdmin && <RecentActivity />}
             <NeedsAttention attention={data.attention} />
           </Box>
         </>

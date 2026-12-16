@@ -134,6 +134,46 @@ export function formatScanTime(date: Date, timeZone: string): string {
   return `${parts.day} ${month}, ${parts.hour}:${parts.minute}`;
 }
 
+/** A moment's calendar day and clock time where `timeZone` is. */
+function zoned(date: Date, timeZone: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    day: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+  };
+}
+
+/** "2026-12-13": the calendar day a moment falls on in `timeZone`. */
+export function dayIn(date: Date, timeZone: string): string {
+  return zoned(date, timeZone).day;
+}
+
+/** "10:39": a moment's time in `timeZone`, 24-hour. */
+export function formatTimeIn(date: Date, timeZone: string): string {
+  return zoned(date, timeZone).time;
+}
+
+/**
+ * "13 Dec 2026, 10:39": a moment in `timeZone` (the organization's), as the
+ * audit log shows it, whatever the browser's time zone is.
+ */
+export function formatDateTimeIn(date: Date, timeZone: string): string {
+  const { day, time } = zoned(date, timeZone);
+  return `${formatDay(day)}, ${time}`;
+}
+
 /**
  * How long ago, roughly: "just now", "3 min ago", "2 h ago", "1 day ago",
  * then the date. `now` is a parameter so tests can fix it.

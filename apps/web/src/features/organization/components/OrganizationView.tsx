@@ -37,6 +37,7 @@ import {
   useUpdateOrganization,
   useUploadLogo,
 } from '../api';
+import { OrganizationTabs } from './OrganizationTabs';
 
 const FIELDS = ['name', 'website', 'brandColor', 'timezone'] as const;
 type Field = (typeof FIELDS)[number];
@@ -77,6 +78,7 @@ export function OrganizationView() {
           )
         }
       />
+      <OrganizationTabs current="profile" />
       {organization.isPending ? (
         <Card
           role="status"
