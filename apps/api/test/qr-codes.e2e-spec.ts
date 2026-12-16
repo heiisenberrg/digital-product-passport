@@ -160,6 +160,16 @@ describe('QR codes (e2e)', () => {
       expect(code.headers['content-type']).toContain('image/svg+xml');
       expect(code.headers['cache-control']).toBe('public, max-age=300');
 
+      // A PNG of the same code, for the passport's PDF.
+      const png = await http()
+        .get(`${record.qrCode}?format=png`)
+        .buffer(true)
+        .expect(200);
+      expect(png.headers['content-type']).toBe('image/png');
+      expect(png.headers['content-disposition']).toBe('inline');
+      expect((png.body as Buffer).readUInt32BE(16)).toBe(1024);
+      await http().get(`${record.qrCode}?format=gif`).expect(400);
+
       // The editor's Preview reads it from the signed-in route.
       const preview = await http()
         .get(`/products/${productId}/preview`)

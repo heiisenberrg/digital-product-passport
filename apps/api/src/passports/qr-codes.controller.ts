@@ -42,6 +42,16 @@ const qrQuerySchema = z
   .meta({ id: 'QrCodeQuery' });
 type QrQuery = z.infer<typeof qrQuerySchema>;
 
+const passportQrQuerySchema = z
+  .object({
+    format: z
+      .enum(['svg', 'png'], 'Choose svg or png.')
+      .default('svg')
+      .describe('SVG for the page; PNG (1024 px square) for documents.'),
+  })
+  .meta({ id: 'PassportQrCodeQuery' });
+type PassportQrQuery = z.infer<typeof passportQrQuerySchema>;
+
 const IMAGE = {
   description: 'The QR code.',
   schema: { type: 'string', format: 'binary' },
@@ -112,14 +122,23 @@ export class QrCodesController {
   @Header('Cache-Control', 'public, max-age=300')
   @ApiOperation({
     summary: 'Get the QR code on a passport page',
-    description: 'An SVG, for "Scan to open this passport".',
+    description:
+      'An SVG, for "Scan to open this passport", or a PNG for documents ' +
+      'that can’t embed SVG, such as the passport’s PDF.',
   })
-  @ApiProduces('image/svg+xml')
+  @ApiProduces('image/svg+xml', 'image/png')
+  @ApiQuery({
+    name: 'format',
+    required: false,
+    enum: ['svg', 'png'],
+    description: 'Default svg. PNG is 1024 px square.',
+  })
   @ApiOkResponse(IMAGE)
   @ApiErrorResponses(400, 404, 410)
   async passport(
     @Param('publicId', { schema: publicId }) id: string,
+    @Query({ schema: passportQrQuerySchema }) query: PassportQrQuery,
   ): Promise<StreamableFile> {
-    return send(await this.qrCodes.forPassport(id), false);
+    return send(await this.qrCodes.forPassport(id, query.format), false);
   }
 }

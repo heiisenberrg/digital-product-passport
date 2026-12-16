@@ -68,8 +68,14 @@ export class QrCodesService {
     );
   }
 
-  /** The code on the public page itself: 404 for an unknown passport, 410 once withdrawn. */
-  async forPassport(publicId: string): Promise<QrFile> {
+  /**
+   * The code on the public page itself, or in its PDF: 404 for an unknown
+   * passport, 410 once withdrawn.
+   */
+  async forPassport(
+    publicId: string,
+    format: QrFormat = 'svg',
+  ): Promise<QrFile> {
     const passport = await this.prisma.passport.findUnique({
       where: { publicId },
       select: { status: true, currentVersionId: true },
@@ -78,7 +84,7 @@ export class QrCodesService {
     if (passport.status === 'WITHDRAWN') {
       throw new GoneError('This passport was withdrawn.');
     }
-    return this.render(publicId, 'svg', false, 'passport');
+    return this.render(publicId, format, false, 'passport');
   }
 
   private async render(

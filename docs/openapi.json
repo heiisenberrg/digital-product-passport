@@ -1834,7 +1834,7 @@
     },
     "/passport/{publicId}/qr": {
       "get": {
-        "description": "An SVG, for \"Scan to open this passport\".",
+        "description": "An SVG, for \"Scan to open this passport\", or a PNG for documents that can’t embed SVG, such as the passport’s PDF.",
         "operationId": "QrCodes_passport",
         "parameters": [
           {
@@ -1846,6 +1846,19 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "format",
+            "required": false,
+            "in": "query",
+            "description": "Default svg. PNG is 1024 px square.",
+            "schema": {
+              "enum": [
+                "svg",
+                "png"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1853,6 +1866,12 @@
             "description": "The QR code.",
             "content": {
               "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -1867,6 +1886,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
               }
             }
           },
@@ -1877,6 +1901,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
               }
             }
           },
@@ -1884,6 +1913,11 @@
             "description": "Gone: it existed but was withdrawn.",
             "content": {
               "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -6130,6 +6164,20 @@
           "download": {
             "description": "True to save it as a file named after the SKU, with the standard print margin; false to show it on screen.",
             "type": "string"
+          }
+        }
+      },
+      "PassportQrCodeQuery": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "default": "svg",
+            "description": "SVG for the page; PNG (1024 px square) for documents.",
+            "type": "string",
+            "enum": [
+              "svg",
+              "png"
+            ]
           }
         }
       },
