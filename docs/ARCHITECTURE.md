@@ -87,6 +87,12 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **One upload at a time, each one cancellable** | Progress is easy to follow, the API checks the gallery limit (12) at each file, and a cancelled file never half-lands: the request is aborted and nothing is saved | Several images take a little longer than in parallel |
 | **Files checked in the browser with the API's rules, and again by the API** | A wrong type or a file too large is refused at once, before a byte is sent; the API still sniffs each file's bytes, so a renamed file is refused all the same, in the same words | The limits live in two places (`apps/web/src/lib/files/file-rules.ts` and the API's `files/uploads.ts`) |
 | **A request the client abandoned is logged, not answered** | A cancelled upload makes the stream fail; the error filter sees the closed socket and writes one info line instead of an error with a stack | An error that happens after the client left is logged as info too |
+| **The PDF is drawn by the web app, from the public passport** | A Next route handler (`/passport/{id}/pdf`) renders the public passport with `@react-pdf/renderer`, so the PDF can't show anything the page doesn't. It is made from the live version each time it's asked for (`no-store`), so it always matches the link | About half a second of the web server's CPU per PDF, on a public route |
+| **The public QR code also comes as a PNG** | react-pdf can't embed an SVG file; `GET /passport/{id}/qr?format=png` gives a 1024 px PNG from the same generator, so the PDF's code is the page's code | One more format on a public endpoint |
+| **sharp converts the cover and the logo** | react-pdf reads only JPEG and PNG, and covers may be WebP. The cover becomes a JPEG of at most 1200 px, on white and turned upright; the logo a PNG of at most 600 × 160 that keeps its transparency. A PDF stays around 80 KB | A native dependency; Next already ships the same version |
+| **IBM Plex fonts committed in the repo, with their licence (OFL)** | The PDF reads the font files from disk. The `@ibm/plex-*` npm packages run an IBM telemetry script on install; the three WOFF files (240 KB) have the full glyph sets, ₂ included, and `next.config.ts` traces them into the standalone build | Updating the fonts is a manual copy |
+| **react-pdf's quirks worked around in `PassportPdf.tsx`** | In 4.9 a line height on the page, or on a fixed element, stops the header and footer from being drawn, so each block sets its own. A newline inside a text pulls in a Helvetica fallback, so an ID or a link wrapped in the passport box is a text per line. Hyphenation is off | To recheck at each react-pdf upgrade; tests check the page count, A4 and that only the embedded fonts are used |
+| **The PDF button fetches the file, then saves it** | A plain link shows nothing while the PDF is made, and an error page if it fails. Fetched as a blob, the button can say "Preparing PDF…", a toast can offer Try again, and the file keeps the name the server gives it (`{SKU}-passport.pdf`) | The PDF is held in the browser's memory for a moment |
 | **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
 
 ## 3. Database design
@@ -198,10 +204,12 @@ erDiagram
   scans never slows the redirect.
 - **Files**: the storage interface already supports S3; with object storage and a CDN, the
   API stops serving file bytes.
+- **PDFs**: each is drawn on request, about half a second of CPU on the web server. Next
+  step: keep each version's PDF once drawn (a version never changes), in object storage.
 
 ## 6. Possible future improvements
 
-- The planned bonus phases still to come: PDF export; full automated suites with CI.
+- The planned bonus phase still to come: full automated suites with CI.
 - A real GeoIP database instead of the mock; IP truncation and a retention period for scans.
 - The EU ESPR data model and GS1 Digital Link URIs in the QR codes.
 - The public page in the visitor's language.

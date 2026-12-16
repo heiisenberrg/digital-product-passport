@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   // The workspace root: the standalone build traces dependencies from there (pnpm
   // keeps them in the root node_modules).
   outputFileTracingRoot: join(__dirname, '../..'),
+  // The passport PDF reads its fonts from disk (render-passport-pdf.tsx).
+  outputFileTracingIncludes: {
+    '/passport/[publicId]/pdf': ['./src/features/passports/pdf/fonts/*'],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   // Don't advertise the framework in every response.

@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import type { components } from '@/lib/api/schema';
 import { formatDay, formatLongDay } from '@/lib/format/date';
 import { formatFileSize, formatNumber } from '@/lib/format/number';
+import { PdfButton } from './PdfButton';
 
 export type PublicPassport = components['schemas']['PublicPassport'];
 type PassportOrganization = components['schemas']['PassportOrganization'];
@@ -33,8 +34,16 @@ const src = (url: string) => `/api${url}`;
  * The layout adapts to the space it's given (wrapping rows and auto-fit
  * grids, no media queries), so the preview's 390px frame shows the phone
  * layout. Optional parts with nothing in them are left out, with their links.
+ * `exportPdf` adds the header's PDF button: only on the public page, which
+ * shows the live version the PDF is made from.
  */
-export function PassportView({ passport }: { passport: PublicPassport }) {
+export function PassportView({
+  passport,
+  exportPdf = false,
+}: {
+  passport: PublicPassport;
+  exportPdf?: boolean;
+}) {
   const { organization, product, preview } = passport;
   const accent = validHex(organization.brandColor) ?? DEFAULT_ACCENT;
   const failed =
@@ -68,7 +77,10 @@ export function PassportView({ passport }: { passport: PublicPassport }) {
         color: 'text.primary',
       }}
     >
-      <PassportHeader organization={organization} />
+      <PassportHeader
+        organization={organization}
+        pdfOf={exportPdf ? passport.passport?.publicId : undefined}
+      />
       <Box
         component="main"
         sx={{
@@ -391,12 +403,16 @@ function Section({
 
 /**
  * The issuer's logo (or its name) and "Digital Product Passport". Without an
- * organization (a passport that doesn't exist), only the latter.
+ * organization (a passport that doesn't exist), only the latter. With
+ * `pdfOf`, the passport's PDF button sits at the other end.
  */
 export function PassportHeader({
   organization,
+  pdfOf,
 }: {
   organization: PassportOrganization | null;
+  /** The public ID of the live passport whose PDF to offer. */
+  pdfOf?: string;
 }) {
   return (
     <Box
@@ -454,6 +470,17 @@ export function PassportHeader({
         <Box component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>
           Digital Product Passport
         </Box>
+        {pdfOf && (
+          <Box sx={{ ml: 'auto', display: 'flex' }}>
+            <PdfButton
+              publicId={pdfOf}
+              icon={<DownloadOutlined />}
+              sx={{ px: 3.5, fontWeight: 600, bgcolor: 'background.paper' }}
+            >
+              PDF
+            </PdfButton>
+          </Box>
+        )}
       </Box>
     </Box>
   );

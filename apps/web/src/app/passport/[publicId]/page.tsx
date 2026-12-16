@@ -94,7 +94,7 @@ async function Passport({
   return (
     <>
       <ViewBeacon publicId={publicId} />
-      <PassportView passport={lookup.passport} />
+      <PassportView passport={lookup.passport} exportPdf />
     </>
   );
 }

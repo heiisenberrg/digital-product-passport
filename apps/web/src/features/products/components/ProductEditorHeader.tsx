@@ -1,5 +1,6 @@
 'use client';
 
+import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import MoreHorizOutlined from '@mui/icons-material/MoreHorizOutlined';
@@ -18,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { useCurrentUser } from '@/features/auth/session';
+import { PdfButton } from '@/features/passports/components/PdfButton';
 import { VersionHistoryDrawer } from '@/features/versions/components/VersionHistoryDrawer';
 import type { PassportBrief, Product, PublishReadiness } from '../api';
 import { thingsNeeded } from '../readiness';
@@ -194,7 +196,8 @@ const TAB = {
 
 /**
  * "3 things needed to publish" (when it can't be yet), Version history (once
- * published), Open passport, and Publish v{next}, which always names the
+ * published), Export PDF (while the passport is live), Open passport, and
+ * Publish v{next}, which always names the
  * version it will create. Publish stays enabled while something is missing: it
  * opens the list of what is. Administrators also get More actions on a
  * published product: Version history, Unpublish and Delete product.
@@ -265,6 +268,15 @@ function EditorActions({
         >
           Version history
         </Button>
+      )}
+      {live && (
+        <PdfButton
+          publicId={live.publicId}
+          icon={<DescriptionOutlined />}
+          sx={{ fontWeight: 600 }}
+        >
+          Export PDF
+        </PdfButton>
       )}
       {live ? (
         <Button

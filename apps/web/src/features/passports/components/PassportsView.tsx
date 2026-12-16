@@ -1,6 +1,7 @@
 'use client';
 
 import ContactPageOutlined from '@mui/icons-material/ContactPageOutlined';
+import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
 import RestoreOutlined from '@mui/icons-material/RestoreOutlined';
@@ -55,6 +56,7 @@ import {
   readPassportList,
   writePassportList,
 } from '../list-params';
+import { PdfButton } from './PdfButton';
 
 type Tab = 'ALL' | PassportStatus;
 
@@ -602,8 +604,8 @@ function PassportRow({
 }
 
 /**
- * Beside the table: the selected passport's code, link and downloads, and
- * Unpublish for administrators while it is active.
+ * Beside the table: the selected passport's code, link and downloads (its
+ * PDF while it is active), and Unpublish for administrators while it is.
  */
 function SelectedPassport({
   id,
@@ -685,6 +687,11 @@ function SelectedPassport({
           Download SVG
         </Button>
       </Box>
+      {item.status === 'ACTIVE' && (
+        <PdfButton publicId={item.publicId} icon={<DescriptionOutlined />}>
+          Export PDF
+        </PdfButton>
+      )}
       {onUnpublish && (
         <Button variant="outlined" color="inherit" onClick={onUnpublish}>
           Unpublish

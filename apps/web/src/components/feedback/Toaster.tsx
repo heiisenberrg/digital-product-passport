@@ -21,7 +21,8 @@ import { CopyButton } from './CopyButton';
 
 type ToastContent =
   | { kind: 'success'; message: string }
-  | { kind: 'error'; title: string; reference?: string };
+  | { kind: 'error'; title: string; reference?: string }
+  | { kind: 'retry'; message: string; onRetry: () => void };
 type Toast = ToastContent & { id: number };
 
 interface ToastApi {
@@ -33,6 +34,11 @@ interface ToastApi {
    * record shows the API's own sentence; anything else says to try again.
    */
   error(cause: unknown, title?: string): void;
+  /**
+   * A failure worth another go, with Try again: "Couldn’t create the PDF.
+   * Try again." Dark like a success, and stays until used or dismissed.
+   */
+  retry(message: string, onRetry: () => void): void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -80,6 +86,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               ? cause.body.requestId
               : undefined,
         }),
+      retry: (message, onRetry) => push({ kind: 'retry', message, onRetry }),
     };
   }, []);
 
@@ -102,6 +109,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) =>
           toast.kind === 'success' ? (
             <SuccessToast key={toast.id} toast={toast} onDismiss={dismiss} />
+          ) : toast.kind === 'retry' ? (
+            <RetryToast key={toast.id} toast={toast} onDismiss={dismiss} />
           ) : (
             <ErrorToast key={toast.id} toast={toast} onDismiss={dismiss} />
           ),
@@ -150,6 +159,79 @@ function SuccessToast({
     >
       <CheckOutlined sx={{ fontSize: 18 }} />
       <Box sx={{ flex: 1, minWidth: 0 }}>{toast.message}</Box>
+      <IconButton
+        aria-label="Dismiss"
+        onClick={() => onDismiss(toast.id)}
+        sx={{
+          ...DISMISS,
+          color: 'inherit',
+          '& .MuiSvgIcon-root': { fontSize: 20 },
+          '&:hover': { bgcolor: 'transparent', color: 'inherit', opacity: 0.8 },
+        }}
+      >
+        <CloseOutlined />
+      </IconButton>
+    </Box>
+  );
+}
+
+/** The design's error toast with Try again: dark, a red mark, the action inline. */
+function RetryToast({
+  toast,
+  onDismiss,
+}: {
+  toast: Extract<Toast, { kind: 'retry' }>;
+  onDismiss: (id: number) => void;
+}) {
+  return (
+    <Box
+      role="alert"
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 3,
+        py: 2,
+        pl: 4,
+        pr: 2,
+        borderRadius: '10px',
+        bgcolor: 'inverse.main',
+        color: 'inverse.contrastText',
+        fontSize: 14,
+        fontWeight: 500,
+      }}
+    >
+      <ErrorOutlineOutlined
+        aria-hidden
+        sx={{ fontSize: 16, color: 'dpp.chartHighlight' }}
+      />
+      <Box sx={{ flex: 1, minWidth: 0 }}>{toast.message}</Box>
+      <Box
+        component="button"
+        type="button"
+        onClick={() => {
+          onDismiss(toast.id);
+          toast.onRetry();
+        }}
+        sx={{
+          flex: 'none',
+          height: 36,
+          px: 3,
+          borderRadius: '8px',
+          // From the text colour, so it shows on the dark toast and the light one.
+          border: '1px solid color-mix(in srgb, currentColor 30%, transparent)',
+          bgcolor: 'transparent',
+          color: 'inherit',
+          font: 'inherit',
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: 'pointer',
+          '&:hover': {
+            bgcolor: 'color-mix(in srgb, currentColor 10%, transparent)',
+          },
+        }}
+      >
+        Try again
+      </Box>
       <IconButton
         aria-label="Dismiss"
         onClick={() => onDismiss(toast.id)}

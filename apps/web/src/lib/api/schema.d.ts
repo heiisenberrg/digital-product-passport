@@ -430,7 +430,7 @@ export interface paths {
         };
         /**
          * Get the QR code on a passport page
-         * @description An SVG, for "Scan to open this passport".
+         * @description An SVG, for "Scan to open this passport", or a PNG for documents that can’t embed SVG, such as the passport’s PDF.
          */
         get: operations["QrCodes_passport"];
         put?: never;
@@ -1354,6 +1354,14 @@ export interface components {
             format: "svg" | "png";
             /** @description True to save it as a file named after the SKU, with the standard print margin; false to show it on screen. */
             download?: string;
+        };
+        PassportQrCodeQuery: {
+            /**
+             * @description SVG for the page; PNG (1024 px square) for documents.
+             * @default svg
+             * @enum {string}
+             */
+            format: "svg" | "png";
         };
         PassportListQuery: {
             /** @description Words to find, each in the product’s name, SKU or serial number (as for GET /products), or text in the passport ID ("3f2a9c1e"). */
@@ -3515,7 +3523,10 @@ export interface operations {
     };
     QrCodes_passport: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Default svg. PNG is 1024 px square. */
+                format?: "svg" | "png";
+            };
             header?: never;
             path: {
                 publicId: string;
@@ -3531,6 +3542,7 @@ export interface operations {
                 };
                 content: {
                     "image/svg+xml": string;
+                    "image/png": string;
                 };
             };
             /** @description Invalid input: `errors` lists each field at fault. */
@@ -3540,6 +3552,7 @@ export interface operations {
                 };
                 content: {
                     "image/svg+xml": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not found (or it belongs to another organization). */
@@ -3549,6 +3562,7 @@ export interface operations {
                 };
                 content: {
                     "image/svg+xml": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Gone: it existed but was withdrawn. */
@@ -3558,6 +3572,7 @@ export interface operations {
                 };
                 content: {
                     "image/svg+xml": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
                 };
             };
         };

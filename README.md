@@ -276,7 +276,12 @@ docker-compose.yml      the full stack, or only the database
   before a byte is sent, and the API still checks their bytes. The gallery is reordered by
   dragging, or with the keyboard (Space to pick up, arrows to move), each step announced to
   screen readers
-- [ ] PDF export
+- [x] PDF export: a passport downloads as an A4 PDF from its public page, the editor's
+  header and the Passports page: the organization's logo, the product, its cover, the QR
+  code, materials, sustainability figures, certifications and documents, with page numbers
+  and the version it was made from. It's made from the published version each time it's
+  asked for, so it always matches the passport's link. The button says when the PDF is being
+  prepared, and offers Try again if it fails
 - [ ] Automated test suites and CI
 
 ---
