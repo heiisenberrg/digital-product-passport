@@ -13,7 +13,7 @@ import { ErrorResponseFilter } from './error-response.filter.js';
 import { RequestValidationException } from './request-validation.exception.js';
 
 /** A fake HTTP context: records what the filter sends. */
-function httpHost() {
+function httpHost({ clientGone = false } = {}) {
   const sent: { status?: number; type?: string; body?: unknown } = {};
   const response = {
     headersSent: false,
@@ -34,6 +34,7 @@ function httpHost() {
     id: 'req-1',
     originalUrl: '/products/42?x=1',
     url: '/products/42',
+    socket: { destroyed: clientGone },
   };
   const host = {
     getType: () => 'http',
@@ -192,6 +193,25 @@ describe('ErrorResponseFilter', () => {
 
     expect(sent.status).toBe(status);
     expect(sent.body).toMatchObject({ type });
+  });
+
+  it('neither answers nor logs an error when the client has hung up', () => {
+    const { host, sent } = httpHost({ clientGone: true });
+    const logger = (
+      filter as unknown as { logger: { error: () => void; log: () => void } }
+    ).logger;
+    const error = vi.spyOn(logger, 'error');
+    const log = vi.spyOn(logger, 'log').mockImplementation(() => undefined);
+    error.mockClear();
+
+    // What multer throws when an upload is cancelled.
+    filter.catch(new Error('Request aborted'), host);
+
+    expect(sent.status).toBeUndefined();
+    expect(error).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      'The client closed the connection before the answer (Request aborted).',
+    );
   });
 
   it('hides the details of unexpected errors behind a 500', () => {

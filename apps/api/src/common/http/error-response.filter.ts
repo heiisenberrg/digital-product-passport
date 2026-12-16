@@ -82,6 +82,15 @@ export class ErrorResponseFilter implements ExceptionFilter {
     const request = http.getRequest<Request & { id?: unknown }>();
     const response = http.getResponse<Response>();
 
+    // The client hung up mid-request (a cancelled upload, a closed tab): there
+    // is no one to answer, and it isn't a fault of ours to log as one.
+    if (request.socket?.destroyed) {
+      this.logger.log(
+        `The client closed the connection before the answer (${errorMessage(exception)}).`,
+      );
+      return;
+    }
+
     const error = this.toErrorParts(exception);
     if (error.status >= 500) {
       this.logger.error(exception);
@@ -191,4 +200,8 @@ function fromPrismaError(
     default:
       return undefined;
   }
+}
+
+function errorMessage(exception: unknown): string {
+  return exception instanceof Error ? exception.message : String(exception);
 }
