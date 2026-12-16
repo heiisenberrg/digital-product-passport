@@ -120,7 +120,7 @@ export const passportBriefSchema = z
       }),
     status: z
       .enum(['ACTIVE', 'WITHDRAWN'])
-      .describe('WITHDRAWN once the product is deleted.')
+      .describe('WITHDRAWN once the product is deleted or unpublished.')
       .meta({ id: 'PassportStatus' }),
     version: z
       .number()
@@ -164,6 +164,10 @@ export const productSummarySchema = z
       )
       .meta({ example: 1284 }),
     updatedAt: z.iso.datetime(),
+    deletedAt: z.iso
+      .datetime()
+      .nullable()
+      .describe('When it was deleted; null for a live product.'),
   })
   .meta({ id: 'ProductSummary' });
 export type ProductSummary = z.infer<typeof productSummarySchema>;
@@ -214,6 +218,14 @@ export const productListQuerySchema = z
       .describe(
         'Default: desc for relevance, updatedAt and views; asc for name, sku and status.',
       ),
+    deleted: z
+      .enum(['only'], 'Use deleted=only, or leave it out.')
+      .optional()
+      .describe(
+        'only: the deleted products instead of the live ones, most recently ' +
+          'deleted first unless a search or sort says otherwise. ' +
+          'Administrators only (403).',
+      ),
     ...pageQueryShape,
   })
   .meta({ id: 'ProductListQuery' });
@@ -222,9 +234,20 @@ export type ProductListQuery = z.infer<typeof productListQuerySchema>;
 /** The whole catalogue, whatever the search and filters: the page's subtitle. */
 export const productCountsSchema = z
   .object({
-    all: z.number().int().min(0).meta({ example: 12 }),
+    all: z
+      .number()
+      .int()
+      .min(0)
+      .describe('Live products: published plus draft.')
+      .meta({ example: 12 }),
     published: z.number().int().min(0).meta({ example: 8 }),
     draft: z.number().int().min(0).meta({ example: 4 }),
+    deleted: z
+      .number()
+      .int()
+      .min(0)
+      .describe('Deleted products, which an administrator can restore.')
+      .meta({ example: 2 }),
   })
   .meta({ id: 'ProductCounts' });
 

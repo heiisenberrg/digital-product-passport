@@ -217,7 +217,9 @@ export const passportListItemSchema = passportBriefSchema
         reason: z
           .enum(['PRODUCT_DELETED', 'UNPUBLISHED'])
           .describe(
-            'PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing.',
+            'PRODUCT_DELETED: the product was deleted (restoring it makes the ' +
+              'passport active again). UNPUBLISHED: an administrator took it ' +
+              'offline (publishing again makes it active).',
           )
           .meta({ id: 'WithdrawalReason' }),
         at: z.iso.datetime(),
@@ -229,6 +231,10 @@ export const passportListItemSchema = passportBriefSchema
         id: z.uuid(),
         name: z.string().meta({ example: 'Arctic Trail Shell Jacket' }),
         sku: z.string().meta({ example: 'NVK-JKT-2041' }),
+        deletedAt: z.iso
+          .datetime()
+          .nullable()
+          .describe('When it was deleted; null while it is live.'),
       })
       .describe(
         'The product as it is now (deleted ones included), which may differ ' +

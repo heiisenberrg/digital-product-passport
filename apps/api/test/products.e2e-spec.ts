@@ -6,9 +6,9 @@ import { bearerFor, createOrganization } from './support/fixtures.js';
 
 type Headers = { Authorization: string };
 type ListBody = {
-  data: { id: string; name: string }[];
+  data: { id: string; name: string; deletedAt: string | null }[];
   meta: { page: number; pageSize: number; total: number; totalPages: number };
-  counts: { all: number; published: number; draft: number };
+  counts: { all: number; published: number; draft: number; deleted: number };
 };
 
 describe('Products (e2e)', () => {
@@ -67,6 +67,20 @@ describe('Products (e2e)', () => {
     return response.body as { id: string; updatedAt: string };
   }
 
+  /** One page of the list, for these query parameters. */
+  async function listed(
+    auth: Headers,
+    query: Record<string, string>,
+  ): Promise<ListBody> {
+    const response = await http()
+      .get('/products')
+      .query(query)
+      .set(auth)
+      .expect(200);
+    return response.body as ListBody;
+  }
+  const namesOf = (body: ListBody) => body.data.map((product) => product.name);
+
   describe('POST /products', () => {
     it('saves a draft and says where it lives', async () => {
       const { editor, apparel } = await organizationWithPeople();
@@ -102,6 +116,7 @@ describe('Products (e2e)', () => {
         productionDate: '2026-09-14',
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
+        deletedAt: null,
       });
     });
 
@@ -259,27 +274,13 @@ describe('Products (e2e)', () => {
         passport: null,
         views: 0,
         updatedAt: expect.any(String),
+        deletedAt: null,
       });
     });
 
     it('needs a signed-in user', async () => {
       await http().get('/products').expect(401);
     });
-
-    /** One page of the list, for these query parameters. */
-    async function listed(
-      auth: Headers,
-      query: Record<string, string>,
-    ): Promise<ListBody> {
-      const response = await http()
-        .get('/products')
-        .query(query)
-        .set(auth)
-        .expect(200);
-      return response.body as ListBody;
-    }
-    const namesOf = (body: ListBody) =>
-      body.data.map((product) => product.name);
 
     it('pages the list, with the matches’ total and the whole catalogue’s counts', async () => {
       const { editor, apparel } = await organizationWithPeople();
@@ -300,7 +301,12 @@ describe('Products (e2e)', () => {
         total: 3,
         totalPages: 2,
       });
-      expect(first.counts).toEqual({ all: 3, published: 0, draft: 3 });
+      expect(first.counts).toEqual({
+        all: 3,
+        published: 0,
+        draft: 3,
+        deleted: 0,
+      });
       const second = await listed(editor, {
         sort: 'name',
         pageSize: '2',
@@ -314,7 +320,12 @@ describe('Products (e2e)', () => {
       const searched = await listed(editor, { q: 'product b' });
       expect(namesOf(searched)).toEqual(['Product B']);
       expect(searched.meta).toMatchObject({ total: 1, totalPages: 1 });
-      expect(searched.counts).toEqual({ all: 3, published: 0, draft: 3 });
+      expect(searched.counts).toEqual({
+        all: 3,
+        published: 0,
+        draft: 3,
+        deleted: 0,
+      });
     });
 
     it('finds whole words, the start of one, and any part of a name, SKU or serial number', async () => {
@@ -426,7 +437,12 @@ describe('Products (e2e)', () => {
         await names({ originCountry: 'PT', categoryId: apparel.id }),
       ).toEqual(['Jacket']);
       const filtered = await listed(editor, { status: 'DRAFT' });
-      expect(filtered.counts).toEqual({ all: 3, published: 1, draft: 2 });
+      expect(filtered.counts).toEqual({
+        all: 3,
+        published: 1,
+        draft: 2,
+        deleted: 0,
+      });
     });
 
     it('sorts by name, SKU, status or views, either way', async () => {
@@ -637,7 +653,7 @@ describe('Products (e2e)', () => {
       expect(list.body).toEqual({
         data: [],
         meta: { page: 1, pageSize: 25, total: 0, totalPages: 0 },
-        counts: { all: 0, published: 0, draft: 0 },
+        counts: { all: 0, published: 0, draft: 0, deleted: 1 },
       });
       await createProduct(editor, body);
     });
@@ -656,6 +672,148 @@ describe('Products (e2e)', () => {
         .delete(`/products/${product.id}`)
         .set(elsewhere.admin)
         .expect(404);
+    });
+  });
+
+  describe('deleted products', () => {
+    /** An organization with three drafts, two of them deleted (Boot first). */
+    async function withDeleted() {
+      const org = await organizationWithPeople();
+      const base = { categoryId: org.apparel.id, serialNumber: 'S-1' };
+      const jacket = await createProduct(org.editor, {
+        ...base,
+        name: 'Jacket',
+        sku: 'J',
+      });
+      const boot = await createProduct(org.editor, {
+        ...base,
+        name: 'Boot',
+        sku: 'B',
+      });
+      const glove = await createProduct(org.editor, {
+        ...base,
+        name: 'Glove',
+        sku: 'G',
+      });
+      for (const product of [boot, glove]) {
+        await http()
+          .delete(`/products/${product.id}`)
+          .set(org.admin)
+          .expect(204);
+      }
+      return { ...org, jacket, boot, glove };
+    }
+
+    const restore = (auth: Headers, id: string) =>
+      http().post(`/products/${id}/restore`).set(auth);
+
+    it('are listed for administrators with deleted=only, most recently deleted first', async () => {
+      const { admin, editor, boot, glove } = await withDeleted();
+
+      const deleted = await listed(admin, { deleted: 'only' });
+      expect(namesOf(deleted)).toEqual(['Glove', 'Boot']);
+      expect(deleted.data.map((product) => product.id)).toEqual([
+        glove.id,
+        boot.id,
+      ]);
+      expect(Date.parse(deleted.data[0].deletedAt ?? '')).toBeGreaterThan(0);
+      expect(deleted.meta.total).toBe(2);
+      expect(deleted.counts).toEqual({
+        all: 1,
+        published: 0,
+        draft: 1,
+        deleted: 2,
+      });
+      // Searched and sorted like the live list.
+      expect(
+        namesOf(await listed(admin, { deleted: 'only', q: 'boo' })),
+      ).toEqual(['Boot']);
+      expect(
+        namesOf(await listed(admin, { deleted: 'only', sort: 'name' })),
+      ).toEqual(['Boot', 'Glove']);
+      // The live list leaves them out.
+      expect(namesOf(await listed(admin, {}))).toEqual(['Jacket']);
+
+      const refused = await http()
+        .get('/products')
+        .query({ deleted: 'only' })
+        .set(editor)
+        .expect(403);
+      expect(refused.body).toMatchObject({
+        status: 403,
+        detail: 'Only administrators see deleted products.',
+      });
+      await http()
+        .get('/products')
+        .query({ deleted: 'yes' })
+        .set(admin)
+        .expect(400);
+    });
+
+    it('can be restored by an administrator, as they were', async () => {
+      const { admin, editor, boot } = await withDeleted();
+
+      const refused = await restore(editor, boot.id).expect(403);
+      expect(refused.body).toMatchObject({ status: 403 });
+
+      const restored = await restore(admin, boot.id).expect(200);
+      expect(restored.body).toMatchObject({
+        id: boot.id,
+        name: 'Boot',
+        status: 'DRAFT',
+        passport: null,
+        deletedAt: null,
+      });
+      await http().get(`/products/${boot.id}`).set(editor).expect(200);
+      expect(namesOf(await listed(admin, { deleted: 'only' }))).toEqual([
+        'Glove',
+      ]);
+
+      // Restoring a live product says so.
+      const again = await restore(admin, boot.id).expect(409);
+      expect(again.body).toMatchObject({
+        type: 'urn:dpp:error:conflict',
+        detail: 'This product isn’t deleted.',
+      });
+    });
+
+    it('can’t be restored while a live product has its SKU and serial number', async () => {
+      const { admin, editor, apparel, boot } = await withDeleted();
+      // Taken again, in another case, after the delete freed it.
+      const taker = await createProduct(editor, {
+        categoryId: apparel.id,
+        name: 'New boot',
+        sku: 'b',
+        serialNumber: 's-1',
+      });
+
+      const blocked = await restore(admin, boot.id).expect(409);
+      expect(blocked.body).toMatchObject({
+        status: 409,
+        type: 'urn:dpp:error:duplicate',
+        detail:
+          'Another product now uses this SKU and serial number. Change that product first.',
+      });
+      await http().get(`/products/${boot.id}`).set(admin).expect(404);
+
+      // Once that product moves to another serial number, the restore goes through.
+      await http()
+        .patch(`/products/${taker.id}`)
+        .set(editor)
+        .send({ serialNumber: 'S-2' })
+        .expect(200);
+      await restore(admin, boot.id).expect(200);
+    });
+
+    it('is not found for another organization, and 400 for a malformed id', async () => {
+      const { boot } = await withDeleted();
+      const elsewhere = await organizationWithPeople();
+
+      await restore(elsewhere.admin, boot.id).expect(404);
+      await restore(elsewhere.admin, 'not-a-uuid').expect(400);
+      await http().post(`/products/${boot.id}/restore`).expect(401);
+      const list = await listed(elsewhere.admin, { deleted: 'only' });
+      expect(list.data).toEqual([]);
     });
   });
 });

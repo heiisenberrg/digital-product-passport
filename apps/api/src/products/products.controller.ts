@@ -25,9 +25,10 @@ import {
 import type { Response } from 'express';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/authenticated-user.js';
+import { ForbiddenError } from '../common/errors/domain-errors.js';
 import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
 import { ApiQueryParams } from '../common/openapi/api-query-params.decorator.js';
-import { ProductPolicy } from './product.policy.js';
+import { isAdmin, ProductPolicy } from './product.policy.js';
 import {
   type CreateProductBody,
   createProductBodySchema,
@@ -59,15 +60,19 @@ export class ProductsController {
       'One page of the organization’s products, deleted ones left out: searched ' +
       '(q), filtered by status, category and country of origin, and sorted. ' +
       'meta.total counts the matches on all pages; counts covers the whole ' +
-      'catalogue, whatever the search and filters.',
+      'catalogue, whatever the search and filters. With deleted=only, the ' +
+      'deleted products instead (administrators only, 403 otherwise).',
   })
   @ApiQueryParams(productListQuerySchema)
   @ApiOkResponse({ standardSchema: productListSchema })
-  @ApiErrorResponses(400, 401)
+  @ApiErrorResponses(400, 401, 403)
   async list(
     @CurrentUser() user: AuthUser,
     @Query({ schema: productListQuerySchema }) query: ProductListQuery,
   ): Promise<ProductList> {
+    if (query.deleted && !isAdmin(user)) {
+      throw new ForbiddenError('Only administrators see deleted products.');
+    }
     return this.products.list(user.organizationId, query);
   }
 
@@ -144,5 +149,25 @@ export class ProductsController {
     @Param('id', { schema: productId }) id: string,
   ): Promise<void> {
     await this.products.delete(user, id);
+  }
+
+  @Post(':id/restore')
+  @Can(ProductPolicy, 'restore')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Restore a deleted product',
+    description:
+      'Administrators only. The product returns as it was. A passport its ' +
+      'delete withdrew is active again, with the same ID, QR code and ' +
+      'version; one unpublished before the delete stays withdrawn. 409 when ' +
+      'it isn’t deleted, or when a live product now has its SKU and serial number.',
+  })
+  @ApiOkResponse({ standardSchema: productSchema })
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  restore(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: productId }) id: string,
+  ): Promise<ProductView> {
+    return this.products.restore(user, id);
   }
 }

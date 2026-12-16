@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../auth/authenticated-user.js';
 import { dayIn, todayIn } from '../common/dates.js';
-import { NotFoundError } from '../common/errors/domain-errors.js';
+import {
+  ConflictError,
+  NotFoundError,
+} from '../common/errors/domain-errors.js';
 import type { Env } from '../config/env.schema.js';
 import { fileUrl } from '../files/files.schemas.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -29,9 +32,9 @@ const ORGANIZATION_FIELDS = {
 
 /**
  * Publishing a product: what it still needs, how its passport would look,
- * and the publish itself. Each publish freezes the product's saved data as a
- * new version of its passport. The first one also creates the passport, with
- * the public id its link and QR code keep for good.
+ * the publish itself, and unpublishing. Each publish freezes the product's
+ * saved data as a new version of its passport. The first one also creates the
+ * passport, with the public id its link and QR code keep for good.
  */
 @Injectable()
 export class PublishingService {
@@ -99,13 +102,7 @@ export class PublishingService {
       // Locks the product: a second publish waits and becomes the next
       // version, and a section being saved (which updates this row) lands
       // either wholly before the snapshot or wholly after it.
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM products
-        WHERE id = ${productId}::uuid
-          AND organization_id = ${organizationId}::uuid
-          AND deleted_at IS NULL
-        FOR UPDATE`;
-      if (locked.length === 0) throw new NotFoundError('Product');
+      await lockLiveProduct(tx, organizationId, productId);
 
       const [row, organization] = await Promise.all([
         tx.product.findUniqueOrThrow({
@@ -168,6 +165,40 @@ export class PublishingService {
     });
   }
 
+  /**
+   * Takes the passport offline: withdrawn as UNPUBLISHED, so its link says it
+   * is no longer available, and the product is a draft again. The passport
+   * keeps its ID and versions; the next publish makes it active again.
+   */
+  async unpublish(user: AuthUser, productId: string): Promise<PassportBrief> {
+    return this.prisma.$transaction(async (tx) => {
+      // Waits for a publish in progress, so it can't come back a moment later.
+      await lockLiveProduct(tx, user.organizationId, productId);
+      const { count } = await tx.passport.updateMany({
+        where: { productId, status: 'ACTIVE' },
+        data: {
+          status: 'WITHDRAWN',
+          withdrawnAt: new Date(),
+          withdrawalReason: 'UNPUBLISHED',
+        },
+      });
+      if (count === 0) {
+        throw new ConflictError('Only a published product can be unpublished.');
+      }
+      await tx.product.update({
+        where: { id: productId },
+        data: { status: 'DRAFT', updatedById: user.id },
+      });
+      const passport = await tx.passport.findUniqueOrThrow({
+        where: { productId },
+        select: PASSPORT_BRIEF_FIELDS,
+      });
+      const brief = toPassportBrief(passport, this.publicBaseUrl);
+      if (!brief) throw new Error('A published passport has no version.');
+      return brief;
+    });
+  }
+
   private async draft(organizationId: string, productId: string) {
     const row = await this.prisma.product.findFirst({
       where: { id: productId, organizationId, deletedAt: null },
@@ -185,4 +216,19 @@ export class PublishingService {
     if (!row) throw new NotFoundError('Organization');
     return row;
   }
+}
+
+/** Locks the organization's live product for the transaction; 404 otherwise. */
+async function lockLiveProduct(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  productId: string,
+): Promise<void> {
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM products
+    WHERE id = ${productId}::uuid
+      AND organization_id = ${organizationId}::uuid
+      AND deleted_at IS NULL
+    FOR UPDATE`;
+  if (locked.length === 0) throw new NotFoundError('Product');
 }

@@ -4,6 +4,7 @@ import type { AuthUser } from '../auth/authenticated-user.js';
 import { isoDay, toDate } from '../common/dates.js';
 import {
   BusinessRuleError,
+  ConflictError,
   DuplicateError,
   NotFoundError,
 } from '../common/errors/domain-errors.js';
@@ -63,6 +64,7 @@ const SUMMARY_FIELDS = {
   serialNumber: true,
   status: true,
   updatedAt: true,
+  deletedAt: true,
   category: { select: { id: true, name: true, deletedAt: true } },
   originCountry: { select: { code: true, name: true } },
   images: {
@@ -89,10 +91,11 @@ type SummaryRow = Prisma.ProductGetPayload<{ select: typeof SUMMARY_FIELDS }>;
 type ProductRow = Prisma.ProductGetPayload<{ select: typeof PRODUCT_FIELDS }>;
 
 /**
- * Products' general information: create, read, edit and delete. Everything is
- * scoped to the signed-in user's organization; another organization's product
- * is "not found". The SKU and serial number together identify a live product,
- * ignoring case. Deleting is a soft delete, which frees the pair again.
+ * Products' general information: create, read, edit, delete and restore.
+ * Everything is scoped to the signed-in user's organization; another
+ * organization's product is "not found". The SKU and serial number together
+ * identify a live product, ignoring case. Deleting is a soft delete, which frees
+ * the pair again; restoring takes it back, if no live product took it meanwhile.
  */
 @Injectable()
 export class ProductsService {
@@ -106,16 +109,17 @@ export class ProductsService {
   }
 
   /**
-   * One page of the organization's live products, searched, filtered and sorted
-   * (see product-search.ts), with how many match and the whole catalogue's counts.
-   * The page's ids come from SQL; Prisma then loads those products' summaries.
+   * One page of the organization's live products (or, with deleted=only, its
+   * deleted ones), searched, filtered and sorted (see product-search.ts), with
+   * how many match and the whole catalogue's counts. The page's ids come from
+   * SQL; Prisma then loads those products' summaries.
    */
   async list(
     organizationId: string,
     query: ProductListQuery,
   ): Promise<ProductList> {
     const { where, joins, orderBy } = productListSql(organizationId, query);
-    const [page, matching, statuses] = await Promise.all([
+    const [page, matching, statuses, deleted] = await Promise.all([
       this.prisma.$queryRaw<{ id: string }[]>`
         SELECT p.id FROM products p ${joins}
         WHERE ${where}
@@ -127,6 +131,9 @@ export class ProductsService {
         by: ['status'],
         where: { organizationId, deletedAt: null },
         _count: { _all: true },
+      }),
+      this.prisma.product.count({
+        where: { organizationId, deletedAt: { not: null } },
       }),
     ]);
 
@@ -151,7 +158,7 @@ export class ProductsService {
     return {
       data,
       meta: pageMeta(query, Number(matching[0]?.total ?? 0)),
-      counts: { all: published + draft, published, draft },
+      counts: { all: published + draft, published, draft, deleted },
     };
   }
 
@@ -260,6 +267,50 @@ export class ProductsService {
   }
 
   /**
+   * Undoes a delete: the product is back as it was, and a passport its delete
+   * withdrew is active again, with the same ID, QR code and version. A passport
+   * that was unpublished before the delete stays withdrawn. 409 when the product
+   * isn't deleted, or when a live product now has its SKU and serial number.
+   */
+  async restore(user: AuthUser, id: string): Promise<ProductView> {
+    const { organizationId } = user;
+    const product = await this.prisma.product.findFirst({
+      where: { id, organizationId },
+      select: { sku: true, serialNumber: true, deletedAt: true },
+    });
+    if (!product) throw new NotFoundError('Product');
+    if (!product.deletedAt) throw notDeleted();
+    if (
+      await this.identityTaken(
+        organizationId,
+        product.sku,
+        product.serialNumber,
+      )
+    ) {
+      throw restoreBlocked();
+    }
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.product.updateMany({
+          where: { id, organizationId, deletedAt: { not: null } },
+          data: { deletedAt: null, updatedById: user.id },
+        });
+        // Another request restored it first.
+        if (count === 0) throw notDeleted();
+        await tx.passport.updateMany({
+          where: { productId: id, withdrawalReason: 'PRODUCT_DELETED' },
+          data: { status: 'ACTIVE', withdrawnAt: null, withdrawalReason: null },
+        });
+      });
+    } catch (error) {
+      // The partial unique index catches a pair taken in the meantime.
+      throw isDuplicate(error) ? restoreBlocked() : error;
+    }
+    return this.get(organizationId, id);
+  }
+
+  /**
    * For a product's own lists and sections (materials, sustainability): a 404
    * unless the product is live in this organization.
    */
@@ -315,6 +366,18 @@ export class ProductsService {
     serialNumber: string,
     exceptId?: string,
   ): Promise<void> {
+    if (await this.identityTaken(organizationId, sku, serialNumber, exceptId)) {
+      throw identityTaken();
+    }
+  }
+
+  /** Whether a live product (other than `exceptId`) has this SKU and serial number, ignoring case. */
+  private async identityTaken(
+    organizationId: string,
+    sku: string,
+    serialNumber: string,
+    exceptId?: string,
+  ): Promise<boolean> {
     const clash = await this.prisma.product.findFirst({
       where: {
         organizationId,
@@ -325,7 +388,7 @@ export class ProductsService {
       },
       select: { id: true },
     });
-    if (clash) throw identityTaken();
+    return clash !== null;
   }
 }
 
@@ -417,11 +480,26 @@ function identityTaken(): DuplicateError {
   ]);
 }
 
-function identityTakenOr(error: unknown): unknown {
-  const duplicate =
+function isDuplicate(error: unknown): boolean {
+  return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2002';
-  return duplicate ? identityTaken() : error;
+    error.code === 'P2002'
+  );
+}
+
+function identityTakenOr(error: unknown): unknown {
+  return isDuplicate(error) ? identityTaken() : error;
+}
+
+function notDeleted(): ConflictError {
+  return new ConflictError('This product isn’t deleted.');
+}
+
+/** Restoring would give two live products the same SKU and serial number. */
+function restoreBlocked(): DuplicateError {
+  return new DuplicateError(
+    'Another product now uses this SKU and serial number. Change that product first.',
+  );
 }
 
 function toSummary(row: SummaryRow, publicBaseUrl: string): ProductSummary {
@@ -446,6 +524,7 @@ function toSummary(row: SummaryRow, publicBaseUrl: string): ProductSummary {
       : null,
     views: row.passport?._count.scanEvents ?? 0,
     updatedAt: row.updatedAt.toISOString(),
+    deletedAt: row.deletedAt?.toISOString() ?? null,
   };
 }
 

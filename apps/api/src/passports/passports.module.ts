@@ -4,6 +4,7 @@ import { PassportsService } from './passports.service.js';
 import { PublicPassportsController } from './public-passports.controller.js';
 import { PublicPassportsService } from './public-passports.service.js';
 import { PublishingController } from './publishing.controller.js';
+import { PublishingPolicy } from './publishing.policy.js';
 import { PublishingService } from './publishing.service.js';
 import { QrCodesController } from './qr-codes.controller.js';
 import { QrCodesService } from './qr-codes.service.js';
@@ -22,6 +23,7 @@ import { QrCodesService } from './qr-codes.service.js';
   ],
   providers: [
     PublishingService,
+    PublishingPolicy,
     PublicPassportsService,
     QrCodesService,
     PassportsService,

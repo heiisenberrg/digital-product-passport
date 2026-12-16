@@ -341,6 +341,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unpublish the product
+         * @description Administrators only. Withdraws the passport: its link and QR code then say it is no longer available (410). The product goes back to draft and keeps its passport ID; publishing again makes the passport active as the next version. 409 when the product isn’t published.
+         */
+        post: operations["Publishing_unpublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/passport/{publicId}": {
         parameters: {
             query?: never;
@@ -530,7 +550,7 @@ export interface paths {
         };
         /**
          * List products
-         * @description One page of the organization’s products, deleted ones left out: searched (q), filtered by status, category and country of origin, and sorted. meta.total counts the matches on all pages; counts covers the whole catalogue, whatever the search and filters.
+         * @description One page of the organization’s products, deleted ones left out: searched (q), filtered by status, category and country of origin, and sorted. meta.total counts the matches on all pages; counts covers the whole catalogue, whatever the search and filters. With deleted=only, the deleted products instead (administrators only, 403 otherwise).
          */
         get: operations["Products_list"];
         put?: never;
@@ -568,6 +588,26 @@ export interface paths {
          * @description Only the fields sent change; null clears an optional field. A product keeps a category that was archived, but can’t be moved into one (422). A published product’s passport doesn’t change until it is published again.
          */
         patch: operations["Products_update"];
+        trace?: never;
+    };
+    "/products/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a deleted product
+         * @description Administrators only. The product returns as it was. A passport its delete withdrew is active again, with the same ID, QR code and version; one unpublished before the delete stays withdrawn. 409 when it isn’t deleted, or when a live product now has its SKU and serial number.
+         */
+        post: operations["Products_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/products/{id}/materials": {
@@ -1166,7 +1206,7 @@ export interface components {
             } | null;
         } | null;
         /**
-         * @description WITHDRAWN once the product is deleted.
+         * @description WITHDRAWN once the product is deleted or unpublished.
          * @enum {string}
          */
         PassportStatus: "ACTIVE" | "WITHDRAWN";
@@ -1291,6 +1331,11 @@ export interface components {
                 name: string;
                 /** @example NVK-JKT-2041 */
                 sku: string;
+                /**
+                 * Format: date-time
+                 * @description When it was deleted; null while it is live.
+                 */
+                deletedAt: string | null;
             };
             /**
              * @description QR scans plus direct visits, withdrawn time included.
@@ -1299,7 +1344,7 @@ export interface components {
             views: number;
         };
         /**
-         * @description PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing.
+         * @description PRODUCT_DELETED: the product was deleted (restoring it makes the passport active again). UNPUBLISHED: an administrator took it offline (publishing again makes it active).
          * @enum {string}
          */
         WithdrawalReason: "PRODUCT_DELETED" | "UNPUBLISHED";
@@ -1572,6 +1617,11 @@ export interface components {
              */
             order?: "asc" | "desc";
             /**
+             * @description only: the deleted products instead of the live ones, most recently deleted first unless a search or sort says otherwise. Administrators only (403).
+             * @enum {string}
+             */
+            deleted?: "only";
+            /**
              * @description Which page, from 1. A page past the end is empty.
              * @default 1
              */
@@ -1616,6 +1666,11 @@ export interface components {
             views: number;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When it was deleted; null for a live product.
+             */
+            deletedAt: string | null;
         };
         ProductCategory: {
             /** Format: uuid */
@@ -1633,12 +1688,20 @@ export interface components {
             altText: string | null;
         };
         ProductCounts: {
-            /** @example 12 */
+            /**
+             * @description Live products: published plus draft.
+             * @example 12
+             */
             all: number;
             /** @example 8 */
             published: number;
             /** @example 4 */
             draft: number;
+            /**
+             * @description Deleted products, which an administrator can restore.
+             * @example 2
+             */
+            deleted: number;
         };
         CreateProductRequest: {
             /** @example Arctic Trail Shell Jacket */
@@ -1689,6 +1752,11 @@ export interface components {
             views: number;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When it was deleted; null for a live product.
+             */
+            deletedAt: string | null;
             description: string | null;
             /** Format: date */
             productionDate: string | null;
@@ -2870,6 +2938,72 @@ export interface operations {
             };
         };
     };
+    Publishing_unpublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassportBrief"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already exists, or clashes with its current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PublicPassports_view: {
         parameters: {
             query?: never;
@@ -3102,7 +3236,7 @@ export interface operations {
             query?: {
                 /** @description Words to find, each in the product’s name, SKU or serial number (as for GET /products), or text in the passport ID ("3f2a9c1e"). */
                 q?: string;
-                /** @description WITHDRAWN once the product is deleted. */
+                /** @description WITHDRAWN once the product is deleted or unpublished. */
                 status?: "ACTIVE" | "WITHDRAWN";
                 /** @description Which page, from 1. A page past the end is empty. */
                 page?: number;
@@ -3331,6 +3465,8 @@ export interface operations {
                 sort?: "relevance" | "updatedAt" | "name" | "sku" | "status" | "views";
                 /** @description Default: desc for relevance, updatedAt and views; asc for name, sku and status. */
                 order?: "asc" | "desc";
+                /** @description only: the deleted products instead of the live ones, most recently deleted first unless a search or sort says otherwise. Administrators only (403). */
+                deleted?: "only";
                 /** @description Which page, from 1. A page past the end is empty. */
                 page?: number;
                 /** @description Rows per page, up to 100. The back office offers 25, 50 and 100. */
@@ -3361,6 +3497,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session expired. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3596,6 +3741,72 @@ export interface operations {
             };
             /** @description Breaks a business rule: `errors` lists the fields at fault. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Products_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already exists, or clashes with its current state. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -105,7 +105,10 @@ export class PassportsService {
         withdrawnAt && withdrawalReason
           ? { reason: withdrawalReason, at: withdrawnAt.toISOString() }
           : null,
-      product: row.product,
+      product: {
+        ...row.product,
+        deletedAt: row.product.deletedAt?.toISOString() ?? null,
+      },
       views: row._count.scanEvents,
     };
   }
@@ -116,7 +119,7 @@ const LIST_ITEM_FIELDS = {
   ...PASSPORT_BRIEF_FIELDS,
   withdrawnAt: true,
   withdrawalReason: true,
-  product: { select: { id: true, name: true, sku: true } },
+  product: { select: { id: true, name: true, sku: true, deletedAt: true } },
   _count: { select: { scanEvents: true } },
 } as const satisfies Prisma.PassportSelect;
 

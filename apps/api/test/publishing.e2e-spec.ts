@@ -347,6 +347,130 @@ describe('Publishing (e2e)', () => {
     });
   });
 
+  describe('unpublishing', () => {
+    const unpublish = (headers: Headers, productId: string) =>
+      http().post(`/products/${productId}/unpublish`).set(headers);
+
+    it('withdraws the passport and makes the product a draft, until it is published again', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      const first = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+
+      const response = await unpublish(admin, productId).expect(200);
+      expect(response.body).toEqual({ ...first, status: 'WITHDRAWN' });
+      const product = await http()
+        .get(`/products/${productId}`)
+        .set(editor)
+        .expect(200);
+      expect(product.body).toMatchObject({
+        status: 'DRAFT',
+        passport: { publicId: first.publicId, status: 'WITHDRAWN', version: 1 },
+      });
+      const passport = await prisma.passport.findUniqueOrThrow({
+        where: { productId },
+        select: { withdrawalReason: true, withdrawnAt: true },
+      });
+      expect(passport.withdrawalReason).toBe('UNPUBLISHED');
+      expect(passport.withdrawnAt).toBeInstanceOf(Date);
+      // Its link and QR code say it is no longer available.
+      await http().get(`/passport/${first.publicId}`).expect(410);
+
+      // Publishing again: the same passport, active, as version 2.
+      const again = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      expect(again).toMatchObject({
+        publicId: first.publicId,
+        status: 'ACTIVE',
+        version: 2,
+      });
+      expect(
+        await prisma.passport.findUniqueOrThrow({
+          where: { productId },
+          select: { withdrawalReason: true, withdrawnAt: true },
+        }),
+      ).toEqual({ withdrawalReason: null, withdrawnAt: null });
+      await http().get(`/passport/${first.publicId}`).expect(200);
+    });
+
+    it('is for administrators, and only for a published product', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+
+      const draft = await unpublish(admin, productId).expect(409);
+      expect(draft.body).toMatchObject({
+        status: 409,
+        type: 'urn:dpp:error:conflict',
+        detail: 'Only a published product can be unpublished.',
+      });
+
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      await unpublish(editor, productId).expect(403);
+      await unpublish(admin, productId).expect(200);
+      await unpublish(admin, productId).expect(409);
+
+      const other = await createOrganization(prisma);
+      const stranger = await bearerFor(app, prisma, other.id, 'ADMIN');
+      await unpublish(stranger, productId).expect(404);
+      await unpublish(admin, 'not-a-uuid').expect(400);
+      await http().post(`/products/${productId}/unpublish`).expect(401);
+    });
+  });
+
+  describe('restoring a deleted product', () => {
+    const restore = (headers: Headers, productId: string) =>
+      http().post(`/products/${productId}/restore`).set(headers);
+
+    it('makes its passport active again, with the same ID and version', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      const brief = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await http().delete(`/products/${productId}`).set(admin).expect(204);
+      await http().get(`/passport/${brief.publicId}`).expect(410);
+
+      const restored = await restore(admin, productId).expect(200);
+      expect(restored.body).toMatchObject({
+        status: 'PUBLISHED',
+        passport: brief,
+        deletedAt: null,
+      });
+      expect(
+        await prisma.passport.findUniqueOrThrow({
+          where: { productId },
+          select: { withdrawalReason: true, withdrawnAt: true },
+        }),
+      ).toEqual({ withdrawalReason: null, withdrawnAt: null });
+      await http().get(`/passport/${brief.publicId}`).expect(200);
+    });
+
+    it('keeps a passport that was unpublished before the delete withdrawn', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await http()
+        .post(`/products/${productId}/unpublish`)
+        .set(admin)
+        .expect(200);
+      await http().delete(`/products/${productId}`).set(admin).expect(204);
+
+      const restored = await restore(admin, productId).expect(200);
+      expect(restored.body).toMatchObject({
+        status: 'DRAFT',
+        passport: { status: 'WITHDRAWN', version: 1 },
+      });
+      const passport = await prisma.passport.findUniqueOrThrow({
+        where: { productId },
+        select: { withdrawalReason: true },
+      });
+      expect(passport.withdrawalReason).toBe('UNPUBLISHED');
+    });
+  });
+
   describe('access', () => {
     it('is “not found” for another organization’s product, and 400 for a malformed id', async () => {
       const { productId } = await draftProduct();

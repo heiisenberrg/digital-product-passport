@@ -1407,6 +1407,98 @@
         ]
       }
     },
+    "/products/{id}/unpublish": {
+      "post": {
+        "description": "Administrators only. Withdraws the passport: its link and QR code then say it is no longer available (410). The product goes back to draft and keeps its passport ID; publishing again makes the passport active as the next version. 409 when the product isn’t published.",
+        "operationId": "Publishing_unpublish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportBrief"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already exists, or clashes with its current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unpublish the product",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
     "/passport/{publicId}": {
       "get": {
         "description": "The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published.",
@@ -1824,7 +1916,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "WITHDRAWN once the product is deleted.",
+            "description": "WITHDRAWN once the product is deleted or unpublished.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2149,7 +2241,7 @@
     },
     "/products": {
       "get": {
-        "description": "One page of the organization’s products, deleted ones left out: searched (q), filtered by status, category and country of origin, and sorted. meta.total counts the matches on all pages; counts covers the whole catalogue, whatever the search and filters.",
+        "description": "One page of the organization’s products, deleted ones left out: searched (q), filtered by status, category and country of origin, and sorted. meta.total counts the matches on all pages; counts covers the whole catalogue, whatever the search and filters. With deleted=only, the deleted products instead (administrators only, 403 otherwise).",
         "operationId": "Products_list",
         "parameters": [
           {
@@ -2228,6 +2320,18 @@
             }
           },
           {
+            "name": "deleted",
+            "required": false,
+            "in": "query",
+            "description": "only: the deleted products instead of the live ones, most recently deleted first unless a search or sort says otherwise. Administrators only (403).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "only"
+              ]
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -2275,6 +2379,16 @@
           },
           "401": {
             "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2621,6 +2735,98 @@
           }
         ],
         "summary": "Delete a product",
+        "tags": [
+          "Products"
+        ]
+      }
+    },
+    "/products/{id}/restore": {
+      "post": {
+        "description": "Administrators only. The product returns as it was. A passport its delete withdrew is active again, with the same ID, QR code and version; one unpublished before the delete stays withdrawn. 409 when it isn’t deleted, or when a live product now has its SKU and serial number.",
+        "operationId": "Products_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already exists, or clashes with its current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore a deleted product",
         "tags": [
           "Products"
         ]
@@ -5398,7 +5604,7 @@
           "ACTIVE",
           "WITHDRAWN"
         ],
-        "description": "WITHDRAWN once the product is deleted."
+        "description": "WITHDRAWN once the product is deleted or unpublished."
       },
       "PassportBrief": {
         "type": "object",
@@ -5664,12 +5870,20 @@
               "sku": {
                 "type": "string",
                 "example": "NVK-JKT-2041"
+              },
+              "deletedAt": {
+                "nullable": true,
+                "description": "When it was deleted; null while it is live.",
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
               }
             },
             "required": [
               "id",
               "name",
-              "sku"
+              "sku",
+              "deletedAt"
             ],
             "additionalProperties": false,
             "description": "The product as it is now (deleted ones included), which may differ from its published version."
@@ -5701,7 +5915,7 @@
           "PRODUCT_DELETED",
           "UNPUBLISHED"
         ],
-        "description": "PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing."
+        "description": "PRODUCT_DELETED: the product was deleted (restoring it makes the passport active again). UNPUBLISHED: an administrator took it offline (publishing again makes it active)."
       },
       "PageMeta": {
         "type": "object",
@@ -6481,6 +6695,13 @@
               "desc"
             ]
           },
+          "deleted": {
+            "description": "only: the deleted products instead of the live ones, most recently deleted first unless a search or sort says otherwise. Administrators only (403).",
+            "type": "string",
+            "enum": [
+              "only"
+            ]
+          },
           "page": {
             "default": 1,
             "description": "Which page, from 1. A page past the end is empty.",
@@ -6592,6 +6813,13 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "deletedAt": {
+            "nullable": true,
+            "description": "When it was deleted; null for a live product.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
         "required": [
@@ -6605,7 +6833,8 @@
           "coverImage",
           "passport",
           "views",
-          "updatedAt"
+          "updatedAt",
+          "deletedAt"
         ],
         "additionalProperties": false
       },
@@ -6658,6 +6887,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
+            "description": "Live products: published plus draft.",
             "example": 12
           },
           "published": {
@@ -6671,12 +6901,20 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "example": 4
+          },
+          "deleted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Deleted products, which an administrator can restore.",
+            "example": 2
           }
         },
         "required": [
           "all",
           "published",
-          "draft"
+          "draft",
+          "deleted"
         ],
         "additionalProperties": false
       },
@@ -6800,6 +7038,13 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "deletedAt": {
+            "nullable": true,
+            "description": "When it was deleted; null for a live product.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
           "description": {
             "nullable": true,
             "type": "string"
@@ -6828,6 +7073,7 @@
           "passport",
           "views",
           "updatedAt",
+          "deletedAt",
           "description",
           "productionDate",
           "createdAt"

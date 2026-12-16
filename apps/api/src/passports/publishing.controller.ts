@@ -28,6 +28,7 @@ import {
   type PublishReadiness,
   publishReadinessSchema,
 } from './passports.schemas.js';
+import { PublishingPolicy } from './publishing.policy.js';
 import { PublishingService } from './publishing.service.js';
 
 const productId = z.uuid('Not a product id.');
@@ -91,5 +92,25 @@ export class PublishingController {
     @Param('id', { schema: productId }) id: string,
   ): Promise<PassportBrief> {
     return this.publishing.publish(user, id);
+  }
+
+  @Post('unpublish')
+  @Can(PublishingPolicy, 'unpublish')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Unpublish the product',
+    description:
+      'Administrators only. Withdraws the passport: its link and QR code then ' +
+      'say it is no longer available (410). The product goes back to draft ' +
+      'and keeps its passport ID; publishing again makes the passport active ' +
+      'as the next version. 409 when the product isn’t published.',
+  })
+  @ApiOkResponse({ standardSchema: passportBriefSchema })
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  unpublish(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: productId }) id: string,
+  ): Promise<PassportBrief> {
+    return this.publishing.unpublish(user, id);
   }
 }

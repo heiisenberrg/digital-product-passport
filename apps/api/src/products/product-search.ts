@@ -33,7 +33,7 @@ export function effectiveSort(
 
 /** The parts of the products list's SQL, over `products p`. */
 export interface ProductListSql {
-  /** The organization's live products, filtered and searched. */
+  /** The organization's live products (or deleted ones), filtered and searched. */
   where: Prisma.Sql;
   /** What the order needs joined to `p`: the view counts, for the views sort. */
   joins: Prisma.Sql;
@@ -45,9 +45,12 @@ export function productListSql(
   organizationId: string,
   query: ProductListQuery,
 ): ProductListSql {
+  const deleted = query.deleted === 'only';
   const conditions: Prisma.Sql[] = [
     Prisma.sql`p.organization_id = ${organizationId}::uuid`,
-    Prisma.sql`p.deleted_at IS NULL`,
+    deleted
+      ? Prisma.sql`p.deleted_at IS NOT NULL`
+      : Prisma.sql`p.deleted_at IS NULL`,
   ];
   if (query.status) {
     conditions.push(Prisma.sql`p.status = ${query.status}::product_status`);
@@ -62,10 +65,14 @@ export function productListSql(
   if (search) conditions.push(search.matches);
 
   const { sort, order } = effectiveSort(query);
+  // The deleted products' natural order: the most recently deleted first.
+  const byDeletion = deleted && !query.sort && !query.q;
   return {
     where: Prisma.join(conditions, ' AND '),
     joins: sort === 'views' ? VIEWS_JOIN : Prisma.empty,
-    orderBy: orderSql(sort, order, search?.rank ?? null),
+    orderBy: byDeletion
+      ? Prisma.sql`p.deleted_at ${query.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`}, p.id`
+      : orderSql(sort, order, search?.rank ?? null),
   };
 }
 

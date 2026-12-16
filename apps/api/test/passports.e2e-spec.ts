@@ -20,7 +20,7 @@ interface Item {
   firstPublishedAt: string;
   publishedAt: string;
   withdrawal: { reason: string; at: string } | null;
-  product: { id: string; name: string; sku: string };
+  product: { id: string; name: string; sku: string; deletedAt: string | null };
   views: number;
 }
 
@@ -149,6 +149,7 @@ describe('Passports (e2e)', () => {
         id: jacket,
         name: 'Arctic Trail Shell Jacket',
         sku: 'NVK-JKT-2041',
+        deletedAt: null,
       },
       views: 0,
     });
@@ -189,6 +190,9 @@ describe('Passports (e2e)', () => {
     expect(Date.parse(withdrawal?.at ?? '')).toBeGreaterThanOrEqual(
       before - 1000,
     );
+    // The row says the product is deleted, for its Restore button.
+    expect(data[1].product.deletedAt).toBe(withdrawal?.at);
+    expect(data[0].product.deletedAt).toBeNull();
   });
 
   it('searches by product or passport ID, filters by status, and pages', async () => {
