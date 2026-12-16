@@ -7,6 +7,7 @@ import type { SxProps, Theme } from '@mui/material/styles';
 import { type ReactNode, useRef, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useToast } from '@/components/feedback/Toaster';
+import { useLocale, useMessages } from '@/i18n/I18nProvider';
 import { fileNameFrom } from '../pdf/pdf-text';
 
 /**
@@ -14,7 +15,8 @@ import { fileNameFrom } from '../pdf/pdf-text';
  * with a spinner while it is made, then the browser saves it; a failure
  * says "Couldn’t create the PDF. Try again." with Try again. The button
  * stays focusable while busy (aria-disabled, not disabled), so focus isn't
- * lost. Only for a live passport: withdrawn ones have no PDF.
+ * lost. Only for a live passport: withdrawn ones have no PDF. The PDF is in
+ * the interface's language.
  */
 export function PdfButton({
   publicId,
@@ -31,23 +33,29 @@ export function PdfButton({
   const [preparing, setPreparing] = useState(false);
   const busy = useRef(false);
   const toast = useToast();
+  const locale = useLocale();
+  const t = useMessages().passport;
 
   async function download() {
     if (busy.current) return;
     busy.current = true;
     setPreparing(true);
     try {
+      const address = `/passport/${encodeURIComponent(publicId)}/pdf`;
+      // English is the PDF's default, so its address stays as it was; another
+      // language is named in the link (?lang=it), so the link alone says
+      // which PDF it is, cookie or not.
       const response = await fetch(
-        `/passport/${encodeURIComponent(publicId)}/pdf`,
+        locale === 'en' ? address : `${address}?lang=${locale}`,
       );
       if (!response.ok) throw new Error(`The PDF answered ${response.status}.`);
       save(
         await response.blob(),
         fileNameFrom(response.headers.get('Content-Disposition')) ??
-          'passport.pdf',
+          `${t.pdf.fileWord}.pdf`,
       );
     } catch {
-      toast.retry('Couldn’t create the PDF. Try again.', () => {
+      toast.retry(t.pdfButton.failed, () => {
         void download();
       });
     } finally {
@@ -81,10 +89,10 @@ export function PdfButton({
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       >
-        {preparing ? 'Preparing PDF…' : children}
+        {preparing ? t.pdfButton.preparing : children}
       </Button>
       <Box component="span" role="status" sx={visuallyHidden}>
-        {preparing ? 'Preparing the PDF…' : ''}
+        {preparing ? t.pdfButton.preparingStatus : ''}
       </Box>
     </>
   );

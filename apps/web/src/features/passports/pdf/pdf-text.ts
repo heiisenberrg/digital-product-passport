@@ -1,17 +1,19 @@
-import { formatShortDate } from '@/lib/format/date';
-import { formatNumber } from '@/lib/format/number';
+import { formatsFor } from '@/i18n/format';
+import type { Locale } from '@/i18n/locale';
+import { messagesFor } from '@/i18n/messages';
 import type { PublicPassport } from '../components/PassportView';
 
 /**
  * The words of the passport's PDF that aren't the passport's own data, kept
  * apart from its layout so they can be tested. Also used by the browser (the
- * download's file name), so nothing here may be server-only.
+ * download's file name), so nothing here may be server-only. Each takes the
+ * PDF's language last: English unless given.
  */
 
-/** "NVK-JKT-2041-passport.pdf": the SKU, safe in a file name. */
-export function pdfFileName(sku: string): string {
+/** "NVK-JKT-2041-passport.pdf" · "NVK-JKT-2041-passaporto.pdf": the SKU, safe in a file name. */
+export function pdfFileName(sku: string, locale: Locale = 'en'): string {
   const safe = sku.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
-  return `${safe || 'product'}-passport.pdf`;
+  return `${safe || 'product'}-${messagesFor(locale).passport.pdf.fileWord}.pdf`;
 }
 
 /**
@@ -28,13 +30,19 @@ export function generatedLine(
   generatedAt: Date,
   version: number,
   url: string,
+  locale: Locale = 'en',
 ): string {
-  return `Generated ${formatShortDate(generatedAt)} from passport version ${version} · ${url}`;
+  const day = formatsFor(locale).shortDate(generatedAt);
+  return messagesFor(locale).passport.pdf.generated(day, version, url);
 }
 
 /** "Page 1 of 2". */
-export function pageOf(page: number, total: number): string {
-  return `Page ${page} of ${total}`;
+export function pageOf(
+  page: number,
+  total: number,
+  locale: Locale = 'en',
+): string {
+  return messagesFor(locale).passport.pdf.pageOf(page, total);
 }
 
 /**
@@ -56,31 +64,35 @@ type Figures = NonNullable<PublicPassport['sustainability']>;
 /** The four figures as the passport page words them: "14.2 kg CO₂e", "86 litres", "76%", "8.4 / 10". */
 export function sustainabilityFigures(
   figures: Figures,
+  locale: Locale = 'en',
 ): { label: string; value: string }[] {
+  const t = messagesFor(locale);
+  const fmt = formatsFor(locale);
   const show = (value: number | null, unit: string) =>
-    value === null ? 'Not filled in yet' : `${formatNumber(value)}${unit}`;
+    value === null ? t.passport.notFilledIn : `${fmt.number(value)}${unit}`;
   return [
     {
-      label: 'Carbon footprint',
+      label: t.common.carbonFootprint,
       value: show(figures.carbonFootprintKgCo2e, ' kg CO₂e'),
     },
     {
-      label: 'Water consumption',
-      value: show(figures.waterConsumptionLiters, ' litres'),
+      label: t.common.waterConsumption,
+      value: show(figures.waterConsumptionLiters, ` ${t.passport.litres}`),
     },
     {
-      label: 'Recycled material',
+      label: t.common.recycledMaterial,
       value: show(figures.recycledContentPct, '%'),
     },
     {
-      label: 'Repairability score',
+      label: t.common.repairabilityScore,
       value: show(figures.repairabilityScore, ' / 10'),
     },
   ];
 }
 
 /** "Yes", "No", or "Not stated" when it was left out (only in a preview). */
-export function yesNo(value: boolean | null): string {
-  if (value === null) return 'Not stated';
-  return value ? 'Yes' : 'No';
+export function yesNo(value: boolean | null, locale: Locale = 'en'): string {
+  const t = messagesFor(locale);
+  if (value === null) return t.passport.notStated;
+  return value ? t.common.yes : t.common.no;
 }

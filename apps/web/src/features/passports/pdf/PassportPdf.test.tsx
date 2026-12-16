@@ -94,6 +94,27 @@ describe('the passport PDF', () => {
     const pdf = await draw({ ...passport, certifications: [] });
     expect(pageCount(pdf)).toBe(2);
   });
+
+  it('writes an Italian PDF, accents included, in the same fonts', async () => {
+    const pdf = await renderToBuffer(
+      <PassportPdf
+        passport={passport}
+        record={record}
+        qrCode={qrCode}
+        cover={cover}
+        logo={logo}
+        generatedAt={new Date(2026, 11, 13)}
+        locale="it"
+      />,
+    );
+    const text = pdf.toString('latin1');
+    // The document says its language, for screen readers and search.
+    expect(text).toContain('/Lang (it)');
+    const fonts = text.match(/\/BaseFont\s*\/[^\s/>]+/g);
+    expect(new Set(fonts?.map((font) => font.replace(/.*[/+]/, '')))).toEqual(
+      new Set(['IBMPlexSans', 'IBMPlexSans-SmBld', 'IBMPlexMono']),
+    );
+  });
 });
 
 describe('images for the PDF', () => {

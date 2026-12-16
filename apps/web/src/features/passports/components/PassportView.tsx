@@ -9,9 +9,11 @@ import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import WaterDropOutlined from '@mui/icons-material/WaterDropOutlined';
 import Box from '@mui/material/Box';
 import type { ReactNode } from 'react';
+import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
+import { formatsFor } from '@/i18n/format';
+import type { Locale } from '@/i18n/locale';
+import { messagesFor } from '@/i18n/messages';
 import type { components } from '@/lib/api/schema';
-import { formatDay, formatLongDay } from '@/lib/format/date';
-import { formatFileSize, formatNumber } from '@/lib/format/number';
 import { PdfButton } from './PdfButton';
 
 export type PublicPassport = components['schemas']['PublicPassport'];
@@ -35,36 +37,55 @@ const src = (url: string) => `/api${url}`;
  * grids, no media queries), so the preview's 390px frame shows the phone
  * layout. Optional parts with nothing in them are left out, with their links.
  * `exportPdf` adds the header's PDF button: only on the public page, which
- * shows the live version the PDF is made from.
+ * shows the live version the PDF is made from. `languageSwitch` adds the
+ * EN | IT switch beside it, on the public page too.
+ *
+ * Its words, dates and numbers are in `locale`, a prop rather than a hook:
+ * the public page renders this on the server, in the language of the
+ * visitor's cookie. The brand's own data stays as it was typed.
  */
 export function PassportView({
   passport,
+  locale = 'en',
   exportPdf = false,
+  languageSwitch = false,
 }: {
   passport: PublicPassport;
+  locale?: Locale;
   exportPdf?: boolean;
+  languageSwitch?: boolean;
 }) {
+  const t = messagesFor(locale);
+  const fmt = formatsFor(locale);
   const { organization, product, preview } = passport;
   const accent = validHex(organization.brandColor) ?? DEFAULT_ACCENT;
   const failed =
     !preview && passport.passport?.verification?.verified === false;
 
   const sections = [
-    { id: 'info', label: 'Information', show: true },
+    { id: 'info', label: t.passport.information, show: true },
     {
       id: 'materials',
-      label: 'Materials',
+      label: t.common.materials,
       show: passport.materials.length > 0,
     },
     {
       id: 'certs',
-      label: 'Certifications',
+      label: t.common.certifications,
       show: passport.certifications.length > 0,
     },
-    { id: 'sust', label: 'Sustainability', show: true },
-    { id: 'docs', label: 'Documents', show: passport.documents.length > 0 },
-    { id: 'gallery', label: 'Gallery', show: passport.gallery.length > 0 },
-    { id: 'pp', label: 'Passport', show: true },
+    { id: 'sust', label: t.common.sustainability, show: true },
+    {
+      id: 'docs',
+      label: t.common.documents,
+      show: passport.documents.length > 0,
+    },
+    {
+      id: 'gallery',
+      label: t.passport.gallery,
+      show: passport.gallery.length > 0,
+    },
+    { id: 'pp', label: t.common.passport, show: true },
   ].filter((section) => section.show);
 
   return (
@@ -80,6 +101,8 @@ export function PassportView({
       <PassportHeader
         organization={organization}
         pdfOf={exportPdf ? passport.passport?.publicId : undefined}
+        locale={locale}
+        languageSwitch={languageSwitch}
       />
       <Box
         component="main"
@@ -113,17 +136,22 @@ export function PassportView({
           >
             <ErrorOutlineOutlined aria-hidden sx={{ fontSize: 22 }} />
             <span>
-              <strong>This page doesn’t match the published record.</strong>{' '}
-              Don’t rely on it; contact {organization.name}.
+              <strong>{t.passport.mismatch}</strong>{' '}
+              {t.passport.mismatchAdvice(organization.name)}
             </span>
           </Box>
         )}
 
-        <Hero passport={passport} accent={accent} failed={failed} />
+        <Hero
+          passport={passport}
+          accent={accent}
+          failed={failed}
+          locale={locale}
+        />
 
         <Box
           component="nav"
-          aria-label="On this page"
+          aria-label={t.passport.onThisPage}
           sx={{ display: 'flex', gap: 2, overflowX: 'auto', mt: -4, pb: 0.5 }}
         >
           {sections.map((section) => (
@@ -150,7 +178,7 @@ export function PassportView({
           ))}
         </Box>
 
-        <Section id="info" title="Product information">
+        <Section id="info" title={t.passport.productInformation}>
           <Box
             sx={{ ...CARD, p: 6, display: 'flex', flexWrap: 'wrap', gap: 7 }}
           >
@@ -165,7 +193,7 @@ export function PassportView({
                 whiteSpace: 'pre-line',
               }}
             >
-              {product.description ?? 'No description yet.'}
+              {product.description ?? t.passport.noDescription}
             </Box>
             <Box
               component="dl"
@@ -190,33 +218,41 @@ export function PassportView({
               }}
             >
               <div>
-                <dt>Category</dt>
+                <dt>{t.passport.category}</dt>
                 <dd>{product.category}</dd>
               </div>
               <div>
-                <dt>Production date</dt>
+                <dt>{t.passport.productionDate}</dt>
                 <dd>
                   {product.productionDate
-                    ? formatLongDay(product.productionDate)
+                    ? fmt.longDay(product.productionDate)
                     : '—'}
                 </dd>
               </div>
               <div>
-                <dt>Country of origin</dt>
-                <dd>{product.originCountry?.name ?? '—'}</dd>
+                <dt>{t.common.countryOfOrigin}</dt>
+                <dd>
+                  {product.originCountry
+                    ? fmt.country(product.originCountry)
+                    : '—'}
+                </dd>
               </div>
             </Box>
           </Box>
         </Section>
 
         {passport.materials.length > 0 && (
-          <Section id="materials" title="Materials">
-            <Materials materials={passport.materials} accent={accent} />
+          <Section id="materials" title={t.common.materials}>
+            <Materials
+              materials={passport.materials}
+              accent={accent}
+              locale={locale}
+            />
           </Section>
         )}
 
         {passport.certifications.length > 0 && (
-          <Section id="certs" title="Certifications">
+          <Section id="certs" title={t.common.certifications}>
             <Box
               sx={{
                 display: 'grid',
@@ -228,18 +264,23 @@ export function PassportView({
                 <Certification
                   key={certification.file.url}
                   certification={certification}
+                  locale={locale}
                 />
               ))}
             </Box>
           </Section>
         )}
 
-        <Section id="sust" title="Sustainability">
-          <Sustainability figures={passport.sustainability} accent={accent} />
+        <Section id="sust" title={t.common.sustainability}>
+          <Sustainability
+            figures={passport.sustainability}
+            accent={accent}
+            locale={locale}
+          />
         </Section>
 
         {passport.documents.length > 0 && (
-          <Section id="docs" title="Documents">
+          <Section id="docs" title={t.common.documents}>
             <Box
               component="ul"
               sx={{
@@ -287,11 +328,15 @@ export function PassportView({
                       component="span"
                       sx={{ fontSize: 13, color: 'text.secondary' }}
                     >
-                      PDF · {formatFileSize(document.file.sizeBytes)}
+                      PDF · {fmt.fileSize(document.file.sizeBytes)}
                     </Box>
                   </Box>
-                  <DownloadLink file={document.file} what={document.title}>
-                    Download
+                  <DownloadLink
+                    file={document.file}
+                    what={document.title}
+                    locale={locale}
+                  >
+                    {t.common.download}
                   </DownloadLink>
                 </Box>
               ))}
@@ -300,7 +345,7 @@ export function PassportView({
         )}
 
         {passport.gallery.length > 0 && (
-          <Section id="gallery" title="Gallery">
+          <Section id="gallery" title={t.passport.gallery}>
             <Box
               component="ul"
               sx={{
@@ -334,8 +379,13 @@ export function PassportView({
           </Section>
         )}
 
-        <Section id="pp" title="Passport information">
-          <PassportRecord passport={passport} accent={accent} failed={failed} />
+        <Section id="pp" title={t.passport.passportInformation}>
+          <PassportRecord
+            passport={passport}
+            accent={accent}
+            failed={failed}
+            locale={locale}
+          />
         </Section>
       </Box>
       <Box sx={{ flex: 1 }} />
@@ -346,6 +396,7 @@ export function PassportView({
             ? Number(passport.passport.createdOn.slice(0, 4))
             : null
         }
+        locale={locale}
       />
     </Box>
   );
@@ -404,16 +455,23 @@ function Section({
 /**
  * The issuer's logo (or its name) and "Digital Product Passport". Without an
  * organization (a passport that doesn't exist), only the latter. With
- * `pdfOf`, the passport's PDF button sits at the other end.
+ * `pdfOf`, the passport's PDF button sits at the other end, and with
+ * `languageSwitch` the EN | IT switch, left of it.
  */
 export function PassportHeader({
   organization,
   pdfOf,
+  locale,
+  languageSwitch = false,
 }: {
   organization: PassportOrganization | null;
   /** The public ID of the live passport whose PDF to offer. */
   pdfOf?: string;
+  locale: Locale;
+  /** On the public pages; not in the editor's preview, which has the sidebar's. */
+  languageSwitch?: boolean;
 }) {
+  const t = messagesFor(locale);
   return (
     <Box
       component="header"
@@ -468,17 +526,22 @@ export function PassportHeader({
           />
         )}
         <Box component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>
-          Digital Product Passport
+          {t.common.digitalProductPassport}
         </Box>
-        {pdfOf && (
-          <Box sx={{ ml: 'auto', display: 'flex' }}>
-            <PdfButton
-              publicId={pdfOf}
-              icon={<DownloadOutlined />}
-              sx={{ px: 3.5, fontWeight: 600, bgcolor: 'background.paper' }}
-            >
-              PDF
-            </PdfButton>
+        {(languageSwitch || pdfOf) && (
+          <Box
+            sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 2.5 }}
+          >
+            {languageSwitch && <LanguageSwitch variant="surface" />}
+            {pdfOf && (
+              <PdfButton
+                publicId={pdfOf}
+                icon={<DownloadOutlined />}
+                sx={{ px: 3.5, fontWeight: 600, bgcolor: 'background.paper' }}
+              >
+                PDF
+              </PdfButton>
+            )}
           </Box>
         )}
       </Box>
@@ -501,11 +564,14 @@ function Hero({
   passport,
   accent,
   failed,
+  locale,
 }: {
   passport: PublicPassport;
   accent: string;
   failed: boolean;
+  locale: Locale;
 }) {
+  const t = messagesFor(locale);
   const { product, coverImage, organization, preview } = passport;
   const rgb = hexToRgb(accent);
   const verified = !preview && !failed && passport.passport !== null;
@@ -553,7 +619,7 @@ function Hero({
             justifyContent: 'center',
           }}
         >
-          No cover image yet
+          {t.passport.noCoverImage}
         </Box>
       )}
       <Box
@@ -577,7 +643,7 @@ function Hero({
             }}
           >
             <VisibilityOutlined aria-hidden sx={{ fontSize: 18 }} />
-            Preview
+            {t.common.preview}
           </Box>
         )}
         {verified && (
@@ -601,7 +667,7 @@ function Hero({
             >
               <CheckOutlined sx={{ fontSize: 15 }} />
             </Box>
-            Verified Product
+            {t.common.verifiedProduct}
           </Box>
         )}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -650,7 +716,7 @@ function Hero({
             <dd>{product.sku}</dd>
           </div>
           <div>
-            <dt>Serial number</dt>
+            <dt>{t.common.serialNumber}</dt>
             <dd>{product.serialNumber}</dd>
           </div>
         </Box>
@@ -662,10 +728,14 @@ function Hero({
 function Materials({
   materials,
   accent,
+  locale,
 }: {
   materials: PublicPassport['materials'];
   accent: string;
+  locale: Locale;
 }) {
+  const t = messagesFor(locale);
+  const fmt = formatsFor(locale);
   const cell = {
     p: '14px 20px',
     borderBottom: 1,
@@ -700,16 +770,16 @@ function Materials({
         <thead>
           <tr>
             <Box component="th" scope="col" sx={{ width: '44%' }}>
-              Material
+              {t.passport.material}
             </Box>
             <Box component="th" scope="col" sx={{ width: '22%' }}>
               %
             </Box>
             <Box component="th" scope="col" sx={{ width: '18%' }}>
-              Origin
+              {t.passport.origin}
             </Box>
             <Box component="th" scope="col" sx={{ width: '16%' }}>
-              Recyclable
+              {t.common.recyclable}
             </Box>
           </tr>
         </thead>
@@ -724,13 +794,17 @@ function Materials({
                     component="span"
                     sx={{ minWidth: 52, fontFamily: MONO, fontSize: 13 }}
                   >
-                    {formatNumber(material.percentage)}%
+                    {fmt.number(material.percentage)}%
                   </Box>
                   <Bar value={material.percentage} accent={accent} />
                 </Box>
               </td>
-              <td>{material.originCountry?.name ?? '—'}</td>
-              <td>{material.isRecyclable ? 'Yes' : 'No'}</td>
+              <td>
+                {material.originCountry
+                  ? fmt.country(material.originCountry)
+                  : '—'}
+              </td>
+              <td>{material.isRecyclable ? t.common.yes : t.common.no}</td>
             </tr>
           ))}
         </tbody>
@@ -778,9 +852,13 @@ function Bar({
 
 function Certification({
   certification,
+  locale,
 }: {
   certification: PublicPassport['certifications'][number];
+  locale: Locale;
 }) {
+  const t = messagesFor(locale);
+  const fmt = formatsFor(locale);
   const expired = certification.status === 'expired';
   return (
     <Box
@@ -802,7 +880,7 @@ function Certification({
               : { bgcolor: 'dpp.neutral', color: 'text.primary' }),
           }}
         >
-          {expired ? 'Expired' : 'Valid'}
+          {expired ? t.passport.expired : t.passport.valid}
         </Box>
         <Box component="h3" sx={{ m: 0, fontSize: 17, fontWeight: 600 }}>
           {certification.name}
@@ -824,20 +902,24 @@ function Certification({
         }}
       >
         <div>
-          <dt>Issued</dt>
-          <dd>{formatDay(certification.issueDate)}</dd>
+          <dt>{t.passport.issued}</dt>
+          <dd>{fmt.day(certification.issueDate)}</dd>
         </div>
         <div>
-          <dt>{expired ? 'Expired on' : 'Valid until'}</dt>
+          <dt>{expired ? t.passport.expiredOn : t.passport.validUntil}</dt>
           <dd>
             {certification.expiryDate
-              ? formatDay(certification.expiryDate)
-              : 'Doesn’t expire'}
+              ? fmt.day(certification.expiryDate)
+              : t.passport.doesntExpire}
           </dd>
         </div>
       </Box>
-      <DownloadLink file={certification.file} what={certification.name}>
-        Certificate PDF
+      <DownloadLink
+        file={certification.file}
+        what={certification.name}
+        locale={locale}
+      >
+        {t.passport.certificatePdf}
       </DownloadLink>
     </Box>
   );
@@ -847,19 +929,22 @@ function Certification({
 function DownloadLink({
   file,
   what,
+  locale,
   children,
 }: {
   file: PassportFile;
   /** Which document, for screen readers: the visible text alone repeats. */
   what: string;
+  locale: Locale;
   children: string;
 }) {
+  const fmt = formatsFor(locale);
   return (
     <Box
       component="a"
       href={src(file.url)}
       download={file.name}
-      aria-label={`${children}: ${what}, PDF, ${formatFileSize(file.sizeBytes)}`}
+      aria-label={`${children}: ${what}, PDF, ${fmt.fileSize(file.sizeBytes)}`}
       sx={{
         alignSelf: 'flex-start',
         minHeight: 44,
@@ -888,10 +973,14 @@ function DownloadLink({
 function Sustainability({
   figures,
   accent,
+  locale,
 }: {
   figures: PublicPassport['sustainability'];
   accent: string;
+  locale: Locale;
 }) {
+  const t = messagesFor(locale);
+  const fmt = formatsFor(locale);
   if (!figures) {
     return (
       <Box
@@ -903,12 +992,12 @@ function Sustainability({
           fontSize: 15,
         }}
       >
-        No sustainability data yet
+        {t.passport.noSustainability}
       </Box>
     );
   }
   const show = (value: number | null) =>
-    value === null ? null : formatNumber(value);
+    value === null ? null : fmt.number(value);
   const recycled = figures.recycledContentPct;
   return (
     <>
@@ -921,40 +1010,44 @@ function Sustainability({
       >
         <Figure
           icon={<Co2Outlined />}
-          label="Carbon footprint"
+          label={t.common.carbonFootprint}
           value={show(figures.carbonFootprintKgCo2e)}
           unit="kg CO₂e"
+          locale={locale}
         />
         <Figure
           icon={<WaterDropOutlined />}
-          label="Water consumption"
+          label={t.common.waterConsumption}
           value={show(figures.waterConsumptionLiters)}
-          unit="litres"
+          unit={t.passport.litres}
+          locale={locale}
         />
         <Figure
           icon={<RecyclingOutlined />}
-          label="Recycled material"
-          value={recycled === null ? null : `${formatNumber(recycled)}%`}
+          label={t.common.recycledMaterial}
+          value={recycled === null ? null : `${fmt.number(recycled)}%`}
+          locale={locale}
         >
           {recycled !== null && <Bar value={recycled} accent={accent} wide />}
         </Figure>
         <Figure
           icon={<BuildOutlined />}
-          label="Repairability score"
+          label={t.common.repairabilityScore}
           value={show(figures.repairabilityScore)}
           unit="/ 10"
+          locale={locale}
         />
       </Box>
       <Box component="p" sx={{ m: 0, fontSize: 15 }}>
         <Box component="span" sx={{ color: 'text.secondary' }}>
-          Recyclable:
+          {t.common.recyclable}:
         </Box>{' '}
         <strong>
           {figures.isRecyclable === null
-            ? 'Not stated'
+            ? t.passport.notStated
             : figures.isRecyclable
-              ? 'Yes'
-              : 'No'}
+              ? t.common.yes
+              : t.common.no}
         </strong>
       </Box>
     </>
@@ -966,6 +1059,7 @@ function Figure({
   label,
   value,
   unit,
+  locale,
   children,
 }: {
   icon: ReactNode;
@@ -973,8 +1067,10 @@ function Figure({
   /** Null when it isn't filled in (only in a preview). */
   value: string | null;
   unit?: string;
+  locale: Locale;
   children?: ReactNode;
 }) {
+  const t = messagesFor(locale);
   return (
     <Box
       sx={{ ...CARD, p: 5, display: 'flex', flexDirection: 'column', gap: 2.5 }}
@@ -999,7 +1095,7 @@ function Figure({
       </Box>
       {value === null ? (
         <Box component="span" sx={{ fontSize: 15, color: 'text.secondary' }}>
-          Not filled in yet
+          {t.passport.notFilledIn}
         </Box>
       ) : (
         <Box
@@ -1032,11 +1128,15 @@ function PassportRecord({
   passport,
   accent,
   failed,
+  locale,
 }: {
   passport: PublicPassport;
   accent: string;
   failed: boolean;
+  locale: Locale;
 }) {
+  const t = messagesFor(locale);
+  const fmt = formatsFor(locale);
   const record = passport.passport;
   if (!record) {
     return (
@@ -1050,10 +1150,10 @@ function PassportRecord({
         }}
       >
         <Box component="span" sx={{ fontSize: 16, fontWeight: 600 }}>
-          Not published yet
+          {t.passport.notPublished}
         </Box>
         <Box component="span" sx={{ fontSize: 14, color: 'text.secondary' }}>
-          The passport ID and QR code are created on first publish.
+          {t.passport.createdOnPublish}
         </Box>
       </Box>
     );
@@ -1084,7 +1184,7 @@ function PassportRecord({
         }}
       >
         <Box sx={{ gridColumn: '1 / -1' }}>
-          <dt>Passport ID</dt>
+          <dt>{t.passport.passportId}</dt>
           <Box
             component="dd"
             sx={{ fontFamily: MONO, fontSize: 14, wordBreak: 'break-all' }}
@@ -1093,18 +1193,18 @@ function PassportRecord({
           </Box>
         </Box>
         <div>
-          <dt>Created</dt>
-          <dd>{formatLongDay(record.createdOn)}</dd>
+          <dt>{t.passport.created}</dt>
+          <dd>{fmt.longDay(record.createdOn)}</dd>
         </div>
         {/* A preview isn't a version yet. */}
         {!passport.preview && (
           <div>
-            <dt>Version</dt>
+            <dt>{t.common.version}</dt>
             <dd>{record.version}</dd>
           </div>
         )}
         <div>
-          <dt>Status</dt>
+          <dt>{t.passport.status}</dt>
           <Box
             component="dd"
             sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
@@ -1119,19 +1219,19 @@ function PassportRecord({
                 bgcolor: active ? accent : 'error.main',
               }}
             />
-            {active ? 'Active' : 'Withdrawn'}
+            {active ? t.passport.active : t.common.status.withdrawn}
           </Box>
         </div>
         {record.verification && (
           <div>
-            <dt>Verification</dt>
+            <dt>{t.passport.verification}</dt>
             {failed ? (
               <Box component="dd" sx={{ fontWeight: 600, color: 'error.main' }}>
-                Doesn’t match the published record
+                {t.passport.doesntMatch}
               </Box>
             ) : (
               <Box component="dd" sx={{ fontWeight: 600 }}>
-                Verified · content hash{' '}
+                {t.passport.verifiedHash}{' '}
                 <Box component="span" sx={{ fontFamily: MONO, fontSize: 13 }}>
                   {record.verification.contentHash.slice(0, 8)}
                 </Box>
@@ -1158,13 +1258,13 @@ function PassportRecord({
         <Box
           component="img"
           src={src(record.qrCode)}
-          alt="QR code linking to this passport"
+          alt={t.passport.qrAlt}
           width={132}
           height={132}
           sx={{ display: 'block', width: 132, height: 132 }}
         />
         <Box component="span" sx={{ fontSize: 12, color: '#555555' }}>
-          Scan to open this passport
+          {t.passport.scanToOpen}
         </Box>
       </Box>
     </Box>
@@ -1178,11 +1278,14 @@ function PassportRecord({
 export function PassportFooter({
   organization,
   year,
+  locale,
 }: {
   organization: PassportOrganization | null;
   /** The passport's year; none in a preview of a product never published. */
   year: number | null;
+  locale: Locale;
 }) {
+  const t = messagesFor(locale);
   return (
     <Box
       component="footer"
@@ -1219,11 +1322,8 @@ export function PassportFooter({
             )}
           </span>
         )}
-        <span>
-          When this page is opened we record the time, IP address, browser,
-          operating system, language and approximate country, to count visits.
-        </span>
-        <span>Powered by DPP Studio</span>
+        <span>{t.passport.privacy}</span>
+        <span>{t.passport.poweredBy}</span>
       </Box>
     </Box>
   );

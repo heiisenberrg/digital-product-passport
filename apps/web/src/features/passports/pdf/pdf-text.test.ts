@@ -103,3 +103,48 @@ describe('yesNo', () => {
     expect(yesNo(null)).toBe('Not stated');
   });
 });
+
+describe('the PDF’s words in Italian', () => {
+  it('names the file, the footer and the pages in Italian', () => {
+    expect(pdfFileName('NVK-JKT-2041', 'it')).toBe(
+      'NVK-JKT-2041-passaporto.pdf',
+    );
+    expect(
+      generatedLine(
+        new Date(2026, 11, 13, 9, 30),
+        3,
+        'https://dpp.example.com/passport/7c9e6679',
+        'it',
+      ),
+    ).toBe(
+      'Generato il 13 dic 2026 dalla versione 3 del passaporto · https://dpp.example.com/passport/7c9e6679',
+    );
+    expect(pageOf(1, 2, 'it')).toBe('Pagina 1 di 2');
+  });
+
+  it('words the figures with Italian numbers and units', () => {
+    expect(
+      sustainabilityFigures(
+        {
+          carbonFootprintKgCo2e: 14.2,
+          waterConsumptionLiters: 1234.5,
+          recycledContentPct: 76,
+          repairabilityScore: null,
+          isRecyclable: true,
+        },
+        'it',
+      ),
+    ).toEqual([
+      { label: 'Impronta di carbonio', value: '14,2 kg CO₂e' },
+      { label: 'Consumo di acqua', value: '1.234,5 litri' },
+      { label: 'Materiale riciclato', value: '76%' },
+      { label: 'Indice di riparabilità', value: 'Non ancora compilato' },
+    ]);
+  });
+
+  it('answers sì, no, or non indicato', () => {
+    expect(yesNo(true, 'it')).toBe('Sì');
+    expect(yesNo(false, 'it')).toBe('No');
+    expect(yesNo(null, 'it')).toBe('Non indicato');
+  });
+});

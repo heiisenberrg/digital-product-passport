@@ -40,9 +40,8 @@ import {
 } from '@/features/products/components/QrCodeDialog';
 import { RestoreProductDialog } from '@/features/products/components/RestoreProductDialog';
 import { UnpublishDialog } from '@/features/products/components/UnpublishDialog';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
-import { formatShortDate } from '@/lib/format/date';
-import { countOf, formatNumber } from '@/lib/format/number';
 import { useSearchText } from '@/lib/search/useSearchText';
 import { useUrlState } from '@/lib/search/useUrlState';
 import {
@@ -60,11 +59,6 @@ import { PdfButton } from './PdfButton';
 
 type Tab = 'ALL' | PassportStatus;
 
-const STATUS_NAMES: Record<PassportStatus, string> = {
-  ACTIVE: 'active',
-  WITHDRAWN: 'withdrawn',
-};
-
 /**
  * The Passports page: the organization's published passports, a page at a
  * time, with withdrawn ones (and why), and the selected one's QR code and
@@ -74,6 +68,7 @@ const STATUS_NAMES: Record<PassportStatus, string> = {
  * selected passport. Reads the URL: render inside <Suspense>.
  */
 export function PassportsView() {
+  const t = useMessages();
   const [state, setState] = useUrlState(readPassportList, writePassportList);
   const passports = usePassports(passportQuery(state));
   /** A new search, tab or page size starts again from page 1. */
@@ -121,14 +116,10 @@ export function PassportsView() {
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Product Passports"
+        title={t.passport.list.title}
         subtitle={
           counts ? (
-            counts.all === 0 ? (
-              '0 passports'
-            ) : (
-              `${countOf(counts.all, 'passport')} · ${formatNumber(counts.active)} active · ${formatNumber(counts.withdrawn)} withdrawn`
-            )
+            t.passport.list.summary(counts.all, counts.active, counts.withdrawn)
           ) : (
             <Skeleton width={280} />
           )
@@ -137,18 +128,26 @@ export function PassportsView() {
           counts &&
           counts.all > 0 && (
             <SegmentedTabs<Tab>
-              label="Filter passports"
+              label={t.passport.list.filter}
               controls={resultsId}
               value={state.status ?? 'ALL'}
               onChange={(tab) =>
                 change({ status: tab === 'ALL' ? undefined : tab })
               }
               tabs={[
-                { value: 'ALL', label: 'All', count: counts.all },
-                { value: 'ACTIVE', label: 'Active', count: counts.active },
+                {
+                  value: 'ALL',
+                  label: t.passport.list.tabs.all,
+                  count: counts.all,
+                },
+                {
+                  value: 'ACTIVE',
+                  label: t.passport.list.tabs.active,
+                  count: counts.active,
+                },
                 {
                   value: 'WITHDRAWN',
-                  label: 'Withdrawn',
+                  label: t.passport.list.tabs.withdrawn,
                   count: counts.withdrawn,
                 },
               ]}
@@ -167,20 +166,20 @@ export function PassportsView() {
               color="inherit"
               onClick={() => passports.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the passports.
+          {t.passport.list.loadFailed}
           {passports.error instanceof ApiError &&
-            ` Reference ${passports.error.body.requestId}.`}
+            t.passport.list.reference(passports.error.body.requestId)}
         </Alert>
       ) : !list ? (
         <ListSkeleton />
       ) : list.counts.all === 0 ? (
         <EmptyState
           icon={ContactPageOutlined}
-          title="No passports yet"
+          title={t.passport.list.noneYet}
           action={
             <Button
               variant="outlined"
@@ -188,17 +187,17 @@ export function PassportsView() {
               component={NextLink}
               href="/products"
             >
-              Go to Products
+              {t.passport.list.goToProducts}
             </Button>
           }
         >
-          Passports appear here when you publish a product.
+          {t.passport.list.appearWhenPublished}
         </EmptyState>
       ) : (
         <>
           <SearchField
-            label="Search passports"
-            placeholder="Search by product, SKU or passport ID"
+            label={t.passport.list.searchLabel}
+            placeholder={t.passport.list.searchPlaceholder}
             value={text}
             onChange={setText}
             sx={{ maxWidth: 420 }}
@@ -216,19 +215,21 @@ export function PassportsView() {
             ) : !selected ? (
               <EmptyState
                 icon={SearchOffOutlined}
-                title={`Page ${state.page} is past the end`}
+                title={t.passport.list.pastEnd(state.page)}
                 action={
                   <Button
                     variant="outlined"
                     color="inherit"
                     onClick={() => setState({ ...state, page: 1 })}
                   >
-                    Go to the first page
+                    {t.passport.list.firstPage}
                   </Button>
                 }
               >
-                {countOf(list.meta.total, 'passport')} match, on{' '}
-                {countOf(list.meta.totalPages, 'page')}.
+                {t.passport.list.matchesOnPages(
+                  list.meta.total,
+                  list.meta.totalPages,
+                )}
               </EmptyState>
             ) : (
               <Box
@@ -251,25 +252,36 @@ export function PassportsView() {
                       position: 'relative',
                     }}
                   >
-                    <Table aria-label="Passports" sx={{ minWidth: 960 }}>
+                    <Table
+                      aria-label={t.common.passports}
+                      sx={{ minWidth: 960 }}
+                    >
                       <TableHead>
                         <TableRow>
-                          <TableCell sx={{ width: '24%' }}>Product</TableCell>
+                          <TableCell sx={{ width: '24%' }}>
+                            {t.common.product}
+                          </TableCell>
                           <TableCell sx={{ width: '13%' }}>
-                            Passport ID
+                            {t.passport.passportId}
                           </TableCell>
-                          <TableCell sx={{ width: '14%' }}>Status</TableCell>
-                          <TableCell sx={{ width: '7%' }}>Version</TableCell>
-                          <TableCell sx={{ width: '11%' }}>
-                            First published
+                          <TableCell sx={{ width: '14%' }}>
+                            {t.passport.status}
+                          </TableCell>
+                          <TableCell sx={{ width: '7%' }}>
+                            {t.common.version}
                           </TableCell>
                           <TableCell sx={{ width: '11%' }}>
-                            Last published
+                            {t.passport.firstPublished}
+                          </TableCell>
+                          <TableCell sx={{ width: '11%' }}>
+                            {t.passport.list.lastPublished}
                           </TableCell>
                           <TableCell align="right" sx={{ width: '7%' }}>
-                            Views
+                            {t.common.views}
                           </TableCell>
-                          <TableCell align="right">Actions</TableCell>
+                          <TableCell align="right">
+                            {t.passport.list.actions}
+                          </TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
@@ -354,10 +366,11 @@ export function PassportsView() {
 
 /** The page before the URL is known: the heading and the table loading. */
 export function PassportsSkeleton() {
+  const t = useMessages();
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Product Passports"
+        title={t.passport.list.title}
         subtitle={<Skeleton width={280} />}
       />
       <ListSkeleton />
@@ -378,14 +391,14 @@ function NoPassports({
   onClearSearch: () => void;
   onShowAll: () => void;
 }) {
-  const status = state.status && STATUS_NAMES[state.status];
+  const t = useMessages();
   return (
     <EmptyState
       icon={SearchOffOutlined}
       title={
         state.q
-          ? `No passports match “${state.q}”`
-          : `No ${status ?? ''} passports`
+          ? t.passport.list.noneMatch(state.q)
+          : t.passport.list.noneIn[state.status ?? 'ALL']
       }
       action={
         <Box
@@ -398,22 +411,22 @@ function NoPassports({
         >
           {state.q && (
             <Button variant="outlined" color="inherit" onClick={onClearSearch}>
-              Clear search
+              {t.passport.list.clearSearch}
             </Button>
           )}
           {state.status && (
             <Button variant="outlined" color="inherit" onClick={onShowAll}>
-              Show all passports
+              {t.passport.list.showAll}
             </Button>
           )}
         </Box>
       }
     >
       {state.q
-        ? status && `Among the ${status} passports.`
+        ? state.status && t.passport.list.among[state.status]
         : state.status === 'WITHDRAWN'
-          ? 'A passport is withdrawn when its product is deleted or unpublished.'
-          : 'A passport is active while its product is published.'}
+          ? t.passport.list.whenWithdrawn
+          : t.passport.list.whenActive}
     </EmptyState>
   );
 }
@@ -424,14 +437,16 @@ function subjectOf(item: PassportListItem): QrSubject {
 }
 
 /** "Product deleted 12 Dec 2026" under a withdrawn passport's status. */
-function withdrawalText({
-  reason,
-  at,
-}: NonNullable<PassportListItem['withdrawal']>): string {
-  const day = formatShortDate(new Date(at));
+function WithdrawalText({
+  withdrawal: { reason, at },
+}: {
+  withdrawal: NonNullable<PassportListItem['withdrawal']>;
+}) {
+  const t = useMessages();
+  const day = useFormats().shortDate(new Date(at));
   return reason === 'PRODUCT_DELETED'
-    ? `Product deleted ${day}`
-    : `Unpublished ${day}`;
+    ? t.passport.list.productDeleted(day)
+    : t.passport.list.unpublishedOn(day);
 }
 
 function PassportRow({
@@ -453,6 +468,8 @@ function PassportRow({
   /** For administrators, on a deleted product's passport. */
   onRestore?: () => void;
 }) {
+  const t = useMessages();
+  const fmt = useFormats();
   const { name, sku } = item.product;
   const withdrawn = item.status === 'WITHDRAWN';
   const deleted = item.product.deletedAt !== null;
@@ -469,7 +486,7 @@ function PassportRow({
       <TableCell>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
           <ButtonBase
-            aria-label={`Show QR code for ${name}`}
+            aria-label={t.passport.list.showQr(name)}
             onClick={onShowQr}
             sx={{
               flex: 'none',
@@ -527,7 +544,7 @@ function PassportRow({
           </Typography>
           <CopyButton
             value={item.publicId}
-            label={`Copy full passport ID for ${name}`}
+            label={t.passport.list.copyId(name)}
             size={32}
           />
         </Box>
@@ -535,13 +552,15 @@ function PassportRow({
       <TableCell>
         <Stack sx={{ gap: 1, alignItems: 'flex-start' }}>
           {withdrawn ? (
-            <StatusPill tone="withdrawn">Withdrawn</StatusPill>
+            <StatusPill tone="withdrawn">
+              {t.common.status.withdrawn}
+            </StatusPill>
           ) : (
-            <StatusPill tone="neutral">Active</StatusPill>
+            <StatusPill tone="neutral">{t.passport.active}</StatusPill>
           )}
           {item.withdrawal && (
             <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-              {withdrawalText(item.withdrawal)}
+              <WithdrawalText withdrawal={item.withdrawal} />
             </Typography>
           )}
         </Stack>
@@ -549,10 +568,10 @@ function PassportRow({
       <TableCell>
         <Typography variant="mono">v{item.version}</Typography>
       </TableCell>
-      <TableCell>{formatShortDate(new Date(item.firstPublishedAt))}</TableCell>
-      <TableCell>{formatShortDate(new Date(item.publishedAt))}</TableCell>
+      <TableCell>{fmt.shortDate(new Date(item.firstPublishedAt))}</TableCell>
+      <TableCell>{fmt.shortDate(new Date(item.publishedAt))}</TableCell>
       <TableCell align="right">
-        <Typography variant="mono">{formatNumber(item.views)}</Typography>
+        <Typography variant="mono">{fmt.number(item.views)}</Typography>
       </TableCell>
       <TableCell align="right">
         <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
@@ -561,12 +580,12 @@ function PassportRow({
             href={item.url}
             target="_blank"
             rel="noopener"
-            aria-label={`Open passport for ${name} (opens in a new tab)`}
+            aria-label={t.passport.list.openPassport(name)}
           >
             <OpenInNewOutlined sx={{ fontSize: 20 }} />
           </IconButton>
           <IconButton
-            aria-label={`Download QR code for ${name}`}
+            aria-label={t.passport.list.downloadQr(name)}
             onClick={onShowQr}
           >
             <DownloadOutlined sx={{ fontSize: 20 }} />
@@ -577,11 +596,11 @@ function PassportRow({
               color="inherit"
               size="small"
               startIcon={<RestoreOutlined />}
-              aria-label={`Restore product ${name}`}
+              aria-label={t.passport.list.restoreProductOf(name)}
               onClick={onRestore}
               sx={{ ml: 1.5, px: 2.5 }}
             >
-              Restore product
+              {t.passport.list.restoreProduct}
             </Button>
           )}
           {unpublished && (
@@ -591,10 +610,10 @@ function PassportRow({
               variant="outlined"
               color="inherit"
               size="small"
-              aria-label={`Open editor for ${name}`}
+              aria-label={t.passport.list.openEditorFor(name)}
               sx={{ ml: 1.5, px: 2.5 }}
             >
-              Open editor
+              {t.passport.list.openEditor}
             </Button>
           )}
         </Box>
@@ -616,6 +635,7 @@ function SelectedPassport({
   item: PassportListItem;
   onUnpublish?: () => void;
 }) {
+  const t = useMessages();
   const headingId = useId();
   const productId = item.product.id;
   return (
@@ -643,7 +663,7 @@ function SelectedPassport({
             color: 'text.secondary',
           }}
         >
-          Selected passport
+          {t.passport.list.selected}
         </Typography>
         <Typography
           id={headingId}
@@ -675,7 +695,7 @@ function SelectedPassport({
           download
           sx={{ flex: '1 1 120px' }}
         >
-          Download PNG
+          {t.passport.list.downloadPng}
         </Button>
         <Button
           variant="outlined"
@@ -684,17 +704,17 @@ function SelectedPassport({
           download
           sx={{ flex: '1 1 120px' }}
         >
-          Download SVG
+          {t.passport.list.downloadSvg}
         </Button>
       </Box>
       {item.status === 'ACTIVE' && (
         <PdfButton publicId={item.publicId} icon={<DescriptionOutlined />}>
-          Export PDF
+          {t.passport.list.exportPdf}
         </PdfButton>
       )}
       {onUnpublish && (
         <Button variant="outlined" color="inherit" onClick={onUnpublish}>
-          Unpublish
+          {t.passport.list.unpublish}
         </Button>
       )}
     </Card>
@@ -702,8 +722,9 @@ function SelectedPassport({
 }
 
 function ListSkeleton() {
+  const t = useMessages();
   return (
-    <Card role="status" aria-busy="true" aria-label="Loading passports">
+    <Card role="status" aria-busy="true" aria-label={t.passport.list.loading}>
       <Stack sx={{ p: 4, gap: 4 }}>
         {[220, 180, 240, 200].map((width) => (
           <Box

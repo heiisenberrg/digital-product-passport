@@ -1,5 +1,6 @@
 import 'server-only';
 import { renderToBuffer } from '@react-pdf/renderer';
+import type { Locale } from '@/i18n/locale';
 import { serverEnv } from '@/lib/env';
 import type { PublicPassport } from '../components/PassportView';
 import { PassportPdf } from './PassportPdf';
@@ -28,13 +29,14 @@ async function fromApi(path: string): Promise<Buffer> {
 }
 
 /**
- * A published passport as a PDF: its QR code, cover and logo from the API,
- * set with the passport's own data. Throws when any of them can't be had,
- * rather than print a passport with a part missing.
+ * A published passport as a PDF in `locale`: its QR code, cover and logo from
+ * the API, set with the passport's own data. Throws when any of them can't be
+ * had, rather than print a passport with a part missing.
  */
 export async function renderPassportPdf(
   passport: PublicPassport,
   generatedAt: Date = new Date(),
+  locale: Locale = 'en',
 ): Promise<Buffer> {
   const record = passport.passport;
   if (!record) throw new Error('A preview has no passport to print.');
@@ -57,6 +59,7 @@ export async function renderPassportPdf(
       cover={cover}
       logo={logo}
       generatedAt={generatedAt}
+      locale={locale}
     />,
   );
 }

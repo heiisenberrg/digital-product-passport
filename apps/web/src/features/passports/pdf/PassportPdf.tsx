@@ -2,8 +2,9 @@
    has no alt, since the PDFs it writes aren't tagged. */
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
-import { formatDay, formatLongDay } from '@/lib/format/date';
-import { formatNumber } from '@/lib/format/number';
+import { formatsFor } from '@/i18n/format';
+import type { Locale } from '@/i18n/locale';
+import { messagesFor } from '@/i18n/messages';
 import type { PublicPassport } from '../components/PassportView';
 import {
   generatedLine,
@@ -47,7 +48,8 @@ const MONO_WIDTH = 25;
  * materials and sustainability on the first page; certifications and
  * documents from the second. Every page ends with where and when it came
  * from. Like the page, empty optional sections are left out, and a passport
- * whose content no longer matches its hash says so at the top.
+ * whose content no longer matches its hash says so at the top. Its words,
+ * dates and numbers are in `locale`; the passport's own data stays as typed.
  */
 export function PassportPdf({
   passport,
@@ -56,6 +58,7 @@ export function PassportPdf({
   cover,
   logo,
   generatedAt,
+  locale = 'en',
 }: {
   passport: PublicPassport;
   record: PassportRecord;
@@ -63,7 +66,10 @@ export function PassportPdf({
   cover: PdfImage | null;
   logo: PdfImage | null;
   generatedAt: Date;
+  locale?: Locale;
 }) {
+  const t = messagesFor(locale);
+  const fmt = formatsFor(locale);
   const { organization, product } = passport;
   const failed = record.verification?.verified === false;
   const secondPage =
@@ -71,12 +77,12 @@ export function PassportPdf({
 
   return (
     <Document
-      title={`${product.name} · Product Passport`}
+      title={t.passport.meta.title(product.name)}
       author={organization.name}
-      subject="Digital Product Passport"
+      subject={t.common.digitalProductPassport}
       creator="DPP Studio"
       producer="DPP Studio"
-      language="en"
+      language={locale}
     >
       <Page
         size="A4"
@@ -135,7 +141,7 @@ export function PassportPdf({
               {organization.name}
             </Text>
           )}
-          <Text style={KICKER}>Digital Product Passport</Text>
+          <Text style={KICKER}>{t.common.digitalProductPassport}</Text>
         </View>
 
         {failed && (
@@ -151,10 +157,8 @@ export function PassportPdf({
             }}
           >
             <Text>
-              <Text style={{ fontWeight: 600 }}>
-                This passport doesn’t match its published record.
-              </Text>{' '}
-              Don’t rely on it; contact {organization.name}.
+              <Text style={{ fontWeight: 600 }}>{t.passport.pdf.mismatch}</Text>{' '}
+              {t.passport.mismatchAdvice(organization.name)}
             </Text>
           </View>
         )}
@@ -175,7 +179,10 @@ export function PassportPdf({
             </Text>
             <View style={{ gap: pt(2) }}>
               <Pair label="SKU" value={product.sku} />
-              <Pair label="Serial number" value={product.serialNumber} />
+              <Pair
+                label={t.common.serialNumber}
+                value={product.serialNumber}
+              />
             </View>
             {cover && (
               <Image
@@ -199,27 +206,27 @@ export function PassportPdf({
             }}
           >
             <Text style={{ ...KICKER, letterSpacing: pt(10) * 0.06 }}>
-              Passport
+              {t.common.passport}
             </Text>
             <Image
               src={{ data: qrCode.data, format: qrCode.format }}
               style={{ alignSelf: 'center', width: pt(120), height: pt(120) }}
             />
             <View style={{ gap: pt(6), fontSize: pt(10), lineHeight: 14 / 10 }}>
-              <Text style={{ color: MUTED }}>Passport ID</Text>
+              <Text style={{ color: MUTED }}>{t.passport.passportId}</Text>
               <MonoLines text={record.publicId} />
-              <Row label="Version" value={String(record.version)} />
+              <Row label={t.common.version} value={String(record.version)} />
               <Row
-                label="First published"
-                value={formatDay(record.createdOn)}
+                label={t.passport.firstPublished}
+                value={fmt.day(record.createdOn)}
               />
-              <Text style={{ color: MUTED }}>Link</Text>
+              <Text style={{ color: MUTED }}>{t.passport.pdf.link}</Text>
               <MonoLines text={record.url} />
             </View>
           </View>
         </View>
 
-        <Section title="Product information">
+        <Section title={t.passport.productInformation}>
           {product.description && (
             <Text style={{ marginBottom: pt(8) }}>{product.description}</Text>
           )}
@@ -230,46 +237,48 @@ export function PassportPdf({
               columnGap: pt(28),
             }}
           >
-            <Labelled label="Category" value={product.category} />
+            <Labelled label={t.passport.category} value={product.category} />
             {product.productionDate && (
               <Labelled
-                label="Production date"
-                value={formatLongDay(product.productionDate)}
+                label={t.passport.productionDate}
+                value={fmt.longDay(product.productionDate)}
               />
             )}
             {product.originCountry && (
               <Labelled
-                label="Country of origin"
-                value={product.originCountry.name}
+                label={t.common.countryOfOrigin}
+                value={fmt.country(product.originCountry)}
               />
             )}
           </View>
         </Section>
 
         {passport.materials.length > 0 && (
-          <Section title="Materials">
+          <Section title={t.common.materials}>
             <Table
               columns={[
-                { label: 'Material', width: '46%' },
+                { label: t.passport.material, width: '46%' },
                 { label: '%', width: '12%', align: 'right' },
-                { label: 'Origin', width: '22%' },
-                { label: 'Recyclable', width: '20%' },
+                { label: t.passport.origin, width: '22%' },
+                { label: t.common.recyclable, width: '20%' },
               ]}
               rows={passport.materials.map((material) => [
                 material.name,
-                `${formatNumber(material.percentage)}%`,
-                material.originCountry?.name ?? '—',
-                yesNo(material.isRecyclable),
+                `${fmt.number(material.percentage)}%`,
+                material.originCountry
+                  ? fmt.country(material.originCountry)
+                  : '—',
+                yesNo(material.isRecyclable, locale),
               ])}
             />
           </Section>
         )}
 
-        <Section title="Sustainability">
+        <Section title={t.common.sustainability}>
           {passport.sustainability ? (
             <>
               <View style={{ flexDirection: 'row', gap: pt(8) }}>
-                {sustainabilityFigures(passport.sustainability).map(
+                {sustainabilityFigures(passport.sustainability, locale).map(
                   (figure) => (
                     <View
                       key={figure.label}
@@ -303,41 +312,42 @@ export function PassportPdf({
                 )}
               </View>
               <Text style={{ marginTop: pt(8) }}>
-                Recyclable: {yesNo(passport.sustainability.isRecyclable)}
+                {t.common.recyclable}:{' '}
+                {yesNo(passport.sustainability.isRecyclable, locale)}
               </Text>
             </>
           ) : (
-            <Text style={{ color: MUTED }}>No sustainability data yet</Text>
+            <Text style={{ color: MUTED }}>{t.passport.noSustainability}</Text>
           )}
         </Section>
 
         {passport.certifications.length > 0 && (
           <Section
-            title="Certifications"
+            title={t.common.certifications}
             startsPage={secondPage === 'certifications'}
           >
             <Table
               columns={[
-                { label: 'Certification', width: '32%' },
-                { label: 'Issuer', width: '26%' },
-                { label: 'Issued', width: '14%' },
-                { label: 'Valid until', width: '16%' },
-                { label: 'Status', width: '12%' },
+                { label: t.passport.pdf.certification, width: '32%' },
+                { label: t.passport.pdf.issuer, width: '26%' },
+                { label: t.passport.pdf.issued, width: '14%' },
+                { label: t.passport.pdf.validUntil, width: '16%' },
+                { label: t.passport.status, width: '12%' },
               ]}
               rows={passport.certifications.map((certification) => {
                 const expired = certification.status === 'expired';
                 return [
                   certification.name,
                   certification.issuingAuthority,
-                  formatDay(certification.issueDate),
+                  fmt.day(certification.issueDate),
                   certification.expiryDate
-                    ? formatDay(certification.expiryDate)
-                    : 'Doesn’t expire',
+                    ? fmt.day(certification.expiryDate)
+                    : t.passport.doesntExpire,
                   <Text
                     key="status"
                     style={{ fontWeight: 600, color: expired ? EXPIRED : INK }}
                   >
-                    {expired ? 'Expired' : 'Valid'}
+                    {expired ? t.passport.expired : t.passport.valid}
                   </Text>,
                 ];
               })}
@@ -346,11 +356,14 @@ export function PassportPdf({
         )}
 
         {passport.documents.length > 0 && (
-          <Section title="Documents" startsPage={secondPage === 'documents'}>
+          <Section
+            title={t.common.documents}
+            startsPage={secondPage === 'documents'}
+          >
             <Table
               columns={[
-                { label: 'Type', width: '34%' },
-                { label: 'Title', width: '66%' },
+                { label: t.passport.pdf.type, width: '34%' },
+                { label: t.passport.pdf.title, width: '66%' },
               ]}
               rows={passport.documents.map((document) => [
                 'PDF',
@@ -358,7 +371,7 @@ export function PassportPdf({
               ])}
             />
             <Text style={{ marginTop: pt(8), color: MUTED }}>
-              Documents can be downloaded from the passport link.
+              {t.passport.pdf.documentsFromLink}
             </Text>
           </Section>
         )}
@@ -381,12 +394,12 @@ export function PassportPdf({
           }}
         >
           <Text style={{ flexShrink: 1 }}>
-            {generatedLine(generatedAt, record.version, record.url)}
+            {generatedLine(generatedAt, record.version, record.url, locale)}
           </Text>
           <Text
             style={{ flexShrink: 0 }}
             render={({ pageNumber, totalPages }) =>
-              pageOf(pageNumber, totalPages)
+              pageOf(pageNumber, totalPages, locale)
             }
           />
         </View>

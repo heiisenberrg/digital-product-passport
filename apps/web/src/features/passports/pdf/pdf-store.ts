@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { Locale } from '@/i18n/locale';
 import type { PublicPassport } from '../components/PassportView';
 
 export interface PdfStoreLimits {
@@ -100,11 +101,18 @@ export class PdfStore {
 
 /**
  * What a PDF shows: the passport as the API serves it (verification and
- * expired certifications included) and the day in its footer. Any change
- * makes another key, so a kept PDF is never older than its passport.
+ * expired certifications included), the day in its footer and its language.
+ * Any change makes another key, so a kept PDF is never older than its
+ * passport, nor sent in the other language.
  */
-export function pdfKey(passport: PublicPassport, day: string): string {
+export function pdfKey(
+  passport: PublicPassport,
+  day: string,
+  locale: Locale = 'en',
+): string {
   return createHash('sha256')
+    .update(locale)
+    .update('\n')
     .update(day)
     .update('\n')
     .update(JSON.stringify(passport))

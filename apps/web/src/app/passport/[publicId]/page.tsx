@@ -1,12 +1,13 @@
-import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { PassportWithdrawn } from '@/features/passports/components/PassportGone';
+import { PassportSkeleton } from '@/features/passports/components/PassportSkeleton';
 import { PassportView } from '@/features/passports/components/PassportView';
 import { ViewBeacon } from '@/features/passports/components/ViewBeacon';
 import { lookUpPassport } from '@/features/passports/server';
+import { messagesFor } from '@/i18n/messages';
+import { getLocale } from '@/i18n/server';
 
 /** Long enough for a search result or a link preview, cut at a word. */
 function summary(text: string, max = 160): string {
@@ -20,27 +21,29 @@ export async function generateMetadata({
 }: PageProps<'/passport/[publicId]'>): Promise<Metadata> {
   const { publicId } = await params;
   const lookup = await lookUpPassport(publicId);
+  // Per visit already (the lookup above), so in the visitor's language.
+  const t = messagesFor(await getLocale()).passport.meta;
   // The page itself shows "We can’t find this passport" (not-found.tsx). Its
   // static shell has already been sent, so the status stays 200: noindex
   // keeps it out of search results, and the API answers 404 itself.
   if (lookup.kind === 'not-found') {
     return {
-      title: { absolute: 'Passport not found' },
+      title: { absolute: t.notFound },
       robots: { index: false },
     };
   }
   if (lookup.kind === 'withdrawn') {
     return {
-      title: { absolute: 'Passport no longer available' },
+      title: { absolute: t.gone },
       robots: { index: false },
     };
   }
 
   const { organization, product, coverImage, passport } = lookup.passport;
-  const title = `${product.name} · Product Passport`;
+  const title = t.title(product.name);
   const description = product.description
     ? summary(product.description)
-    : `The digital product passport of ${product.name} by ${organization.name}.`;
+    : t.description(product.name, organization.name);
   // The API's file paths, as this site serves them to link previews.
   const origin = passport ? new URL(passport.url).origin : null;
   return {
@@ -68,9 +71,10 @@ export async function generateMetadata({
 
 /**
  * /passport/{publicId}: what a product's link and QR code open, for anyone.
- * Rendered on the server from the live version; a withdrawn passport says who
- * withdrew it and when, and an unknown one is a 404. A visit is counted from
- * the browser (ViewBeacon), once per session.
+ * Rendered on the server from the live version, per visit, in the language of
+ * the visitor's cookie; a withdrawn passport says who withdrew it and when,
+ * and an unknown one is a 404. A visit is counted from the browser
+ * (ViewBeacon), once per session.
  */
 export default function PassportPage({
   params,
@@ -88,47 +92,22 @@ async function Passport({
   const { publicId } = await params;
   const lookup = await lookUpPassport(publicId);
   if (lookup.kind === 'not-found') notFound();
+  // Inside the Suspense boundary, which renders per visit anyway: reading the
+  // cookie here leaves the rest of the page prebuilt. The language switch's
+  // router.refresh() renders this part again in the new language.
+  const locale = await getLocale();
   if (lookup.kind === 'withdrawn') {
-    return <PassportWithdrawn passport={lookup.withdrawn} />;
+    return <PassportWithdrawn passport={lookup.withdrawn} locale={locale} />;
   }
   return (
     <>
       <ViewBeacon publicId={publicId} />
-      <PassportView passport={lookup.passport} exportPdf />
-    </>
-  );
-}
-
-function PassportSkeleton() {
-  return (
-    <Box
-      role="status"
-      aria-busy="true"
-      aria-label="Loading the passport"
-      sx={{ minHeight: '100vh', bgcolor: 'background.default' }}
-    >
-      <Box
-        sx={{
-          height: 61,
-          bgcolor: 'background.paper',
-          borderBottom: 1,
-          borderColor: 'divider',
-        }}
+      <PassportView
+        passport={lookup.passport}
+        locale={locale}
+        exportPdf
+        languageSwitch
       />
-      <Box
-        sx={{
-          maxWidth: 1120,
-          mx: 'auto',
-          p: '32px 24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 5,
-        }}
-      >
-        <Skeleton variant="rounded" height={380} sx={{ borderRadius: 4 }} />
-        <Skeleton variant="rounded" width={420} height={36} />
-        <Skeleton variant="rounded" height={180} />
-      </Box>
-    </Box>
+    </>
   );
 }

@@ -105,3 +105,50 @@ describe('PdfButton', () => {
     );
   });
 });
+
+describe('PdfButton in Italian', () => {
+  function renderItalian() {
+    return renderWithProviders(
+      <PdfButton publicId={PUBLIC_ID} icon={<DescriptionOutlined />}>
+        Esporta PDF
+      </PdfButton>,
+      { locale: 'it' },
+    );
+  }
+
+  it('asks for the Italian PDF, and says it is preparing it in Italian', async () => {
+    let answer: (response: Response) => void = () => {};
+    const fetch = vi.fn(
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const { user } = renderItalian();
+
+    await user.click(screen.getByRole('button', { name: 'Esporta PDF' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Preparazione PDF…' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Preparazione del PDF in corso…',
+    );
+    expect(fetch).toHaveBeenCalledWith(`/passport/${PUBLIC_ID}/pdf?lang=it`);
+
+    answer(pdfResponse());
+    await waitFor(() => expect(saved).toEqual(['NVK-JKT-2041-passport.pdf']));
+  });
+
+  it('says in Italian when the PDF can’t be made', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(null, { status: 500 })),
+    );
+    const { user } = renderItalian();
+
+    await user.click(screen.getByRole('button', { name: 'Esporta PDF' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Impossibile creare il PDF. Riprova.',
+    );
+  });
+});

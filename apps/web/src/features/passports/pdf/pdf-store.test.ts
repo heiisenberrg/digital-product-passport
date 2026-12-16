@@ -161,3 +161,17 @@ describe('pdfKey', () => {
     ).not.toBe(key);
   });
 });
+
+describe('pdfKey in another language', () => {
+  it('differs for English and Italian, so neither is sent for the other', () => {
+    expect(pdfKey(PASSPORT, '14 Dec 2026', 'it')).not.toBe(
+      pdfKey(PASSPORT, '14 Dec 2026', 'en'),
+    );
+  });
+
+  it('is English unless told', () => {
+    expect(pdfKey(PASSPORT, '14 Dec 2026')).toBe(
+      pdfKey(PASSPORT, '14 Dec 2026', 'en'),
+    );
+  });
+});

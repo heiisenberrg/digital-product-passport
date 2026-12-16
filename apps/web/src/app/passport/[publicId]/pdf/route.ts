@@ -1,7 +1,10 @@
+import type { NextRequest } from 'next/server';
 import { PdfStore, pdfKey } from '@/features/passports/pdf/pdf-store';
 import { pdfFileName } from '@/features/passports/pdf/pdf-text';
 import { renderPassportPdf } from '@/features/passports/pdf/render-passport-pdf';
 import { lookUpPassport } from '@/features/passports/server';
+import { toLocale } from '@/i18n/locale';
+import { getLocale } from '@/i18n/server';
 import { formatShortDate } from '@/lib/format/date';
 
 /** PDFs made, kept by what they show; a few made at once (see PdfStore). */
@@ -13,12 +16,17 @@ const pdfs = new PdfStore();
  * unknown passport and 410 for a withdrawn one: withdrawn passports have no
  * PDF. Made again whenever the passport or the day in its footer changes,
  * so it is never older than the passport; 503 while too many are being made.
+ * In the language the link asks for (?lang=it, which PdfButton adds), else
+ * the visitor's saved choice, else English. The error answers stay English,
+ * as the API's do.
  */
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ publicId: string }> },
 ) {
   const { publicId } = await params;
+  const lang = request.nextUrl.searchParams.get('lang');
+  const locale = lang === null ? await getLocale() : toLocale(lang);
   try {
     const lookup = await lookUpPassport(publicId);
     if (lookup.kind === 'not-found') {
@@ -38,8 +46,8 @@ export async function GET(
     const { passport } = lookup;
     const generatedAt = new Date();
     const pdf = await pdfs.get(
-      pdfKey(passport, formatShortDate(generatedAt)),
-      () => renderPassportPdf(passport, generatedAt),
+      pdfKey(passport, formatShortDate(generatedAt), locale),
+      () => renderPassportPdf(passport, generatedAt, locale),
     );
     if (!pdf) {
       return errorResponse(
@@ -52,7 +60,7 @@ export async function GET(
     return new Response(new Uint8Array(pdf), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${pdfFileName(passport.product.sku)}"`,
+        'Content-Disposition': `attachment; filename="${pdfFileName(passport.product.sku, locale)}"`,
         'Cache-Control': 'no-store',
       },
     });

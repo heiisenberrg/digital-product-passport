@@ -1,26 +1,38 @@
 import Box from '@mui/material/Box';
 import SvgIcon from '@mui/material/SvgIcon';
 import type { ReactNode } from 'react';
+import { formatsFor } from '@/i18n/format';
+import type { Locale } from '@/i18n/locale';
+import { messagesFor } from '@/i18n/messages';
 import type { components } from '@/lib/api/schema';
-import { formatDay } from '@/lib/format/date';
 import { PassportFooter, PassportHeader } from './PassportView';
 
 type WithdrawnPassport =
   components['schemas']['WithdrawnPassportError']['passport'];
 
-/** A passport whose product was deleted: who withdrew it, when, and its ID. */
+/**
+ * A passport whose product was deleted: who withdrew it, when, and its ID.
+ * Rendered on the server, in the language of the visitor's cookie.
+ */
 export function PassportWithdrawn({
   passport,
+  locale,
 }: {
   passport: WithdrawnPassport;
+  locale: Locale;
 }) {
+  const t = messagesFor(locale);
   const { organization } = passport;
   return (
     <GonePage
       organization={organization}
       year={Number(passport.withdrawnOn.slice(0, 4))}
-      title="This passport is no longer available"
-      text={`${organization.name} withdrew this product on ${formatDay(passport.withdrawnOn)}.`}
+      title={t.passport.gone.withdrawnTitle}
+      text={t.passport.gone.withdrawnText(
+        organization.name,
+        formatsFor(locale).day(passport.withdrawnOn),
+      )}
+      locale={locale}
     >
       <Box
         sx={{
@@ -33,7 +45,7 @@ export function PassportWithdrawn({
         }}
       >
         <Box sx={{ fontSize: 12, color: 'text.secondary', mb: 1 }}>
-          Passport ID
+          {t.passport.passportId}
         </Box>
         <Box
           sx={{
@@ -51,28 +63,33 @@ export function PassportWithdrawn({
 }
 
 /** A link to a passport that never existed: no issuer to name. */
-export function PassportNotFound() {
+export function PassportNotFound({ locale }: { locale: Locale }) {
+  const t = messagesFor(locale);
   return (
     <GonePage
       organization={null}
       year={null}
-      title="We can’t find this passport"
-      text="Check the link or scan the QR code again."
+      title={t.passport.gone.notFoundTitle}
+      text={t.passport.gone.notFoundText}
+      locale={locale}
     />
   );
 }
 
+/** The two pages' shared frame, with the language switch in the header. */
 function GonePage({
   organization,
   year,
   title,
   text,
+  locale,
   children,
 }: {
   organization: WithdrawnPassport['organization'] | null;
   year: number | null;
   title: string;
   text: string;
+  locale: Locale;
   children?: ReactNode;
 }) {
   return (
@@ -85,7 +102,11 @@ function GonePage({
         color: 'text.primary',
       }}
     >
-      <PassportHeader organization={organization} />
+      <PassportHeader
+        organization={organization}
+        locale={locale}
+        languageSwitch
+      />
       <Box
         component="main"
         sx={{
@@ -130,7 +151,7 @@ function GonePage({
         {children}
       </Box>
       <Box sx={{ flex: 1 }} />
-      <PassportFooter organization={organization} year={year} />
+      <PassportFooter organization={organization} year={year} locale={locale} />
     </Box>
   );
 }
