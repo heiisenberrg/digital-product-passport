@@ -1,6 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { currentUserKey } from '@/features/auth/session';
 import { api, unwrap } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
@@ -11,11 +16,23 @@ export type UpdateUserInput = components['schemas']['UpdateUserRequest'];
 
 export const usersKey = ['users'] as const;
 
-/** Everyone in the organization: active users first, each by name. */
-export function useUsers() {
+/**
+ * Everyone in the organization, active users first, each by name; with `q`,
+ * only those with every word of it in their name or email address. While a
+ * new search loads, the last one's people stay on screen.
+ */
+export function useUsers(
+  q = '',
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   return useQuery({
-    queryKey: usersKey,
-    queryFn: async () => unwrap(await api.GET('/users')).data,
+    queryKey: [...usersKey, q],
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/users', { params: { query: { q: q || undefined } } }),
+      ).data,
+    placeholderData: q ? keepPreviousData : undefined,
+    enabled,
   });
 }
 

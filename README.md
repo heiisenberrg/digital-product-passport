@@ -234,7 +234,11 @@ docker-compose.yml      the full stack, or only the database
 
 **Bonus**
 
-- [ ] Full-text search, pagination and advanced filtering
+- [x] Full-text search, pagination and advanced filtering: products by name, SKU or serial
+  number (whole words, word starts and parts of codes, best matches first), passports by
+  product or passport ID, users by name or email; status, category and country filters;
+  sortable columns; pages of 25, 50 or 100; the address bar keeps it all. The dashboard's
+  quick search opens a product from the header, and Analytics narrows to one product
 - [ ] Soft delete with restore and unpublish (deleting is already soft in core)
 - [ ] Passport version history and diff
 - [ ] Audit logs

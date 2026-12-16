@@ -5,7 +5,7 @@ import Card from '@mui/material/Card';
 import type { SxProps, Theme } from '@mui/material/styles';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { formatDay } from '@/lib/format/date';
 import { formatNumber } from '@/lib/format/number';
@@ -30,10 +30,13 @@ const PLOT_HEIGHT = 240;
 export function ScansChart({
   daily,
   title,
+  subtitle,
   sx,
 }: {
   daily: Day[];
   title: string;
+  /** Under the title: what the chart is of ("Arctic Trail Shell Jacket · 412 scans"). */
+  subtitle?: ReactNode;
   sx?: SxProps<Theme>;
 }) {
   const headingId = useId();
@@ -79,13 +82,20 @@ export function ScansChart({
           gap: 3,
         }}
       >
-        <Typography
-          id={headingId}
-          component="h2"
-          sx={{ fontSize: 16, fontWeight: 600 }}
-        >
-          {title}
-        </Typography>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <Typography
+            id={headingId}
+            component="h2"
+            sx={{ fontSize: 16, fontWeight: 600 }}
+          >
+            {title}
+          </Typography>
+          {subtitle && (
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {subtitle}
+            </Typography>
+          )}
+        </Box>
         <Box
           aria-hidden="true"
           sx={{ display: 'flex', gap: 4, fontSize: 12, color: 'dpp.textBody' }}

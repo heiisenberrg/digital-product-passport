@@ -5,27 +5,32 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import Link from '@mui/material/Link';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import Select from '@mui/material/Select';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ApiError } from '@/lib/api/client';
 import { formatAgo, formatTimeZone } from '@/lib/format/date';
 import { formatNumber } from '@/lib/format/number';
+import { useUrlState } from '@/lib/search/useUrlState';
 import {
   type Analytics,
+  type AnalyticsProduct,
   type Breakdown,
   type Period,
   useAnalytics,
 } from '../api';
 import { dayMonthOf, shareOf, weekdayOf } from '../chart';
+import { analyticsHref, readAnalytics, writeAnalytics } from '../list-params';
 import { type BarRow, BarList } from './BarList';
 import { LatestScans } from './LatestScans';
+import { ProductPicker } from './ProductPicker';
 import { ScansChart } from './ScansChart';
 import { StatCard } from './StatCard';
 
@@ -44,12 +49,22 @@ const FIGURES_GRID = {
 /**
  * The Analytics page: QR scans and direct visits. Today and the week are
  * fixed; the period chooses the chart, the average, the most viewed products
- * and the breakdowns. Days and times are the organization's.
+ * and the breakdowns. Narrowed to one product, every figure is that product's
+ * and the page shows its scans by source instead of the rankings. Days and
+ * times are the organization's. The period and product live in the address
+ * bar. Reads the URL: render inside <Suspense>.
  */
 export function AnalyticsView() {
-  const [period, setPeriod] = useState<Period>('7');
-  const analytics = useAnalytics(period);
+  const [state, setState] = useUrlState(readAnalytics, writeAnalytics);
+  const analytics = useAnalytics(state.days, state.productId);
   const data = analytics.data;
+  // While another product's figures load, the last ones stay: name the
+  // product only once its own have arrived.
+  const product =
+    data?.product && data.product.id === state.productId ? data.product : null;
+  const showAll = () => setState({ ...state, productId: undefined });
+  const unknownProduct =
+    analytics.error instanceof ApiError && analytics.error.status === 404;
 
   return (
     <Stack sx={{ gap: 5 }}>
@@ -62,10 +77,38 @@ export function AnalyticsView() {
             <Skeleton width={340} />
           )
         }
-        actions={<PeriodSelect value={period} onChange={setPeriod} />}
+        actions={
+          <>
+            <PeriodSelect
+              value={state.days}
+              onChange={(days) => setState({ ...state, days })}
+            />
+            <ProductPicker
+              productId={state.productId}
+              name={unknownProduct ? 'Unknown product' : product?.name}
+              onChange={(productId) => setState({ ...state, productId })}
+            />
+          </>
+        }
       />
 
-      {analytics.isError ? (
+      {unknownProduct ? (
+        <Alert
+          severity="warning"
+          action={
+            <Button
+              size="small"
+              variant="outlined"
+              color="inherit"
+              onClick={showAll}
+            >
+              Show all products
+            </Button>
+          }
+        >
+          This product isn’t one of your organization’s.
+        </Alert>
+      ) : analytics.isError ? (
         <Alert
           severity="error"
           action={
@@ -95,8 +138,21 @@ export function AnalyticsView() {
             transition: 'opacity 150ms',
           }}
         >
-          <Figures data={data} />
-          {data.lastScanAt === null ? (
+          <Figures data={data} product={product} />
+          {data.lastScanAt === null && product ? (
+            <EmptyState
+              icon={QrCodeScannerOutlined}
+              title="No scans yet"
+              action={
+                <Button variant="outlined" color="inherit" onClick={showAll}>
+                  Show all products
+                </Button>
+              }
+            >
+              Scans of {product.name} appear here once its passport’s QR code is
+              scanned or its page is opened.
+            </EmptyState>
+          ) : data.lastScanAt === null ? (
             <EmptyState
               icon={QrCodeScannerOutlined}
               title="No scans yet"
@@ -115,8 +171,10 @@ export function AnalyticsView() {
               or its page is opened. Each scan records the time, source,
               country, browser, operating system and language.
             </EmptyState>
+          ) : product ? (
+            <ProductDetails data={data} product={product} />
           ) : (
-            <Details data={data} />
+            <Details data={data} days={state.days} />
           )}
         </Stack>
       )}
@@ -165,11 +223,21 @@ function PeriodSelect({
 }
 
 /** The four headline figures. Before the first scan their notes are dashes. */
-function Figures({ data }: { data: Analytics }) {
+function Figures({
+  data,
+  product,
+}: {
+  data: Analytics;
+  product: AnalyticsProduct | null;
+}) {
   const none: ReactNode = <span aria-hidden>—</span>;
   const last = data.lastScanAt;
   return (
-    <Box component="section" aria-label="Scan figures" sx={FIGURES_GRID}>
+    <Box
+      component="section"
+      aria-label={product ? `Scan figures for ${product.name}` : 'Scan figures'}
+      sx={FIGURES_GRID}
+    >
       <StatCard
         label="Scans today"
         value={formatNumber(data.scansToday)}
@@ -210,7 +278,11 @@ function averageNote({ days, peak, daily }: Analytics): string {
   return `${over} · peak ${when} ${formatNumber(peak.scans)}`;
 }
 
-function Details({ data }: { data: Analytics }) {
+/**
+ * The organization's period: the chart beside the most viewed products (each
+ * a link to its own analytics), the breakdowns, and the latest scans.
+ */
+function Details({ data, days }: { data: Analytics; days: Period }) {
   const mostViewedId = useId();
   const leader = data.topProducts[0]?.views ?? 0;
   return (
@@ -253,7 +325,16 @@ function Details({ data }: { data: Analytics }) {
             <BarList
               rows={data.topProducts.map((product, index) => ({
                 key: product.id,
-                label: product.name,
+                label: (
+                  <Link
+                    component={NextLink}
+                    href={analyticsHref({ days, productId: product.id })}
+                    underline="hover"
+                    color="inherit"
+                  >
+                    {product.name}
+                  </Link>
+                ),
                 value: formatNumber(product.views),
                 fraction: leader ? product.views / leader : 0,
                 highlight: index === 0,
@@ -289,6 +370,164 @@ function Details({ data }: { data: Analytics }) {
 
       <LatestScans scans={data.latestScans} timeZone={data.timeZone} />
     </>
+  );
+}
+
+/**
+ * One product's period: its chart beside its scans by source, and its latest
+ * scans. The rankings and breakdowns are the organization's, so they're left
+ * out.
+ */
+function ProductDetails({
+  data,
+  product,
+}: {
+  data: Analytics;
+  product: AnalyticsProduct;
+}) {
+  return (
+    <>
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'stretch',
+          gap: 4,
+        }}
+      >
+        <ScansChart
+          daily={data.daily}
+          title={`Scans · last ${data.days} days`}
+          subtitle={
+            <>
+              {product.name} ·{' '}
+              <Box component="strong" sx={{ color: 'text.primary' }}>
+                {formatNumber(data.scans)}
+              </Box>{' '}
+              {data.scans === 1 ? 'scan' : 'scans'}
+            </>
+          }
+          sx={{ flex: '2 1 520px' }}
+        />
+        <ScansBySource daily={data.daily} />
+      </Box>
+      <LatestScans
+        scans={data.latestScans}
+        timeZone={data.timeZone}
+        product={product.name}
+      />
+    </>
+  );
+}
+
+/** The period's scans split into QR codes and direct visits: a bar and two rows. */
+function ScansBySource({ daily }: { daily: Analytics['daily'] }) {
+  const headingId = useId();
+  const qr = daily.reduce((sum, day) => sum + day.qr, 0);
+  const direct = daily.reduce((sum, day) => sum + day.direct, 0);
+  const total = qr + direct;
+  const sources = [
+    { key: 'qr', label: 'QR code', count: qr, color: 'dpp.chartHighlight' },
+    { key: 'direct', label: 'Direct', count: direct, color: 'dpp.chartBar' },
+  ];
+  return (
+    <Card
+      component="section"
+      aria-labelledby={headingId}
+      sx={{
+        flex: '1 1 320px',
+        minWidth: 0,
+        p: '20px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+      }}
+    >
+      <Typography
+        id={headingId}
+        component="h2"
+        sx={{ fontSize: 16, fontWeight: 600 }}
+      >
+        Scans by source
+      </Typography>
+      {total === 0 ? (
+        <Quiet>No scans in this period.</Quiet>
+      ) : (
+        <>
+          <Box
+            role="img"
+            aria-label={sources
+              .map(
+                (source) =>
+                  `${source.label} ${formatNumber(source.count)} ${source.count === 1 ? 'scan' : 'scans'}, ${shareOf(source.count, total).replace('%', ' percent')}`,
+              )
+              .join('; ')}
+            sx={{
+              display: 'flex',
+              gap: '2px',
+              height: 14,
+              borderRadius: '7px',
+              overflow: 'hidden',
+            }}
+          >
+            {sources.map(
+              (source) =>
+                source.count > 0 && (
+                  <Box
+                    key={source.key}
+                    sx={{
+                      width: `${(source.count / total) * 100}%`,
+                      bgcolor: source.color,
+                    }}
+                  />
+                ),
+            )}
+          </Box>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 3,
+              fontSize: 14,
+            }}
+          >
+            {sources.map((source) => (
+              <Box
+                key={source.key}
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 3,
+                }}
+              >
+                <Box
+                  component="span"
+                  sx={{ display: 'flex', alignItems: 'center', gap: 2 }}
+                >
+                  <Box
+                    component="span"
+                    aria-hidden
+                    sx={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: '2px',
+                      bgcolor: source.color,
+                    }}
+                  />
+                  {source.label}
+                </Box>
+                <span>
+                  <Typography component="span" variant="mono">
+                    {formatNumber(source.count)}
+                  </Typography>{' '}
+                  · {shareOf(source.count, total)}
+                </span>
+              </Box>
+            ))}
+          </Box>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -355,6 +594,16 @@ function Quiet({ children }: { children: ReactNode }) {
     <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
       {children}
     </Typography>
+  );
+}
+
+/** The page before the URL is known: the heading and the figures loading. */
+export function AnalyticsPageSkeleton() {
+  return (
+    <Stack sx={{ gap: 5 }}>
+      <PageHeader title="Analytics" subtitle={<Skeleton width={340} />} />
+      <AnalyticsSkeleton />
+    </Stack>
   );
 }
 

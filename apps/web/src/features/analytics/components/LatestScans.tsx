@@ -28,12 +28,18 @@ const COLUMNS = [
 export function LatestScans({
   scans,
   timeZone,
+  product,
 }: {
   scans: LatestScan[];
   /** The organization's: the times are written there. */
   timeZone: string;
+  /** One product's scans: its name, in the title instead of a column. */
+  product?: string;
 }) {
   const headingId = useId();
+  const columns = product
+    ? COLUMNS.filter((column) => column.label !== 'Product')
+    : COLUMNS;
   return (
     <Card
       component="section"
@@ -56,7 +62,7 @@ export function LatestScans({
           component="h2"
           sx={{ fontSize: 16, fontWeight: 600 }}
         >
-          Latest scans
+          {product ? `Latest scans · ${product}` : 'Latest scans'}
         </Typography>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
           Country is approximated from headers and browser language
@@ -67,7 +73,7 @@ export function LatestScans({
         <Table aria-labelledby={headingId} sx={{ minWidth: 860 }}>
           <TableHead>
             <TableRow>
-              {COLUMNS.map((column) => (
+              {columns.map((column) => (
                 <TableCell key={column.label} sx={{ width: column.width }}>
                   {column.label}
                 </TableCell>
@@ -82,7 +88,7 @@ export function LatestScans({
                     {formatScanTime(new Date(scan.occurredAt), timeZone)}
                   </Typography>
                 </TableCell>
-                <TableCell>{scan.product.name}</TableCell>
+                {!product && <TableCell>{scan.product.name}</TableCell>}
                 <TableCell>
                   <SourcePill source={scan.source} />
                 </TableCell>

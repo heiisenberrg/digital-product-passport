@@ -7,6 +7,7 @@ import ImageOutlined from '@mui/icons-material/ImageOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import MoreVertOutlined from '@mui/icons-material/MoreVertOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
+import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
@@ -27,37 +28,72 @@ import TableSortLabel from '@mui/material/TableSortLabel';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
+import { Pagination } from '@/components/data/Pagination';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Highlight } from '@/components/search/Highlight';
 import { useCurrentUser } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { formatDayMonth } from '@/lib/format/date';
 import { countOf, formatNumber } from '@/lib/format/number';
-import { fileSrc, type ProductSummary, useProducts } from '../api';
+import { useSearchText } from '@/lib/search/useSearchText';
+import { useUrlState } from '@/lib/search/useUrlState';
+import {
+  fileSrc,
+  type ProductList,
+  type ProductSort,
+  type ProductSummary,
+  useProducts,
+} from '../api';
+import {
+  hasFilters,
+  type ProductListState,
+  productQuery,
+  readProductList,
+  writeProductList,
+} from '../list-params';
 import { DeleteProductDialog } from './DeleteProductDialog';
 import { NewProductButton } from './NewProductButton';
+import {
+  NO_FILTERS,
+  ProductSearchCard,
+  useAppliedFilters,
+} from './ProductFilters';
 import { QrCodeDialog, QrCodeImage, type QrSubject } from './QrCodeDialog';
 
-type SortKey = 'name' | 'sku' | 'status';
-type Sort = { key: SortKey; direction: 'asc' | 'desc' } | null;
+type SortColumn = Extract<ProductSort, 'name' | 'sku' | 'status' | 'views'>;
 
-const COMPARE: Record<
-  SortKey,
-  (a: ProductSummary, b: ProductSummary) => number
-> = {
-  name: (a, b) => a.name.localeCompare(b.name),
-  sku: (a, b) => a.sku.localeCompare(b.sku),
-  status: (a, b) => a.status.localeCompare(b.status),
+/** Each column's first order when chosen: names A–Z, the most viewed first. */
+const FIRST_ORDER: Record<SortColumn, 'asc' | 'desc'> = {
+  name: 'asc',
+  sku: 'asc',
+  status: 'asc',
+  views: 'desc',
 };
 
-/** The Products page: every product, with its status and actions. */
+/**
+ * The Products page: the catalogue, a page at a time, searched, filtered and
+ * sorted. Where it is (search, filters, order, page) lives in the address bar,
+ * so it can be shared and survives a reload. Reads the URL: render inside
+ * <Suspense>.
+ */
 export function ProductsView() {
-  const products = useProducts();
+  const [state, setState] = useUrlState(readProductList, writeProductList);
+  const products = useProducts(productQuery(state));
   const isAdmin = useCurrentUser().data?.role === 'ADMIN';
-  const [sort, setSort] = useState<Sort>(null);
+
+  /** A new search, filter, order or page size starts again from page 1. */
+  const change = useCallback(
+    (next: Partial<ProductListState>) =>
+      setState({ ...state, page: 1, ...next }),
+    [state, setState],
+  );
+  const search = useCallback((q: string) => change({ q }), [change]);
+  const [text, setText] = useSearchText(state.q, search);
+
   const [deleting, setDeleting] = useState<{
     key: number;
     open: boolean;
@@ -69,33 +105,33 @@ export function ProductsView() {
     product: QrSubject;
   } | null>(null);
   const opened = useRef(0);
-
-  const all = products.data ?? [];
-  const rows = sort ? [...all].sort(sorter(sort)) : all;
-  const published = all.filter((p) => p.status === 'PUBLISHED').length;
-
   const askDelete = (product: ProductSummary) =>
     setDeleting({ key: ++opened.current, open: true, product });
   const showQr = (product: QrSubject) =>
     setShowingQr({ key: ++opened.current, open: true, product });
   const actions = { isAdmin, onDelete: askDelete, onShowQr: showQr };
 
+  const list = products.data;
+  const counts = list?.counts;
+
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
         title="Products"
         subtitle={
-          products.data ? (
-            all.length === 0 ? (
+          counts ? (
+            counts.all === 0 ? (
               '0 products'
             ) : (
-              `${countOf(all.length, 'product')} · ${published} published · ${countOf(all.length - published, 'draft')}`
+              `${countOf(counts.all, 'product')} · ${formatNumber(counts.published)} published · ${countOf(counts.draft, 'draft')}`
             )
           ) : (
             <Skeleton width={280} />
           )
         }
-        actions={all.length > 0 && <NewProductButton label="New product" />}
+        actions={
+          counts && counts.all > 0 && <NewProductButton label="New product" />
+        }
       />
 
       {products.isError ? (
@@ -116,9 +152,9 @@ export function ProductsView() {
           {products.error instanceof ApiError &&
             ` Reference ${products.error.body.requestId}.`}
         </Alert>
-      ) : products.isPending ? (
+      ) : !list ? (
         <TableSkeleton />
-      ) : all.length === 0 ? (
+      ) : list.counts.all === 0 ? (
         <EmptyState
           icon={Inventory2Outlined}
           title="No products yet"
@@ -129,124 +165,200 @@ export function ProductsView() {
         </EmptyState>
       ) : (
         <>
-          <Card
-            sx={{ display: { xs: 'none', md: 'block' }, overflowX: 'auto' }}
-          >
-            <Table sx={{ minWidth: 900 }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ width: '8%' }}>Image</TableCell>
-                  <SortableHead
-                    label="Product name"
-                    column="name"
-                    sort={sort}
-                    onSort={setSort}
-                    width="28%"
-                  />
-                  <SortableHead
-                    label="SKU"
-                    column="sku"
-                    sort={sort}
-                    onSort={setSort}
-                    width="14%"
-                  />
-                  <SortableHead
-                    label="Status"
-                    column="status"
-                    sort={sort}
-                    onSort={setSort}
-                    width="13%"
-                  />
-                  <TableCell sx={{ width: '9%' }}>QR code</TableCell>
-                  <TableCell align="right" sx={{ width: '9%' }}>
-                    Total views
-                  </TableCell>
-                  <TableCell align="right">Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((product) => (
-                  <TableRow key={product.id}>
-                    <TableCell>
-                      <Thumb cover={product.coverImage} size={48} />
-                    </TableCell>
-                    <TableCell>
-                      <Stack sx={{ gap: 0.5 }}>
-                        <ProductLink product={product} />
-                        <Typography
-                          sx={{ fontSize: 13, color: 'text.secondary' }}
-                        >
-                          {placeOf(product)}
-                        </Typography>
-                      </Stack>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="mono">{product.sku}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Stack sx={{ gap: 1, alignItems: 'flex-start' }}>
-                        <ProductStatus status={product.status} />
-                        <Typography
-                          sx={{ fontSize: 12, color: 'text.secondary' }}
-                        >
-                          <StatusLine product={product} />
-                        </Typography>
-                      </Stack>
-                    </TableCell>
-                    <TableCell>
-                      {product.passport ? (
-                        <QrThumb
-                          product={{ ...product, passport: product.passport }}
-                          onShow={showQr}
-                        />
-                      ) : (
-                        <Typography
-                          sx={{ fontSize: 12, color: 'text.secondary' }}
-                        >
-                          On publish
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell align="right">
-                      {product.passport ? (
-                        <Typography variant="mono">
-                          {formatNumber(product.views)}
-                        </Typography>
-                      ) : (
-                        <Typography
-                          variant="mono"
-                          sx={{ color: 'text.secondary' }}
-                        >
-                          <span aria-hidden>—</span>
-                          <Box component="span" sx={visuallyHidden}>
-                            Not published
-                          </Box>
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell align="right">
-                      <RowActions product={product} {...actions} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+          <ProductSearchCard
+            text={text}
+            onText={setText}
+            state={state}
+            onChange={change}
+          />
+          {(state.q !== '' || hasFilters(state)) && <MatchCount list={list} />}
+          {list.meta.total === 0 ? (
+            <NoResults
+              state={state}
+              onClearSearch={() => {
+                setText('');
+                change({ q: '' });
+              }}
+              onClearFilters={() => change(NO_FILTERS)}
+            />
+          ) : list.data.length === 0 ? (
+            <EmptyState
+              icon={SearchOffOutlined}
+              title={`Page ${state.page} is past the end`}
+              action={
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  onClick={() => setState({ ...state, page: 1 })}
+                >
+                  Go to the first page
+                </Button>
+              }
+            >
+              {countOf(list.meta.total, 'product')} match, on{' '}
+              {countOf(list.meta.totalPages, 'page')}.
+            </EmptyState>
+          ) : (
+            <Stack
+              aria-busy={products.isPlaceholderData}
+              sx={{
+                gap: 4,
+                opacity: products.isPlaceholderData ? 0.6 : 1,
+                transition: 'opacity 120ms',
+              }}
+            >
+              <Card
+                sx={{ display: { xs: 'none', md: 'block' }, overflowX: 'auto' }}
+              >
+                <Table sx={{ minWidth: 980 }}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell sx={{ width: '8%' }}>Image</TableCell>
+                      <SortableHead
+                        label="Product name"
+                        column="name"
+                        state={state}
+                        onSort={change}
+                        width="26%"
+                      />
+                      <SortableHead
+                        label="SKU · serial"
+                        column="sku"
+                        state={state}
+                        onSort={change}
+                        width="16%"
+                      />
+                      <SortableHead
+                        label="Status"
+                        column="status"
+                        state={state}
+                        onSort={change}
+                        width="14%"
+                      />
+                      <TableCell sx={{ width: '9%' }}>QR code</TableCell>
+                      <SortableHead
+                        label="Views"
+                        column="views"
+                        state={state}
+                        onSort={change}
+                        width="9%"
+                        align="right"
+                      />
+                      <TableCell align="right">Actions</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {list.data.map((product) => (
+                      <TableRow key={product.id}>
+                        <TableCell>
+                          <Thumb cover={product.coverImage} size={48} />
+                        </TableCell>
+                        <TableCell>
+                          <Stack sx={{ gap: 0.5 }}>
+                            <ProductLink product={product} query={state.q} />
+                            <Typography
+                              sx={{ fontSize: 13, color: 'text.secondary' }}
+                            >
+                              {placeOf(product)}
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell>
+                          <Stack sx={{ gap: 0.5 }}>
+                            <Typography variant="mono">
+                              <Highlight text={product.sku} query={state.q} />
+                            </Typography>
+                            <Typography
+                              variant="mono"
+                              sx={{ fontSize: 12, color: 'text.secondary' }}
+                            >
+                              <Highlight
+                                text={product.serialNumber}
+                                query={state.q}
+                              />
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell>
+                          <Stack sx={{ gap: 1, alignItems: 'flex-start' }}>
+                            <ProductStatus status={product.status} />
+                            <Typography
+                              sx={{ fontSize: 12, color: 'text.secondary' }}
+                            >
+                              <StatusLine product={product} />
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell>
+                          {product.passport ? (
+                            <QrThumb
+                              product={{
+                                ...product,
+                                passport: product.passport,
+                              }}
+                              onShow={showQr}
+                            />
+                          ) : (
+                            <Typography
+                              sx={{ fontSize: 12, color: 'text.secondary' }}
+                            >
+                              On publish
+                            </Typography>
+                          )}
+                        </TableCell>
+                        <TableCell align="right">
+                          {product.passport ? (
+                            <Typography variant="mono">
+                              {formatNumber(product.views)}
+                            </Typography>
+                          ) : (
+                            <Typography
+                              variant="mono"
+                              sx={{ color: 'text.secondary' }}
+                            >
+                              <span aria-hidden>—</span>
+                              <Box component="span" sx={visuallyHidden}>
+                                Not published
+                              </Box>
+                            </Typography>
+                          )}
+                        </TableCell>
+                        <TableCell align="right">
+                          <RowActions product={product} {...actions} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
 
-          <Stack
-            component="ul"
-            sx={{
-              display: { xs: 'flex', md: 'none' },
-              gap: 3,
-              listStyle: 'none',
-              m: 0,
-              p: 0,
-            }}
-          >
-            {rows.map((product) => (
-              <ProductCard key={product.id} product={product} {...actions} />
-            ))}
-          </Stack>
+              <Stack
+                component="ul"
+                sx={{
+                  display: { xs: 'flex', md: 'none' },
+                  gap: 3,
+                  listStyle: 'none',
+                  m: 0,
+                  p: 0,
+                }}
+              >
+                {list.data.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    query={state.q}
+                    {...actions}
+                  />
+                ))}
+              </Stack>
+
+              <Pagination
+                meta={list.meta}
+                onPage={(page) => setState({ ...state, page })}
+                onPageSize={(pageSize) => change({ pageSize })}
+              />
+            </Stack>
+          )}
         </>
       )}
 
@@ -274,9 +386,73 @@ export function ProductsView() {
   );
 }
 
-function sorter({ key, direction }: NonNullable<Sort>) {
-  const sign = direction === 'asc' ? 1 : -1;
-  return (a: ProductSummary, b: ProductSummary) => sign * COMPARE[key](a, b);
+/** The page before the URL is known: the heading and the table loading. */
+export function ProductsSkeleton() {
+  return (
+    <Stack sx={{ gap: 5 }}>
+      <PageHeader title="Products" subtitle={<Skeleton width={280} />} />
+      <TableSkeleton />
+    </Stack>
+  );
+}
+
+/** "7 of 48 products match", announced as the search settles. */
+function MatchCount({ list }: { list: ProductList }) {
+  const { total } = list.meta;
+  return (
+    <Typography role="status" sx={{ fontSize: 14, color: 'dpp.textBody' }}>
+      <Box component="strong" sx={{ color: 'text.primary' }}>
+        {formatNumber(total)} of {formatNumber(list.counts.all)}
+      </Box>{' '}
+      {total === 1 ? 'product matches' : 'products match'}
+    </Typography>
+  );
+}
+
+/** Nothing matches: what was asked, and a way back from each part of it. */
+function NoResults({
+  state,
+  onClearSearch,
+  onClearFilters,
+}: {
+  state: ProductListState;
+  onClearSearch: () => void;
+  onClearFilters: () => void;
+}) {
+  const applied = useAppliedFilters(state);
+  return (
+    <EmptyState
+      icon={SearchOffOutlined}
+      title={
+        state.q
+          ? `No products match “${state.q}”`
+          : 'No products match these filters'
+      }
+      action={
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 2.5,
+            justifyContent: 'center',
+          }}
+        >
+          {state.q && (
+            <Button variant="outlined" color="inherit" onClick={onClearSearch}>
+              Clear search
+            </Button>
+          )}
+          {applied.length > 0 && (
+            <Button variant="outlined" color="inherit" onClick={onClearFilters}>
+              Clear filters
+            </Button>
+          )}
+        </Box>
+      }
+    >
+      {applied.length > 0 && applied.map(({ label }) => label).join(' · ')}
+    </EmptyState>
+  );
 }
 
 /** "Apparel · Portugal"; an archived category says so. */
@@ -301,7 +477,12 @@ function StatusLine({ product }: { product: ProductSummary }) {
   );
 }
 
-function ProductStatus({ status }: { status: ProductSummary['status'] }) {
+/** "Published" or "Draft", as a status chip. */
+export function ProductStatus({
+  status,
+}: {
+  status: ProductSummary['status'];
+}) {
   return status === 'PUBLISHED' ? (
     <StatusPill tone="neutral">Published</StatusPill>
   ) : (
@@ -311,9 +492,11 @@ function ProductStatus({ status }: { status: ProductSummary['status'] }) {
 
 function ProductLink({
   product,
+  query,
   fontSize = 14,
 }: {
   product: ProductSummary;
+  query: string;
   fontSize?: number;
 }) {
   return (
@@ -323,7 +506,7 @@ function ProductLink({
       underline="hover"
       sx={{ fontSize, fontWeight: 600, color: 'text.primary' }}
     >
-      {product.name}
+      <Highlight text={product.name} query={query} />
     </Link>
   );
 }
@@ -332,7 +515,7 @@ function ProductLink({
  * The cover image, or a placeholder until there is one. Decorative: the
  * product's name sits beside it.
  */
-function Thumb({
+export function Thumb({
   cover,
   size,
 }: {
@@ -378,23 +561,32 @@ function Thumb({
   );
 }
 
+/**
+ * A column the list can be sorted by. The first click sorts it its natural
+ * way (A–Z, most viewed first); the next click turns it round.
+ */
 function SortableHead({
   label,
   column,
-  sort,
+  state,
   onSort,
   width,
+  align,
 }: {
   label: string;
-  column: SortKey;
-  sort: Sort;
-  onSort: (sort: Sort) => void;
+  column: SortColumn;
+  state: ProductListState;
+  onSort: (change: Partial<ProductListState>) => void;
   width: string;
+  align?: 'right';
 }) {
-  const active = sort?.key === column;
-  const direction = active ? sort.direction : 'asc';
+  const active = state.sort === column;
+  const direction = active
+    ? (state.order ?? FIRST_ORDER[column])
+    : FIRST_ORDER[column];
   return (
     <TableCell
+      align={align}
       sortDirection={active ? direction : false}
       sx={{ width, py: 0, px: 2 }}
     >
@@ -403,8 +595,8 @@ function SortableHead({
         direction={direction}
         onClick={() =>
           onSort({
-            key: column,
-            direction: active && direction === 'asc' ? 'desc' : 'asc',
+            sort: column,
+            order: active ? (direction === 'asc' ? 'desc' : 'asc') : undefined,
           })
         }
         sx={{ minHeight: 44, px: 2, borderRadius: '6px' }}
@@ -515,7 +707,13 @@ function RowActions({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
 }
 
 /** Phones: one card per product, its actions in a menu. */
-function ProductCard({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
+function ProductCard({
+  product,
+  query,
+  isAdmin,
+  onDelete,
+  onShowQr,
+}: ActionProps & { query: string }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { passport } = product;
   const menuId = `actions-${product.id}`;
@@ -526,12 +724,12 @@ function ProductCard({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
     >
       <Thumb cover={product.coverImage} size={56} />
       <Stack sx={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <ProductLink product={product} fontSize={15} />
+        <ProductLink product={product} query={query} fontSize={15} />
         <Typography
           variant="mono"
           sx={{ fontSize: 12, color: 'text.secondary' }}
         >
-          {product.sku}
+          <Highlight text={product.sku} query={query} />
         </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
           <ProductStatus status={product.status} />

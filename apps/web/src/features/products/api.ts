@@ -1,14 +1,24 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { categoriesKey } from '@/features/categories/api';
 import { analyticsRoot } from '@/features/analytics/api';
 import { dashboardRoot } from '@/features/dashboard/api';
 import { passportsRoot } from '@/features/passports/api';
 import { api, unwrap } from '@/lib/api/client';
-import type { components } from '@/lib/api/schema';
+import type { components, operations } from '@/lib/api/schema';
 
 export type ProductSummary = components['schemas']['ProductSummary'];
+export type ProductList = components['schemas']['ProductList'];
+export type ProductListQuery = NonNullable<
+  operations['Products_list']['parameters']['query']
+>;
+export type ProductSort = NonNullable<ProductListQuery['sort']>;
 export type Product = components['schemas']['Product'];
 export type ProductStatus = components['schemas']['ProductStatus'];
 export type CreateProductRequest =
@@ -52,11 +62,21 @@ export function fileSrc(url: string): string {
   return `/api${url}`;
 }
 
-/** The organization's products, most recently updated first. */
-export function useProducts() {
+/**
+ * One page of the organization's products, searched, filtered and sorted, with
+ * the catalogue's counts. A new search or page keeps the last one on screen
+ * until it arrives.
+ */
+export function useProducts(
+  query: ProductListQuery,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   return useQuery({
-    queryKey: productListKey,
-    queryFn: async () => unwrap(await api.GET('/products')).data,
+    queryKey: [...productListKey, query],
+    queryFn: async () =>
+      unwrap(await api.GET('/products', { params: { query } })),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

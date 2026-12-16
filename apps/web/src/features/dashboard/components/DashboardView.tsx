@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/feedback/EmptyState';
 import { BarList } from '@/features/analytics/components/BarList';
 import { StatCard } from '@/features/analytics/components/StatCard';
 import { NewProductButton } from '@/features/products/components/NewProductButton';
+import { ProductQuickSearch } from '@/features/products/components/ProductQuickSearch';
 import { ApiError } from '@/lib/api/client';
 import { formatNumber } from '@/lib/format/number';
 import { type Dashboard, useDashboard } from '../api';
@@ -50,7 +51,15 @@ export function DashboardView() {
   return (
     <Stack sx={{ gap: 6 }}>
       <DashboardHeader
-        actions={data && !firstRun && <NewProductButton label="New product" />}
+        actions={
+          data &&
+          !firstRun && (
+            <>
+              <ProductQuickSearch />
+              <NewProductButton label="New product" />
+            </>
+          )
+        }
       />
       {dashboard.isError ? (
         <Alert

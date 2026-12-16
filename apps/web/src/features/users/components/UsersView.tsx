@@ -19,9 +19,12 @@ import { type ReactNode, useState } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { useToast } from '@/components/feedback/Toaster';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Highlight } from '@/components/search/Highlight';
+import { SearchField } from '@/components/search/SearchField';
 import { initials, ROLE_LABEL, useCurrentUser } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { formatSignIn } from '@/lib/format/date';
+import { useDebouncedValue } from '@/lib/search/useDebouncedValue';
 import { type User, useUpdateUser, useUsers } from '../api';
 import { CreateUserDialog } from './CreateUserDialog';
 import {
@@ -54,7 +57,12 @@ const COLUMNS = [
 
 /** The Users page: everyone in the organization, and the dialogs that change them. */
 export function UsersView() {
+  // Everyone, for the summary and the last-administrator rule; and, while
+  // searching, the people who match.
   const users = useUsers();
+  const [text, setText] = useState('');
+  const q = useDebouncedValue(text.trim());
+  const matching = useUsers(q, { enabled: q !== '' });
   const me = useCurrentUser().data;
   const toast = useToast();
   const reactivate = useUpdateUser();
@@ -72,10 +80,14 @@ export function UsersView() {
     setDialog((current) => current && { ...current, open: false });
 
   const all = users.data ?? [];
+  const failure = users.error ?? matching.error;
+  // Until a search's first answer arrives, everyone shows, dimmed.
+  const listed = q ? (matching.data ?? all) : all;
+  const searching = q !== '' && (!matching.data || matching.isPlaceholderData);
   // You first, then the API's order: active users by name, then deactivated ones.
   const rows = [
-    ...all.filter((user) => user.id === me?.id),
-    ...all.filter((user) => user.id !== me?.id),
+    ...listed.filter((user) => user.id === me?.id),
+    ...listed.filter((user) => user.id !== me?.id),
   ];
   const activeAdmins = all.filter(
     (user) => user.role === 'ADMIN' && user.isActive,
@@ -127,10 +139,21 @@ export function UsersView() {
             <Skeleton width={360} />
           )
         }
-        actions={createButton}
+        actions={
+          <>
+            <SearchField
+              label="Search users"
+              placeholder="Search by name or email"
+              value={text}
+              onChange={setText}
+              sx={{ width: { xs: '100%', sm: 260 } }}
+            />
+            {createButton}
+          </>
+        }
       />
 
-      {users.isError ? (
+      {users.isError || matching.isError ? (
         <Alert
           severity="error"
           action={
@@ -138,21 +161,29 @@ export function UsersView() {
               size="small"
               variant="outlined"
               color="inherit"
-              onClick={() => users.refetch()}
+              onClick={() =>
+                users.isError ? users.refetch() : matching.refetch()
+              }
             >
               Try again
             </Button>
           }
         >
           Couldn’t load the users.
-          {users.error instanceof ApiError &&
-            ` Reference ${users.error.body.requestId}.`}
+          {failure instanceof ApiError &&
+            ` Reference ${failure.body.requestId}.`}
         </Alert>
       ) : (
-        <Card sx={{ overflowX: 'auto' }}>
+        <Card
+          sx={{
+            overflowX: 'auto',
+            opacity: searching ? 0.6 : 1,
+            transition: 'opacity 120ms',
+          }}
+        >
           <Table
             sx={{ minWidth: 900 }}
-            aria-busy={users.isPending || undefined}
+            aria-busy={users.isPending || searching || undefined}
             aria-label={users.isPending ? 'Loading users' : undefined}
           >
             <TableHead>
@@ -170,16 +201,25 @@ export function UsersView() {
                 ? [140, 120, 160, 110].map((width) => (
                     <SkeletonRow key={width} width={width} />
                   ))
-                : rows.map((user) => (
-                    <UserRow
-                      key={user.id}
-                      user={user}
-                      isMe={user.id === me?.id}
-                      onEdit={() => openDialog({ kind: 'edit', user })}
-                      onDeactivate={() => onDeactivate(user)}
-                      onReactivate={() => onReactivate(user)}
-                    />
-                  ))}
+                : rows.length === 0 && q
+                  ? [
+                      <NoOneMatches
+                        key="none"
+                        q={q}
+                        onClear={() => setText('')}
+                      />,
+                    ]
+                  : rows.map((user) => (
+                      <UserRow
+                        key={user.id}
+                        user={user}
+                        query={q}
+                        isMe={user.id === me?.id}
+                        onEdit={() => openDialog({ kind: 'edit', user })}
+                        onDeactivate={() => onDeactivate(user)}
+                        onReactivate={() => onReactivate(user)}
+                      />
+                    ))}
             </TableBody>
           </Table>
         </Card>
@@ -225,12 +265,15 @@ export function UsersView() {
 
 function UserRow({
   user,
+  query,
   isMe,
   onEdit,
   onDeactivate,
   onReactivate,
 }: {
   user: User;
+  /** The search, highlighted where it matches. */
+  query: string;
   isMe: boolean;
   onEdit: () => void;
   onDeactivate: () => void;
@@ -261,7 +304,7 @@ function UserRow({
               overflowWrap: 'anywhere',
             }}
           >
-            {user.name}
+            <Highlight text={user.name} query={query} />
             {isMe && (
               <Box
                 component="span"
@@ -275,7 +318,7 @@ function UserRow({
         </Box>
       </TableCell>
       <TableCell sx={{ color: 'dpp.textBody', whiteSpace: 'nowrap' }}>
-        {user.email}
+        <Highlight text={user.email} query={query} />
       </TableCell>
       <TableCell>
         <Chip tone={user.role === 'ADMIN' ? 'admin' : 'editor'}>
@@ -378,6 +421,24 @@ function avatarColours(user: User, isMe: boolean) {
 }
 
 /** "5 people · 1 administrator · 4 editors": deactivated users included. */
+/** A search that finds no one: what was asked, and the way back. */
+function NoOneMatches({ q, onClear }: { q: string; onClear: () => void }) {
+  return (
+    <TableRow>
+      <TableCell colSpan={COLUMNS.length + 1} sx={{ py: 8 }}>
+        <Stack sx={{ gap: 3, alignItems: 'center', textAlign: 'center' }}>
+          <Box role="status" sx={{ fontSize: 15, fontWeight: 600 }}>
+            No one matches “{q}”
+          </Box>
+          <Button variant="outlined" color="inherit" onClick={onClear}>
+            Clear search
+          </Button>
+        </Stack>
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function summary(users: User[]): string {
   const admins = users.filter((user) => user.role === 'ADMIN').length;
   const editors = users.length - admins;
