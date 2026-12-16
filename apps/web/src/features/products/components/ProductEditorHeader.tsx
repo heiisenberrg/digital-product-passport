@@ -1,6 +1,7 @@
 'use client';
 
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
+import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import MoreHorizOutlined from '@mui/icons-material/MoreHorizOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
 import Box from '@mui/material/Box';
@@ -17,10 +18,12 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { useCurrentUser } from '@/features/auth/session';
+import { VersionHistoryDrawer } from '@/features/versions/components/VersionHistoryDrawer';
 import type { PassportBrief, Product, PublishReadiness } from '../api';
 import { thingsNeeded } from '../readiness';
 import { type EditorSection, SECTIONS } from '../sections';
 import { DeleteProductDialog } from './DeleteProductDialog';
+import { ChangesPendingLink } from './ProductsView';
 import { PublishDialog, type PublishStep } from './PublishDialog';
 import { QrCodeDialog } from './QrCodeDialog';
 import { UnpublishDialog } from './UnpublishDialog';
@@ -95,6 +98,8 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
                   <StatusPill tone="withdrawn">
                     Draft · passport withdrawn
                   </StatusPill>
+                ) : props.product.changesPending ? (
+                  <ChangesPendingLink productId={props.product.id} />
                 ) : props.product.passport ? (
                   <StatusPill tone="neutral">
                     Published · v{props.product.passport.version}
@@ -188,11 +193,11 @@ const TAB = {
 } as const;
 
 /**
- * "3 things needed to publish" (when it can't be yet), Open passport, and
- * Publish v{next}, which always names the version it will create. Publish
- * stays enabled while something is missing: it opens the list of what is.
- * Administrators also get More actions on a published product: Unpublish and
- * Delete product.
+ * "3 things needed to publish" (when it can't be yet), Version history (once
+ * published), Open passport, and Publish v{next}, which always names the
+ * version it will create. Publish stays enabled while something is missing: it
+ * opens the list of what is. Administrators also get More actions on a
+ * published product: Version history, Unpublish and Delete product.
  */
 function EditorActions({
   product,
@@ -227,6 +232,7 @@ function EditorActions({
   } | null>(null);
   const closeMore = () =>
     setMore((current) => current && { ...current, open: false });
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   return (
     <Box
@@ -249,6 +255,16 @@ function EditorActions({
           <ErrorOutlineOutlined aria-hidden sx={{ fontSize: 16 }} />
           {thingsNeeded(readiness.missing)}
         </Link>
+      )}
+      {product.passport && (
+        <Button
+          variant="outlined"
+          color="inherit"
+          startIcon={<HistoryOutlined />}
+          onClick={() => setHistoryOpen(true)}
+        >
+          Version history
+        </Button>
       )}
       {live ? (
         <Button
@@ -295,13 +311,22 @@ function EditorActions({
       {isAdmin && live && (
         <MoreActions
           onChoose={(kind) =>
-            setMore((current) => ({
-              key: (current?.key ?? 0) + 1,
-              open: true,
-              kind,
-              passport: live,
-            }))
+            kind === 'history'
+              ? setHistoryOpen(true)
+              : setMore((current) => ({
+                  key: (current?.key ?? 0) + 1,
+                  open: true,
+                  kind,
+                  passport: live,
+                }))
           }
+        />
+      )}
+      {product.passport && (
+        <VersionHistoryDrawer
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          product={product}
         />
       )}
       {more?.kind === 'unpublish' && (
@@ -358,11 +383,15 @@ function EditorActions({
 
 type MoreDialog = 'unpublish' | 'delete';
 
-/** "…": Unpublish and Delete product, for administrators. */
-function MoreActions({ onChoose }: { onChoose: (kind: MoreDialog) => void }) {
+/** "…": Version history, Unpublish and Delete product, for administrators. */
+function MoreActions({
+  onChoose,
+}: {
+  onChoose: (kind: MoreDialog | 'history') => void;
+}) {
   const menuId = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const choose = (kind: MoreDialog) => {
+  const choose = (kind: MoreDialog | 'history') => {
     setAnchor(null);
     onChoose(kind);
   };
@@ -393,6 +422,7 @@ function MoreActions({ onChoose }: { onChoose: (kind: MoreDialog) => void }) {
           list: { 'aria-label': 'More actions' },
         }}
       >
+        <MenuItem onClick={() => choose('history')}>Version history</MenuItem>
         <MenuItem
           onClick={() => choose('unpublish')}
           sx={{ color: 'error.main' }}

@@ -66,6 +66,8 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **Swappable edges**: file storage (`@nestjs/storage`, local disk now), `GeoLocator` (a mock now) | The brief allows a mock country; S3 and a GeoIP database plug in without touching use cases | |
 | **Soft delete** (`deleted_at`) for products and categories | A deleted product's passport stays reachable as "withdrawn", with its scan history | Unique rules are partial indexes over live rows |
 | **Withdrawn, with a reason**: a passport is withdrawn because its product was deleted (`PRODUCT_DELETED`) or an administrator unpublished it (`UNPUBLISHED`) | Restoring a product reactivates only what its delete withdrew, so a passport unpublished on purpose stays offline; the back office can say "Product deleted" or "Unpublished" and offer Restore or Open editor | Restoring is refused while a live product has the same SKU and serial number: the partial unique index would be broken |
+| **Changes pending, by content**: a published product whose saved data differs from its live version | Publishing sets the product's `updatedAt` to the version's `publishedAt`, so only products edited since can differ; those few are compared by content (the snapshot without the issuer), so an undone edit or a delete and restore shows nothing pending | Each list page builds the snapshot of the products edited since their last publish; a new logo or brand colour isn't counted as pending, though it reaches each passport at its next publish |
+| **Versions compared in the browser**: the API serves any version as its passport page showed it (`GET /products/{id}/versions/{n}`), and the web app diffs two of them, or one and the preview of the saved changes | The API stays two plain reads of frozen snapshots; the wording of a change ("Elastane added · 2%", a word-level diff of the description) is presentation, tested as a pure function | Another client would have to diff for itself; a compare endpoint can be added if one needs it |
 | **Search in Postgres**: a generated, weighted `tsvector` (name, SKU and serial number above the description) with a GIN index, plus `pg_trgm` for parts of words and codes | No search service to run or keep in sync: "jackets" finds "Jacket" (English stemming), "fjell" finds "Fjellvind" (prefix), "JKT-20" finds a SKU (trigram `ILIKE`). Exact matches rank first, then those that start with the search, then the rest by text rank | No typo tolerance or synonyms; a dedicated engine (OpenSearch, Meilisearch) is the step up if the catalogue outgrows it |
 | **A list's search, filters, order and page live in the URL** (`?q=&status=&page=&rows=`) | A search can be shared, bookmarked and come back to with Back; typing replaces the history entry instead of adding one per word | Those pages read the request, so they render behind a Suspense boundary |
 | **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
@@ -171,8 +173,8 @@ erDiagram
 
 ## 6. Possible future improvements
 
-- The planned bonus phases still to come: version history and diff; audit logs; Redis
-  caching; drag-and-drop uploads; PDF export; full automated suites with CI.
+- The planned bonus phases still to come: audit logs; Redis caching; drag-and-drop uploads;
+  PDF export; full automated suites with CI.
 - A real GeoIP database instead of the mock; IP truncation and a retention period for scans.
 - The EU ESPR data model and GS1 Digital Link URIs in the QR codes.
 - The public page in the visitor's language.

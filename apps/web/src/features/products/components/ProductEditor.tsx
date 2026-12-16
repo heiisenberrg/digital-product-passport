@@ -143,7 +143,7 @@ function EditorColumns({
   );
 }
 
-function ProductNotFound() {
+export function ProductNotFound() {
   return (
     <Box sx={{ mt: 12 }}>
       <EmptyState
@@ -160,7 +160,7 @@ function ProductNotFound() {
   );
 }
 
-function LoadError({ onRetry }: { onRetry: () => void }) {
+export function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <Alert
       severity="error"

@@ -1,0 +1,524 @@
+import { DOCUMENT_NAMES, type PublicPassport } from '@/features/products/api';
+import { formatDay } from '@/lib/format/date';
+import { formatFileSize, formatNumber } from '@/lib/format/number';
+
+/**
+ * What changed between two passport contents: two published versions, or the
+ * live one and the saved changes. Pure, and worded for the Compare page: each
+ * section says what was added, removed or changed, item by item.
+ */
+
+/** A run of text in a word diff. */
+export interface Piece {
+  text: string;
+  change: 'same' | 'added' | 'removed';
+}
+
+/** One value that changed. Null is "not set". */
+export interface ValueChange {
+  /** Empty when the item's name says what the value is (a material's share). */
+  label: string;
+  before: string | null;
+  after: string | null;
+}
+
+/** An item of a list (a material, a certification, a document). */
+export type ItemChange =
+  | { kind: 'added' | 'removed'; name: string; detail: string }
+  | { kind: 'changed'; name: string; changes: ValueChange[] };
+
+export interface ImageRef {
+  url: string;
+  altText: string | null;
+}
+
+export interface PassportDiff {
+  general: { fields: ValueChange[]; description: Piece[] | null };
+  materials: {
+    items: ItemChange[];
+    totals: { before: number; after: number };
+  };
+  sustainability: ValueChange[];
+  certifications: ItemChange[];
+  documents: ItemChange[];
+  images: {
+    cover:
+      | {
+          kind: 'added' | 'removed' | 'replaced';
+          before: ImageRef | null;
+          after: ImageRef | null;
+        }
+      | { kind: 'altText'; before: string | null; after: string | null }
+      | null;
+    gallery: { added: ImageRef[]; removed: ImageRef[]; reordered: boolean };
+  };
+  /** The issuer's name, site, colour and logo, frozen with each version. */
+  organization: ValueChange[];
+}
+
+export type SectionKey = keyof PassportDiff;
+
+/** The editor's tab order, then the issuer. */
+export const SECTION_ORDER: readonly SectionKey[] = [
+  'general',
+  'materials',
+  'sustainability',
+  'certifications',
+  'documents',
+  'images',
+  'organization',
+];
+
+export const SECTION_NAMES: Record<SectionKey, string> = {
+  general: 'General',
+  materials: 'Materials',
+  sustainability: 'Sustainability',
+  certifications: 'Certifications',
+  documents: 'Documents',
+  images: 'Images',
+  organization: 'Organization',
+};
+
+export function diffPassports(
+  before: PublicPassport,
+  after: PublicPassport,
+): PassportDiff {
+  return {
+    general: general(before, after),
+    materials: materials(before, after),
+    sustainability: sustainability(before, after),
+    certifications: certifications(before, after),
+    documents: documents(before, after),
+    images: images(before, after),
+    organization: organization(before, after),
+  };
+}
+
+export function sectionChanged(diff: PassportDiff, key: SectionKey): boolean {
+  switch (key) {
+    case 'general':
+      return (
+        diff.general.fields.length > 0 || diff.general.description !== null
+      );
+    case 'materials':
+      return diff.materials.items.length > 0;
+    case 'images': {
+      const { cover, gallery } = diff.images;
+      return (
+        cover !== null ||
+        gallery.added.length > 0 ||
+        gallery.removed.length > 0 ||
+        gallery.reordered
+      );
+    }
+    default:
+      return diff[key].length > 0;
+  }
+}
+
+/** The sections in order, changed ones first; the issuer only when it changed. */
+export function orderedSections(
+  diff: PassportDiff,
+): { key: SectionKey; changed: boolean }[] {
+  const all = SECTION_ORDER.map((key) => ({
+    key,
+    changed: sectionChanged(diff, key),
+  })).filter((section) => section.changed || section.key !== 'organization');
+  return [
+    ...all.filter((section) => section.changed),
+    ...all.filter((section) => !section.changed),
+  ];
+}
+
+function general(before: PublicPassport, after: PublicPassport) {
+  const a = before.product;
+  const b = after.product;
+  const fields = [
+    value('Name', a.name, b.name),
+    value('SKU', a.sku, b.sku),
+    value('Serial number', a.serialNumber, b.serialNumber),
+    value('Category', a.category, b.category),
+    value(
+      'Production date',
+      a.productionDate && formatDay(a.productionDate),
+      b.productionDate && formatDay(b.productionDate),
+    ),
+    value(
+      'Country of origin',
+      a.originCountry?.name ?? null,
+      b.originCountry?.name ?? null,
+    ),
+  ].filter((change) => change !== null);
+  const description =
+    (a.description ?? '') === (b.description ?? '')
+      ? null
+      : diffWords(a.description ?? '', b.description ?? '');
+  return { fields, description };
+}
+
+function materials(before: PublicPassport, after: PublicPassport) {
+  type Material = PublicPassport['materials'][number];
+  const share = (material: Material) => `${formatNumber(material.percentage)}%`;
+  const items = diffList(
+    before.materials,
+    after.materials,
+    (material) => material.name.trim().toLowerCase(),
+    (material) => material.name,
+    share,
+    (a, b) =>
+      [
+        value('', share(a), share(b)),
+        value(
+          'Origin',
+          a.originCountry?.name ?? null,
+          b.originCountry?.name ?? null,
+        ),
+        value('Recyclable', yesNo(a.isRecyclable), yesNo(b.isRecyclable)),
+      ].filter((change) => change !== null),
+  );
+  const total = (list: Material[]) =>
+    Math.round(
+      list.reduce((sum, material) => sum + material.percentage, 0) * 100,
+    ) / 100;
+  return {
+    items,
+    totals: { before: total(before.materials), after: total(after.materials) },
+  };
+}
+
+const FIGURES = [
+  { key: 'carbonFootprintKgCo2e', label: 'Carbon footprint', unit: ' kg CO₂e' },
+  {
+    key: 'waterConsumptionLiters',
+    label: 'Water consumption',
+    unit: ' litres',
+  },
+  { key: 'recycledContentPct', label: 'Recycled material', unit: '%' },
+  { key: 'repairabilityScore', label: 'Repairability score', unit: ' / 10' },
+] as const;
+
+function sustainability(before: PublicPassport, after: PublicPassport) {
+  const a = before.sustainability;
+  const b = after.sustainability;
+  const figure = (
+    figures: PublicPassport['sustainability'],
+    key: (typeof FIGURES)[number]['key'],
+    unit: string,
+  ) => {
+    const number = figures?.[key];
+    return number == null ? null : `${formatNumber(number)}${unit}`;
+  };
+  return [
+    ...FIGURES.map(({ key, label, unit }) =>
+      value(label, figure(a, key, unit), figure(b, key, unit)),
+    ),
+    value(
+      'Recyclable product',
+      a?.isRecyclable == null ? null : yesNo(a.isRecyclable),
+      b?.isRecyclable == null ? null : yesNo(b.isRecyclable),
+    ),
+  ].filter((change) => change !== null);
+}
+
+function certifications(before: PublicPassport, after: PublicPassport) {
+  type Certification = PublicPassport['certifications'][number];
+  const validity = (certification: Certification) =>
+    certification.expiryDate
+      ? `valid until ${formatDay(certification.expiryDate)}`
+      : 'no expiry date';
+  return diffList(
+    before.certifications,
+    after.certifications,
+    (certification) => certification.name.trim().toLowerCase(),
+    (certification) => certification.name,
+    (certification) =>
+      `${certification.issuingAuthority} · ${validity(certification)}`,
+    (a, b) =>
+      [
+        value('Issued by', a.issuingAuthority, b.issuingAuthority),
+        value('Issued', formatDay(a.issueDate), formatDay(b.issueDate)),
+        value(
+          'Valid until',
+          a.expiryDate && formatDay(a.expiryDate),
+          b.expiryDate && formatDay(b.expiryDate),
+        ),
+        a.file.url === b.file.url
+          ? null
+          : { label: 'Certificate', before: a.file.name, after: b.file.name },
+      ].filter((change) => change !== null),
+  );
+}
+
+function documents(before: PublicPassport, after: PublicPassport) {
+  type Document = PublicPassport['documents'][number];
+  const file = (document: Document) =>
+    `${fileType(document.file.contentType)} · ${formatFileSize(document.file.sizeBytes)}`;
+  return diffList(
+    before.documents,
+    after.documents,
+    (document) => document.kind,
+    (document) => DOCUMENT_NAMES[document.kind],
+    file,
+    (a, b) =>
+      [
+        value('Title', a.title, b.title),
+        a.file.url === b.file.url
+          ? null
+          : { label: 'File', before: file(a), after: file(b) },
+      ].filter((change) => change !== null),
+  );
+}
+
+function images(
+  before: PublicPassport,
+  after: PublicPassport,
+): PassportDiff['images'] {
+  const a = before.coverImage;
+  const b = after.coverImage;
+  let cover: PassportDiff['images']['cover'] = null;
+  if (a && b && a.url !== b.url) {
+    cover = { kind: 'replaced', before: a, after: b };
+  } else if (!a && b) {
+    cover = { kind: 'added', before: null, after: b };
+  } else if (a && !b) {
+    cover = { kind: 'removed', before: a, after: null };
+  } else if (a && b && a.altText !== b.altText) {
+    cover = { kind: 'altText', before: a.altText, after: b.altText };
+  }
+
+  const urlsBefore = new Set(before.gallery.map((image) => image.url));
+  const urlsAfter = new Set(after.gallery.map((image) => image.url));
+  const kept = (list: ImageRef[], other: Set<string>) =>
+    list.filter((image) => other.has(image.url)).map((image) => image.url);
+  const keptBefore = kept(before.gallery, urlsAfter);
+  const keptAfter = kept(after.gallery, urlsBefore);
+  return {
+    cover,
+    gallery: {
+      added: after.gallery.filter((image) => !urlsBefore.has(image.url)),
+      removed: before.gallery.filter((image) => !urlsAfter.has(image.url)),
+      reordered: keptBefore.some((url, i) => url !== keptAfter[i]),
+    },
+  };
+}
+
+function organization(before: PublicPassport, after: PublicPassport) {
+  const a = before.organization;
+  const b = after.organization;
+  const logoA = a.logo?.url ?? null;
+  const logoB = b.logo?.url ?? null;
+  return [
+    value('Name', a.name, b.name),
+    value('Website', a.website, b.website),
+    value('Brand colour', a.brandColor, b.brandColor),
+    logoA === logoB
+      ? null
+      : {
+          label: 'Logo',
+          before: logoA && 'Logo',
+          after: logoB && (logoA ? 'New logo' : 'Logo'),
+        },
+  ].filter((change) => change !== null);
+}
+
+/**
+ * Items matched by `identity`: added, removed, or changed (`compare` finds
+ * what). In the newer list's order, then what was removed.
+ */
+function diffList<T>(
+  before: readonly T[],
+  after: readonly T[],
+  identity: (item: T) => string,
+  name: (item: T) => string,
+  detail: (item: T) => string,
+  compare: (a: T, b: T) => ValueChange[],
+): ItemChange[] {
+  const unmatched = [...before];
+  const changes: ItemChange[] = [];
+  for (const item of after) {
+    const index = unmatched.findIndex(
+      (old) => identity(old) === identity(item),
+    );
+    const [old] = index === -1 ? [] : unmatched.splice(index, 1);
+    if (old === undefined) {
+      changes.push({ kind: 'added', name: name(item), detail: detail(item) });
+      continue;
+    }
+    const found = compare(old, item);
+    if (found.length > 0) {
+      changes.push({ kind: 'changed', name: name(item), changes: found });
+    }
+  }
+  for (const item of unmatched) {
+    changes.push({ kind: 'removed', name: name(item), detail: detail(item) });
+  }
+  return changes;
+}
+
+function value(
+  label: string,
+  before: string | null,
+  after: string | null,
+): ValueChange | null {
+  return before === after ? null : { label, before, after };
+}
+
+function yesNo(flag: boolean): string {
+  return flag ? 'Yes' : 'No';
+}
+
+/** "application/pdf" → "PDF", "image/png" → "PNG". */
+export function fileType(contentType: string): string {
+  const subtype = contentType.split('/')[1] ?? contentType;
+  return (subtype.split(/[+;]/)[0] ?? subtype).toUpperCase();
+}
+
+/**
+ * A word diff: what was kept, removed and added, in reading order. Words,
+ * spaces and punctuation are the units. A space between two changes joins
+ * them, so a rewritten phrase reads as one removal and one addition rather
+ * than alternating words.
+ */
+export function diffWords(before: string, after: string): Piece[] {
+  const a = tokens(before);
+  const b = tokens(after);
+  // The common start and end need no table.
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) {
+    start++;
+  }
+  let endA = a.length;
+  let endB = b.length;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA--;
+    endB--;
+  }
+  const midA = a.slice(start, endA);
+  const midB = b.slice(start, endB);
+
+  // at(i, j): the longest common run of midA[i:] and midB[j:].
+  const width = midB.length + 1;
+  const table = new Uint32Array((midA.length + 1) * width);
+  const at = (i: number, j: number) => table[i * width + j] ?? 0;
+  for (let i = midA.length - 1; i >= 0; i--) {
+    for (let j = midB.length - 1; j >= 0; j--) {
+      table[i * width + j] =
+        midA[i] === midB[j]
+          ? at(i + 1, j + 1) + 1
+          : Math.max(at(i + 1, j), at(i, j + 1));
+    }
+  }
+
+  const pieces: Piece[] = a
+    .slice(0, start)
+    .map((text) => ({ text, change: 'same' }));
+  let i = 0;
+  let j = 0;
+  while (i < midA.length || j < midB.length) {
+    const left = midA[i];
+    const right = midB[j];
+    if (left !== undefined && left === right) {
+      pieces.push({ text: left, change: 'same' });
+      i++;
+      j++;
+    } else if (
+      left !== undefined &&
+      (right === undefined || at(i + 1, j) >= at(i, j + 1))
+    ) {
+      pieces.push({ text: left, change: 'removed' });
+      i++;
+    } else if (right !== undefined) {
+      pieces.push({ text: right, change: 'added' });
+      j++;
+    }
+  }
+  for (const text of a.slice(endA)) pieces.push({ text, change: 'same' });
+  return merge(slideLeft(pieces));
+}
+
+function tokens(text: string): string[] {
+  return (
+    text.match(/\s+|[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}]/gu) ??
+    []
+  );
+}
+
+/**
+ * Moves a change that ends in a space before an identical kept space, so
+ * "waterproof shell" → "waterproof, breathable shell" marks ", breathable"
+ * rather than ", breathable ". Both sides read the same either way.
+ */
+function slideLeft(pieces: Piece[]): Piece[] {
+  const out = pieces.map((piece) => ({ ...piece }));
+  for (let end = 0; end < out.length; end++) {
+    const kind = out[end]?.change;
+    if (kind === undefined || kind === 'same') continue;
+    if (out[end + 1]?.change === kind) continue;
+    // out[first..last] is one run of `kind`.
+    let last = end;
+    let first = end;
+    while (out[first - 1]?.change === kind) first--;
+    while (first > 0) {
+      const before = out[first - 1] as Piece;
+      const tail = out[last] as Piece;
+      if (
+        before.change !== 'same' ||
+        before.text !== tail.text ||
+        !/^\s+$/.test(tail.text)
+      ) {
+        break;
+      }
+      before.change = kind;
+      tail.change = 'same';
+      first--;
+      last--;
+    }
+  }
+  return out;
+}
+
+/**
+ * Groups each rewritten stretch as its removals then its additions, so it
+ * reads "old new", and joins neighbours of one kind. A space inside a
+ * rewritten stretch belongs to both sides.
+ */
+function merge(pieces: Piece[]): Piece[] {
+  const ordered: Piece[] = [];
+  let removed: Piece[] = [];
+  let added: Piece[] = [];
+  const flush = () => {
+    ordered.push(...removed, ...added);
+    removed = [];
+    added = [];
+  };
+  pieces.forEach((piece, k) => {
+    const next = pieces[k + 1];
+    const inStretch =
+      piece.change === 'same' &&
+      /^\s+$/.test(piece.text) &&
+      removed.length > 0 &&
+      added.length > 0 &&
+      next !== undefined &&
+      next.change !== 'same';
+    if (inStretch) {
+      removed.push({ text: piece.text, change: 'removed' });
+      added.push({ text: piece.text, change: 'added' });
+    } else if (piece.change === 'removed') {
+      removed.push(piece);
+    } else if (piece.change === 'added') {
+      added.push(piece);
+    } else {
+      flush();
+      ordered.push(piece);
+    }
+  });
+  flush();
+
+  const joined: Piece[] = [];
+  for (const piece of ordered) {
+    const last = joined.at(-1);
+    if (last && last.change === piece.change) last.text += piece.text;
+    else joined.push({ ...piece });
+  }
+  return joined;
+}

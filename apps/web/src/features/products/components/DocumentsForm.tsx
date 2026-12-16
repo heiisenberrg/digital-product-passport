@@ -25,6 +25,7 @@ import { ApiError } from '@/lib/api/client';
 import { formatFileSize } from '@/lib/format/number';
 import {
   DOCUMENT_KINDS,
+  DOCUMENT_NAMES,
   type DocumentKind,
   type Product,
   type ProductDocument,
@@ -37,12 +38,6 @@ import {
 /** The API's limits (documents.schemas.ts, files/uploads.ts). */
 const TITLE_MAX = 120;
 const PDF_MAX_BYTES = 20 * 1024 * 1024;
-
-const SLOT_NAMES: Record<DocumentKind, string> = {
-  user_manual: 'User manual',
-  warranty: 'Warranty',
-  technical_datasheet: 'Technical datasheet',
-};
 
 const HINT = { fontSize: 13, color: 'text.secondary' } as const;
 
@@ -239,7 +234,7 @@ function DocumentsForm({
 
       {DOCUMENT_KINDS.map((kind) => {
         const doc = byKind.get(kind);
-        const name = SLOT_NAMES[kind].toLowerCase();
+        const name = DOCUMENT_NAMES[kind].toLowerCase();
         return (
           <Card
             key={kind}
@@ -258,7 +253,7 @@ function DocumentsForm({
                 color: 'text.secondary',
               }}
             >
-              {SLOT_NAMES[kind]}
+              {DOCUMENT_NAMES[kind]}
             </Typography>
             {doc ? (
               <>
@@ -276,7 +271,7 @@ function DocumentsForm({
                         [doc.id]: event.target.value,
                       }))
                     }
-                    placeholder={`e.g. ${SLOT_NAMES[kind]}`}
+                    placeholder={`e.g. ${DOCUMENT_NAMES[kind]}`}
                     inputProps={{
                       maxLength: TITLE_MAX,
                       'aria-describedby': describedBy(

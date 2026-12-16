@@ -200,7 +200,7 @@ export function ProductQuickSearch() {
                         <Highlight text={product.serialNumber} query={q} />
                       </Typography>
                     </Box>
-                    <ProductStatus status={product.status} />
+                    <ProductStatus product={product} />
                   </Box>
                 ))}
                 <Box

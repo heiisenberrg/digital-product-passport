@@ -244,7 +244,12 @@ docker-compose.yml      the full stack, or only the database
   version; refused while another product has its SKU and serial number), and unpublish a
   passport from the editor's More actions or the Passports page (its link then says it's no
   longer available; publishing again brings it back as the next version)
-- [ ] Passport version history and diff
+- [x] Passport version history and diff: the editor's Version history lists every version
+  (who published it, when, its content hash, which is live) and any saved changes not yet
+  published; each version opens as its passport page showed it, and Compare shows what
+  changed between two versions, or between the live one and the saved changes, section by
+  section with a word-level diff of the description. Products with saved changes say
+  "Published · changes pending" in the list and the editor, and the list counts them
 - [ ] Audit logs
 - [ ] Redis caching
 - [ ] Drag-and-drop uploads

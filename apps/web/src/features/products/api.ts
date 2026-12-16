@@ -115,7 +115,10 @@ export function useReadiness(product: Product) {
 }
 
 /** The saved draft as its passport page would show it. */
-export function usePassportPreview(product: Product) {
+export function usePassportPreview(
+  product: Product,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const { id } = product;
   return useQuery({
     queryKey: previewKey(product),
@@ -124,6 +127,7 @@ export function usePassportPreview(product: Product) {
         await api.GET('/products/{id}/preview', { params: { path: { id } } }),
       ),
     placeholderData: (previous) => previous,
+    enabled,
   });
 }
 
@@ -546,6 +550,13 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'warranty',
   'technical_datasheet',
 ];
+
+/** Each slot's name, as the editor and the version comparison show it. */
+export const DOCUMENT_NAMES: Record<DocumentKind, string> = {
+  user_manual: 'User manual',
+  warranty: 'Warranty',
+  technical_datasheet: 'Technical datasheet',
+};
 
 export function useDocuments(id: string) {
   return useQuery({

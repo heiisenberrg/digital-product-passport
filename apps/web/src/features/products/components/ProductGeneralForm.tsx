@@ -32,6 +32,7 @@ import {
 } from '../api';
 import { DeleteProductDialog } from './DeleteProductDialog';
 import { NeededToPublish } from './NeededToPublish';
+import { ProductStatus } from './ProductsView';
 
 /** The form's values, all text: '' means "not set". */
 interface Values {
@@ -429,8 +430,8 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             Changes only when you publish.
           </Typography>
         </Stack>
-        {product?.status === 'PUBLISHED' ? (
-          <StatusPill tone="neutral">Published</StatusPill>
+        {product ? (
+          <ProductStatus product={product} />
         ) : (
           <StatusPill tone="draft">Draft</StatusPill>
         )}

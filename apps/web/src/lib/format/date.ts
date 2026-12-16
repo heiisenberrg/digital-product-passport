@@ -95,6 +95,24 @@ export function formatSignIn(date: Date, now: Date = new Date()): string {
   return formatShortDate(date);
 }
 
+/** "13 Dec 2026, 09:46": a moment, 24-hour, in the browser's time zone. */
+export function formatDateTime(date: Date): string {
+  return `${formatShortDate(date)}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * When something was saved, mid-sentence: "today, 10:39", "yesterday,
+ * 18:20", then "13 Dec 2026, 09:46". `now` is a parameter so tests can fix it.
+ */
+export function formatSavedAt(date: Date, now: Date = new Date()): string {
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (sameDay(date, now)) return `today, ${time}`;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(date, yesterday)) return `yesterday, ${time}`;
+  return formatDateTime(date);
+}
+
 /**
  * When a scan happened, as Analytics lists it: "13 Dec, 10:41", 24-hour, in
  * `timeZone` (the organization's), whatever the browser's is.

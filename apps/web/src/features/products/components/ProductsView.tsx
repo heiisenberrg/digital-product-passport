@@ -124,7 +124,16 @@ export function ProductsView() {
             counts.all === 0 ? (
               '0 products'
             ) : (
-              `${countOf(counts.all, 'product')} · ${formatNumber(counts.published)} published · ${countOf(counts.draft, 'draft')}`
+              [
+                countOf(counts.all, 'product'),
+                `${formatNumber(counts.published)} published`,
+                countOf(counts.draft, 'draft'),
+                ...(counts.changesPending > 0
+                  ? [
+                      `${formatNumber(counts.changesPending)} with changes pending`,
+                    ]
+                  : []),
+              ].join(' · ')
             )
           ) : (
             <Skeleton width={280} />
@@ -285,7 +294,7 @@ export function ProductsView() {
                         </TableCell>
                         <TableCell>
                           <Stack sx={{ gap: 1, alignItems: 'flex-start' }}>
-                            <ProductStatus status={product.status} />
+                            <ProductStatus product={product} link />
                             <Typography
                               sx={{ fontSize: 12, color: 'text.secondary' }}
                             >
@@ -504,16 +513,47 @@ function whyNot(product: ProductSummary): { tip: string; short: string } {
       };
 }
 
-/** "Published" or "Draft", as a status chip. */
+/**
+ * "Published", "Draft", or "Published · changes pending" when saved edits
+ * aren't on the passport yet. With `link`, that last one opens the comparison
+ * with the live version.
+ */
 export function ProductStatus({
-  status,
+  product,
+  link = false,
 }: {
-  status: ProductSummary['status'];
+  product: Pick<ProductSummary, 'id' | 'status' | 'changesPending'>;
+  link?: boolean;
 }) {
-  return status === 'PUBLISHED' ? (
-    <StatusPill tone="neutral">Published</StatusPill>
+  if (product.status === 'DRAFT') {
+    return <StatusPill tone="draft">Draft</StatusPill>;
+  }
+  if (!product.changesPending) {
+    return <StatusPill tone="neutral">Published</StatusPill>;
+  }
+  return link ? (
+    <ChangesPendingLink productId={product.id} />
   ) : (
-    <StatusPill tone="draft">Draft</StatusPill>
+    <StatusPill tone="draft">Published · changes pending</StatusPill>
+  );
+}
+
+/** The "changes pending" chip as a link to what the next publish would change. */
+export function ChangesPendingLink({ productId }: { productId: string }) {
+  return (
+    <Link
+      component={NextLink}
+      href={`/products/${productId}/compare`}
+      underline="none"
+      title="Compare the saved changes with the live passport"
+      sx={{
+        display: 'inline-flex',
+        borderRadius: '999px',
+        '&:hover > span': { textDecoration: 'underline' },
+      }}
+    >
+      <StatusPill tone="draft">Published · changes pending</StatusPill>
+    </Link>
   );
 }
 
@@ -765,7 +805,7 @@ function ProductCard({
           <Highlight text={product.sku} query={query} />
         </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
-          <ProductStatus status={product.status} />
+          <ProductStatus product={product} link />
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
             <StatusLine product={product} />
           </Typography>

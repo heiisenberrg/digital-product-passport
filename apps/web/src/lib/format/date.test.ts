@@ -7,6 +7,8 @@ import {
   formatLongDay,
   formatScanTime,
   formatShortDate,
+  formatDateTime,
+  formatSavedAt,
   formatSignIn,
   formatTimeZone,
 } from './date';
@@ -49,6 +51,30 @@ describe('formatDay', () => {
   it('writes an API day as day, short month and year', () => {
     expect(formatDay('2026-03-02')).toBe('2 Mar 2026');
     expect(formatDay('2027-09-30')).toBe('30 Sep 2027');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('writes the short date and a 24-hour time', () => {
+    expect(formatDateTime(new Date(2026, 11, 13, 9, 46))).toBe(
+      '13 Dec 2026, 09:46',
+    );
+  });
+});
+
+describe('formatSavedAt', () => {
+  const now = new Date(2026, 11, 14, 11, 0);
+
+  it('says today or yesterday, lowercase, then the full date', () => {
+    expect(formatSavedAt(new Date(2026, 11, 14, 10, 39), now)).toBe(
+      'today, 10:39',
+    );
+    expect(formatSavedAt(new Date(2026, 11, 13, 18, 20), now)).toBe(
+      'yesterday, 18:20',
+    );
+    expect(formatSavedAt(new Date(2026, 10, 19, 14, 20), now)).toBe(
+      '19 Nov 2026, 14:20',
+    );
   });
 });
 
