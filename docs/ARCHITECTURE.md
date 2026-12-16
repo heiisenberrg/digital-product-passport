@@ -100,6 +100,10 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **axe on every page, in light and dark** | WCAG 2.2 AA is checked where it breaks: dark mode found two contrast failures (a link, the charts' "Today"), fixed with two tokens, `dpp.link` and `dpp.chartHighlightText` | axe finds about a third of accessibility errors; keyboard and screen-reader passes stay manual |
 | **Layout checked by width, not by pixels** | At 375, 768 and 1280 px every page must not scroll sideways, and a screenshot of each goes into the report. Pixel baselines differ by operating system and font rendering | A visual change that doesn't overflow isn't caught |
 | **CI on GitHub Actions: four jobs in parallel, actions pinned to commits** | Checks, API integration and coverage, end to end, and images run side by side (about as long as the slowest). A pinned commit can't be moved under us; the OpenAPI check fails when the contract and the web app's types fall out of step | Pins need updating by hand (or by Dependabot) |
+| **The web app adds the address that reached it to `X-Forwarded-For`** | Next.js's rewrites pass a client's own `X-Forwarded-For` to the API untouched and add nothing, so a client could pick the address behind sign-in limits, scans and the audit log. Node announces every request on a diagnostics channel before Next.js reads it; `register()` in `src/instrumentation.ts` appends the peer there, as nginx does, and the API believes that one hop (`TRUST_PROXY=1` in Docker and CI) | Requests in the second before the server is ready pass as they came, and WebSocket upgrades skip the hook (the API has none). `1` is only safe where nothing but the web app reaches the API, so the default stays `loopback`; behind a reverse proxy it must be `2` |
+| **PDFs kept by what they show, a few made at once** | Anyone with a link can ask for a PDF, and making one takes the web server's CPU. Kept under the passport as served plus the footer's day, a PDF is never older than its passport; requests that arrive together share one making; past 2 at once and 8 waiting the route answers 503 with `Retry-After`. Not a per-visitor limit: a burst from many addresses is what costs, and this covers it | Per web instance and in memory (30 PDFs, a few MB); a restart starts empty |
+| **Optional peers the API never loads are left out at install** (`.pnpmfile.cjs`) | pnpm links an optional peer the workspace has, even in a `--prod` install, so the API image carried the Prisma CLI, Prisma Studio and TypeScript. Without them, and on Alpine (no dependency is a native addon), the image went from 924 MB to 479 MB | The hook runs on every install and the lockfile records its checksum, so both Dockerfiles copy it |
+| **Layout test looks for text that escapes a scrolling box** | Visually hidden text is absolutely positioned: in a scrolling box that isn't positioned itself, it escapes and widens the page, at some widths only. The check found the products table | Checks the pages as the seed shows them |
 | **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
 
 ## 3. Database design
@@ -162,7 +166,9 @@ erDiagram
 ## 4. Security approach
 
 - **Authentication:** email + password hashed with scrypt (Node's crypto, self-describing
-  parameters). Sign-in is limited to 5 attempts a minute per IP and email. Access tokens are
+  parameters). Sign-in is limited to 5 attempts a minute per IP and email, and 20 a minute
+  per IP whatever the email, so one client can't try a password on many accounts (each try
+  costs a deliberately slow hash). Access tokens are
   HS256 JWTs signed with `JWT_SECRET`; refresh tokens are random, stored as SHA-256 hashes,
   single use, grouped in families so a replayed token ends that session everywhere.
 - **Authorization:** deny by default; every route declares who may call it.
@@ -182,18 +188,39 @@ erDiagram
   as RFC 9457 problem+json listing each field.
 - **Uploads:** the file type is read from the bytes, not the name (JPEG, PNG, WebP up to 5 MB;
   PDF up to 20 MB; SVG refused); files get random keys and are served with their detected type.
-- **Headers:** helmet defaults (CSP, frame-ancestors, nosniff), HSTS over https, no
-  `X-Powered-By`.
+- **Headers:** the API's answers carry helmet's defaults (CSP, frame-ancestors, nosniff),
+  HSTS over https, no `X-Powered-By`. The web app's pages forbid framing (`frame-ancestors
+  'none'`, `X-Frame-Options`), sniffing and full referrers, and set `base-uri`, `form-action`
+  and `object-src` (`next.config.ts`). *Known limit:* no script policy on pages: one that
+  matters needs a nonce per response, which would make every page dynamic. HSTS for pages
+  belongs to the proxy that serves https.
+- **API docs:** Swagger UI is public, as the brief asks, and forgets a pasted token on reload
+  instead of keeping it in the app origin's `localStorage`.
 - **Secrets:** only in environment variables, validated at start; `.env` files are
   gitignored. The example secrets start with `local-only`, and the API and seed refuse them
   when the app is served over https.
 - **Logs:** structured JSON (pino) with a request id; only method, URL and status are logged,
   never headers, cookies or bodies.
 - **Visitor data:** scan events keep the IP address, as the brief asks; the public page sets
-  no cookies. *Known limit:* per-IP limits rely on `X-Forwarded-For`, and with no reverse proxy
-  in front of the web app a client can choose its own value, which also goes for the IP address
-  an audit entry records. In production a proxy (Caddy, a
-  load balancer) sets it; making this safe without one is part of the hardening phase.
+  no cookies.
+- **Client addresses:** the web app adds the address that reached it to `X-Forwarded-For`
+  before its `/api` and `/q` rewrites pass a request on (`src/instrumentation.ts`), and the API
+  believes that hop only (`TRUST_PROXY=1` in Docker and CI, where nothing else reaches it; `2`
+  behind a reverse proxy; `loopback` by default, which fails safe). An address a
+  client writes itself stays in front, ignored: sign-in limits, scans and the audit log get the
+  real one. *Known limit:* requests that reach the web server in the second before it is ready
+  (it listens before `register()` runs) are passed on as they came.
+- **Public PDFs:** the route keeps each PDF by what it shows and makes at most 2 at once, 8
+  more waiting, then 503 with `Retry-After`: many requests cost little. It fetches only the
+  API's `/passport/…` paths, follows no redirect, and gives up after 10 seconds. *Known
+  limit:* one client asking for more passports than are kept can keep the queue full; a
+  per-visitor limit belongs to a reverse proxy in front.
+- **Known limits, accepted for now:** uploads are never deleted and have no quota, so an
+  editor can fill the disk (next: a quota per organization and removal of files nothing
+  points to). Emails are unique across organizations, because sign-in is by email alone, so
+  an administrator adding a user can learn that an address has an account elsewhere. Sign-in
+  returns the access token in its body as well as the cookie, for API clients (Swagger,
+  `curl`).
 - **Containers** run as a non-root user; the database and API ports bind to 127.0.0.1.
 
 ## 5. Scalability considerations
@@ -211,8 +238,9 @@ erDiagram
   scans never slows the redirect.
 - **Files**: the storage interface already supports S3; with object storage and a CDN, the
   API stops serving file bytes.
-- **PDFs**: each is drawn on request, about half a second of CPU on the web server. Next
-  step: keep each version's PDF once drawn (a version never changes), in object storage.
+- **PDFs**: each takes about a quarter of a second of CPU on the web server, once per passport
+  and day: the web server keeps them in memory and makes at most 2 at once. Next step: keep
+  each version's PDF in object storage, shared by every web instance.
 
 ## 6. Possible future improvements
 
@@ -222,3 +250,6 @@ erDiagram
 - The public page in the visitor's language.
 - Company self-registration, email invitations, password reset.
 - Webhooks on publish; S3 storage and a cloud deployment with HTTPS.
+- A storage quota per organization, and removal of uploaded files nothing points to any more.
+- A script policy (CSP with nonces) on the web app's pages, and a per-visitor limit on PDFs at
+  the reverse proxy.

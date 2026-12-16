@@ -74,3 +74,33 @@ export async function noHorizontalScroll(page: Page): Promise<void> {
   }));
   expect.soft(scrollWidth, 'page width').toBeLessThanOrEqual(clientWidth);
 }
+
+/**
+ * Every box that scrolls sideways (a wide table's card, a row of tabs) holds
+ * what is in it. Text hidden from the eye for screen readers (visuallyHidden)
+ * is absolutely positioned: in a scrolling box that isn't positioned itself,
+ * it is placed by a box further out, so it escapes the scroll and can widen
+ * the page. That shows at some widths only, so this looks for the cause.
+ */
+export async function scrollingBoxesHoldTheirContent(
+  page: Page,
+): Promise<void> {
+  const escaped = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const box of document.querySelectorAll<HTMLElement>('body *')) {
+      const { overflowX } = getComputedStyle(box);
+      if (overflowX !== 'auto' && overflowX !== 'scroll') continue;
+      for (const inner of box.querySelectorAll<HTMLElement>('*')) {
+        if (getComputedStyle(inner).position !== 'absolute') continue;
+        // The box that places it; null when it isn't shown.
+        const placedBy = inner.offsetParent;
+        if (placedBy && !box.contains(placedBy)) {
+          const text = (inner.textContent ?? '').trim().slice(0, 40);
+          found.push(`<${inner.tagName.toLowerCase()}> "${text}"`);
+        }
+      }
+    }
+    return found;
+  });
+  expect.soft(escaped, 'content that escapes a scrolling box').toEqual([]);
+}

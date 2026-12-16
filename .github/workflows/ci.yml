@@ -114,6 +114,8 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       REDIS_URL: redis://localhost:6379
+      # As in Docker: the API believes the web app's hop only.
+      TRUST_PROXY: '1'
       API_INTERNAL_URL: http://localhost:4000
       E2E_BASE_URL: http://localhost:3000
       E2E_ADMIN_PASSWORD: ci-only-admin-password

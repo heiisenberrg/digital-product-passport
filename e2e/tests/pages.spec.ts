@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { liveProduct, noHorizontalScroll } from './support';
+import {
+  liveProduct,
+  noHorizontalScroll,
+  scrollingBoxesHoldTheirContent,
+} from './support';
 
 interface Shown {
   name: string;
@@ -117,6 +121,7 @@ test.describe('layout', () => {
           await page.goto(shown.path);
           await settle(page);
           await noHorizontalScroll(page);
+          await scrollingBoxesHoldTheirContent(page);
           await testInfo.attach(`${shown.name} at ${width} px`, {
             body: await page.screenshot({ fullPage: true }),
             contentType: 'image/png',

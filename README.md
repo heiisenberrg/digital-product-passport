@@ -155,7 +155,8 @@ message naming the variable.
 
 **`apps/api/.env`** (the API on your machine): the same API settings, plus
 `DATABASE_URL` (e.g. `postgresql://dpp:local-only-db-password@localhost:5432/dpp`),
-`TRUST_PROXY` (`loopback`: whose `X-Forwarded-For` to believe), `UPLOADS_DIR`
+`TRUST_PROXY` (`loopback`: whose `X-Forwarded-For` to believe; the web app adds the address
+that reached it. `1` when only the web app can reach the API, as in Docker), `UPLOADS_DIR`
 (`uploads`, relative to `apps/api`) and `REDIS_URL` (`redis://localhost:6379`; empty: no
 cache, rate limits counted in memory). Inside Docker the API uses the stack's own Redis.
 
@@ -181,10 +182,12 @@ cache, rate limits counted in memory). Inside Docker the API uses the stack's ow
   - a journey: sign in, create a product, fill its tabs, upload a cover, preview, publish,
     open the public passport and its PDF, scan its QR code, find the scan in Analytics;
   - axe (WCAG 2.2 AA) on every page, light and dark: no serious or critical violation;
-  - every page at 375, 768 and 1280 px: nothing scrolls sideways, a screenshot of each in
-    the report (`pnpm --filter e2e report`).
+  - every page at 375, 768 and 1280 px: nothing scrolls sideways or escapes a scrolling
+    table, a screenshot of each in the report (`pnpm --filter e2e report`);
+  - an `X-Forwarded-For` a client makes up doesn't get round the sign-in limit.
 
   It signs in as the seeded administrator: set `E2E_ADMIN_PASSWORD` to `SEED_ADMIN_PASSWORD`,
+  run the API with `TRUST_PROXY=1` (as in Docker),
   and `E2E_BASE_URL` if the web app isn't on `http://localhost:3000`. The first time,
   `pnpm --filter e2e exec playwright install chromium`. It adds a product each run.
 - **CI** (`.github/workflows/ci.yml`, on every pull request and push to `main`): lint,
@@ -331,6 +334,9 @@ docker-compose.yml      the full stack, or only the database
   with `docker compose down -v`.
 - **Pictures are missing after switching between the stack and `pnpm dev:api`:** the two keep
   uploaded files in different places (see *Local development*).
+- **The end-to-end test "a made-up X-Forwarded-For…" fails:** the API believes more than the
+  web app's hop, so your machine may choose its address. Set `TRUST_PROXY=1` in
+  `apps/api/.env`, as Docker and CI do, and restart the API.
 - **Sign-in doesn't stick on another device on your network:** the stack is set up for
   `localhost`. To open it from a phone, set `APP_ORIGIN` and `PUBLIC_BASE_URL` to
   `http://<this machine's IP>:3000` and restart.

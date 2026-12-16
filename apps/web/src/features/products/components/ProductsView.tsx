@@ -220,8 +220,13 @@ export function ProductsView() {
                 transition: 'opacity 120ms',
               }}
             >
+              {/* Positioned, so the visually hidden "Not published" stays inside the scrolled card. */}
               <Card
-                sx={{ display: { xs: 'none', md: 'block' }, overflowX: 'auto' }}
+                sx={{
+                  display: { xs: 'none', md: 'block' },
+                  overflowX: 'auto',
+                  position: 'relative',
+                }}
               >
                 <Table sx={{ minWidth: 980 }}>
                   <TableHead>

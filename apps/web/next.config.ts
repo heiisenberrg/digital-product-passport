@@ -7,6 +7,29 @@ import type { NextConfig } from 'next';
  */
 const apiInternalUrl = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
+/**
+ * Sent with every page (the API's own answers under /api and /q carry
+ * helmet's). No other site may show a page in a frame, so no one can lay a
+ * fake form over a real passport; nothing is sniffed into another type; other
+ * sites see only this origin as the referrer. Not a script policy: one strict
+ * enough to matter needs a nonce per response, which would make every page
+ * dynamic.
+ */
+const SECURITY_HEADERS = [
+  {
+    key: 'Content-Security-Policy',
+    value:
+      "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+  },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=()',
+  },
+];
+
 const nextConfig: NextConfig = {
   /**
    * The Docker image (apps/web/Dockerfile) sets NEXT_OUTPUT=standalone: the build then
@@ -35,6 +58,10 @@ const nextConfig: NextConfig = {
    * `/q/{publicId}` is the address in the QR codes: the API answers it with a
    * redirect to the passport page (and, later, counts the scan).
    */
+  async headers() {
+    return [{ source: '/:path((?!api/|q/).*)', headers: SECURITY_HEADERS }];
+  },
+
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${apiInternalUrl}/:path*` },

@@ -6,10 +6,20 @@ import { PassportPdf } from './PassportPdf';
 import { registerPdfFonts } from './pdf-fonts';
 import { coverImage, logoImage } from './pdf-images';
 
-/** Bytes the API serves: a passport's public files and its QR code. */
+/**
+ * Bytes the API serves: a passport's public files and its QR code. The paths
+ * come from the API's own answer, never from the visitor; still, only paths
+ * under /passport/ are fetched, from the API and nowhere it redirects, and
+ * none may take longer than 10 seconds.
+ */
 async function fromApi(path: string): Promise<Buffer> {
+  if (!path.startsWith('/passport/')) {
+    throw new Error(`Not a passport's file: ${path}`);
+  }
   const response = await fetch(`${serverEnv().API_INTERNAL_URL}${path}`, {
     cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
     throw new Error(`The API answered ${response.status} for ${path}.`);

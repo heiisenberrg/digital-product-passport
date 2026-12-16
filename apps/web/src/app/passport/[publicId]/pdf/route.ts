@@ -1,12 +1,18 @@
+import { PdfStore, pdfKey } from '@/features/passports/pdf/pdf-store';
 import { pdfFileName } from '@/features/passports/pdf/pdf-text';
 import { renderPassportPdf } from '@/features/passports/pdf/render-passport-pdf';
 import { lookUpPassport } from '@/features/passports/server';
+import { formatShortDate } from '@/lib/format/date';
+
+/** PDFs made, kept by what they show; a few made at once (see PdfStore). */
+const pdfs = new PdfStore();
 
 /**
  * GET /passport/{publicId}/pdf: a passport's live version as an A4 PDF, for
  * anyone with its link, as a download named after the SKU. 404 for an
  * unknown passport and 410 for a withdrawn one: withdrawn passports have no
- * PDF. Made on each request, so it is never older than the passport.
+ * PDF. Made again whenever the passport or the day in its footer changes,
+ * so it is never older than the passport; 503 while too many are being made.
  */
 export async function GET(
   _request: Request,
@@ -29,11 +35,24 @@ export async function GET(
         'Withdrawn passports have no PDF.',
       );
     }
-    const pdf = await renderPassportPdf(lookup.passport);
+    const { passport } = lookup;
+    const generatedAt = new Date();
+    const pdf = await pdfs.get(
+      pdfKey(passport, formatShortDate(generatedAt)),
+      () => renderPassportPdf(passport, generatedAt),
+    );
+    if (!pdf) {
+      return errorResponse(
+        503,
+        'Too many PDFs at once',
+        'Try again in a few seconds.',
+        { 'Retry-After': '5' },
+      );
+    }
     return new Response(new Uint8Array(pdf), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${pdfFileName(lookup.passport.product.sku)}"`,
+        'Content-Disposition': `attachment; filename="${pdfFileName(passport.product.sku)}"`,
         'Cache-Control': 'no-store',
       },
     });
@@ -52,6 +71,7 @@ function errorResponse(
   status: number,
   title: string,
   detail: string,
+  headers: Record<string, string> = {},
 ): Response {
   return Response.json(
     { type: 'about:blank', title, status, detail },
@@ -60,6 +80,7 @@ function errorResponse(
       headers: {
         'Content-Type': 'application/problem+json',
         'Cache-Control': 'no-store',
+        ...headers,
       },
     },
   );
