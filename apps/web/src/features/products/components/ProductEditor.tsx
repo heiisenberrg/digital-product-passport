@@ -12,6 +12,7 @@ import { useParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { AuditTrailCard } from '@/features/audit/components/AuditTrailCard';
+import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { type Product, useProduct, useReadiness } from '../api';
 import { type EditorSection, ProductEditorHeader } from './ProductEditorHeader';
@@ -118,6 +119,7 @@ function EditorColumns({
   rail: ReactNode;
   children: ReactNode;
 }) {
+  const t = useMessages();
   return (
     <Box
       sx={{
@@ -130,7 +132,7 @@ function EditorColumns({
       <Box sx={{ flex: '999 1 520px', minWidth: 0 }}>{children}</Box>
       <Box
         component="aside"
-        aria-label="Passport status"
+        aria-label={t.editor.page.passportStatus}
         sx={{
           flex: '1 1 300px',
           minWidth: 0,
@@ -146,15 +148,16 @@ function EditorColumns({
 }
 
 export function ProductNotFound() {
+  const t = useMessages();
   return (
     <Box sx={{ mt: 12 }}>
       <EmptyState
         icon={SearchOffOutlined}
         headingLevel="h1"
-        title="This product doesn’t exist or was deleted."
+        title={t.editor.page.notFound}
         action={
           <Button component={NextLink} href="/products" color="inverse">
-            Back to Products
+            {t.editor.page.backToProducts}
           </Button>
         }
       />
@@ -163,27 +166,29 @@ export function ProductNotFound() {
 }
 
 export function LoadError({ onRetry }: { onRetry: () => void }) {
+  const t = useMessages();
   return (
     <Alert
       severity="error"
       action={
         <Button color="inherit" size="small" onClick={onRetry}>
-          Try again
+          {t.common.retry}
         </Button>
       }
     >
-      Couldn’t load this product.
+      {t.editor.page.loadError}
     </Alert>
   );
 }
 
 /** The design's Loading-Editor: header, tabs, three form cards and the rail. */
 export function EditorSkeleton() {
+  const t = useMessages();
   return (
     <Stack
       role="status"
       aria-busy="true"
-      aria-label="Loading product"
+      aria-label={t.editor.page.loadingProduct}
       sx={{ gap: 6 }}
     >
       <Stack sx={{ gap: 3 }}>

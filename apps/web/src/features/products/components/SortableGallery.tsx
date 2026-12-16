@@ -34,6 +34,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { type ReactNode, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
+import { useMessages } from '@/i18n/I18nProvider';
 import { fileSrc, type ProductImage } from '../api';
 
 const ALT_MAX = 200;
@@ -83,6 +84,7 @@ export function SortableGallery({
   );
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [overId, setOverId] = useState<UniqueIdentifier | null>(null);
+  const words = useMessages().editor.gallery;
 
   const ids = images.map((image) => image.id);
   const positionOf = (id: UniqueIdentifier | null | undefined) =>
@@ -90,24 +92,24 @@ export function SortableGallery({
   const nameOf = (id: UniqueIdentifier) => {
     const index = ids.indexOf(String(id));
     const image = images[index];
-    return (image && altOf(image).trim()) || `Image ${index + 1}`;
+    return (image && altOf(image).trim()) || words.unnamed(index + 1);
   };
   const active = images.find((image) => image.id === activeId) ?? null;
 
   // The design's words, read out while a picture moves.
   const announcements: Announcements = {
     onDragStart: ({ active }) =>
-      `${nameOf(active.id)} picked up. Drop it at position ${positionOf(active.id)}, or press Esc to cancel.`,
+      words.pickedUp(nameOf(active.id), positionOf(active.id)),
     onDragOver: ({ active, over }) =>
       over
-        ? `${nameOf(active.id)} is over position ${positionOf(over.id)}.`
-        : `${nameOf(active.id)} is no longer over a position.`,
+        ? words.over(nameOf(active.id), positionOf(over.id))
+        : words.notOver(nameOf(active.id)),
     onDragEnd: ({ active, over }) =>
       over
-        ? `${nameOf(active.id)} dropped at position ${positionOf(over.id)}. Save changes to keep the new order.`
-        : `${nameOf(active.id)} dropped.`,
+        ? words.dropped(nameOf(active.id), positionOf(over.id))
+        : words.droppedNowhere(nameOf(active.id)),
     onDragCancel: ({ active }) =>
-      `Moving ${nameOf(active.id)} was cancelled. It stays at position ${positionOf(active.id)}.`,
+      words.cancelled(nameOf(active.id), positionOf(active.id)),
   };
 
   const end = () => {
@@ -141,16 +143,13 @@ export function SortableGallery({
       onDragCancel={end}
       accessibility={{
         announcements,
-        screenReaderInstructions: {
-          draggable:
-            'To move a picture, press Space or Enter, then the arrow keys. Press Space or Enter again to drop it, or Esc to cancel.',
-        },
+        screenReaderInstructions: { draggable: words.instructions },
       }}
     >
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <Box
           component="ol"
-          aria-label="Gallery order"
+          aria-label={words.order}
           sx={{
             listStyle: 'none',
             m: 0,
@@ -171,7 +170,7 @@ export function SortableGallery({
               disabled={busy}
               dropHere={
                 activeId === image.id
-                  ? `Drop here · position ${positionOf(overId)}`
+                  ? words.dropHere(positionOf(overId))
                   : null
               }
             >
@@ -216,7 +215,7 @@ export function SortableGallery({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {altOf(active) || 'No alt text'}
+                {altOf(active) || words.noAlt}
               </Typography>
             }
           />
@@ -225,8 +224,7 @@ export function SortableGallery({
       {active && (
         // dnd-kit reads the same words out; this is for the eyes.
         <Typography aria-hidden sx={{ fontSize: 13, color: 'text.secondary' }}>
-          {nameOf(active.id)} picked up. Drop it at position{' '}
-          {positionOf(overId)}, or press Esc to cancel.
+          {words.pickedUp(nameOf(active.id), positionOf(overId))}
         </Typography>
       )}
     </DndContext>
@@ -311,6 +309,7 @@ function GalleryCard({
   /** The copy that follows the pointer while dragging. */
   lifted?: boolean;
 }) {
+  const words = useMessages().editor.gallery;
   return (
     <Card
       variant="outlined"
@@ -331,7 +330,7 @@ function GalleryCard({
         ref={handle?.setActivatorNodeRef}
         {...handle?.attributes}
         {...handle?.listeners}
-        aria-label={`Picture ${position}${alt.trim() ? `: ${alt.trim()}` : ''}`}
+        aria-label={words.picture(position, alt.trim())}
         sx={{
           display: 'block',
           cursor: handle ? 'grab' : undefined,
@@ -379,6 +378,7 @@ function CardControls({
   busy: boolean;
   controlId: SortableGalleryProps['controlId'];
 }) {
+  const words = useMessages().editor.gallery;
   const position = index + 1;
   const altId = controlId(image.id, 'alt');
   return (
@@ -388,9 +388,9 @@ function CardControls({
         htmlFor={altId}
         sx={{ fontSize: 12, color: 'text.secondary' }}
       >
-        Alt text
+        {words.altText}
         <Box component="span" sx={visuallyHidden}>
-          {` for image ${position}`}
+          {` ${words.forImage(position)}`}
         </Box>
       </Box>
       <OutlinedInput
@@ -405,7 +405,7 @@ function CardControls({
         <IconButton
           id={controlId(image.id, 'up')}
           size="small"
-          aria-label={`Move image ${position} up`}
+          aria-label={words.moveUp(position)}
           disabled={index === 0}
           onClick={() => onMove(index, -1)}
         >
@@ -414,7 +414,7 @@ function CardControls({
         <IconButton
           id={controlId(image.id, 'down')}
           size="small"
-          aria-label={`Move image ${position} down`}
+          aria-label={words.moveDown(position)}
           disabled={index === count - 1}
           onClick={() => onMove(index, 1)}
         >
@@ -423,7 +423,7 @@ function CardControls({
         <IconButton
           id={controlId(image.id, 'remove')}
           size="small"
-          aria-label={`Remove image ${position}`}
+          aria-label={words.remove(position)}
           disabled={busy}
           onClick={() => onRemove(index)}
           sx={{ color: 'error.main' }}

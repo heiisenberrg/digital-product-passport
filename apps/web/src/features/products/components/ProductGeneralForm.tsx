@@ -22,7 +22,8 @@ import { describedBy, FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
 import { useCurrentUser } from '@/features/auth/session';
 import { useCategories } from '@/features/categories/api';
-import { useCountries } from '@/features/countries/api';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
 import {
   type CreateProductRequest,
@@ -33,6 +34,7 @@ import {
 import { DeleteProductDialog } from './DeleteProductDialog';
 import { NeededToPublish } from './NeededToPublish';
 import { ProductStatus } from './ProductsView';
+import { useCountryOptions } from './useCountryOptions';
 
 /** The form's values, all text: '' means "not set". */
 interface Values {
@@ -69,6 +71,9 @@ interface ProductGeneralFormProps {
 export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
   const router = useRouter();
   const toast = useToast();
+  const t = useMessages();
+  const words = t.editor.general;
+  const fmt = useFormats();
   // Unique per form: Next keeps a page you leave in the document (hidden), so a
   // fixed id would also match the hidden copy and labels would point at it.
   const uid = useId();
@@ -78,7 +83,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
   const identityId = `${uid}-identity`;
   const isAdmin = useCurrentUser().data?.role === 'ADMIN';
   const categories = useCategories();
-  const countries = useCountries();
+  const countries = useCountryOptions();
   const create = useCreateProduct();
   const update = useUpdateProduct(product?.id ?? '');
   const [baseline, setBaseline] = useState(() => valuesOf(product));
@@ -116,7 +121,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const missing = requiredMissing(values);
+    const missing = requiredMissing(values, words);
     if (Object.keys(missing).length > 0) return show(missing);
 
     const onError = (error: unknown) => {
@@ -131,7 +136,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
           const next = valuesOf(saved);
           setBaseline(next);
           setValues(next);
-          toast.success('Changes saved.');
+          toast.success(t.editor.changesSaved);
         },
         onError,
       });
@@ -140,7 +145,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
         onSuccess: (created) => {
           // Next keeps this page, hidden: the next "New product" starts empty.
           setValues(baseline);
-          toast.success(`Created “${created.name}”.`);
+          toast.success(words.created(created.name));
           router.replace(`/products/${created.id}/edit`);
         },
         onError,
@@ -154,7 +159,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
       ? [
           {
             id: product.category.id,
-            label: `${product.category.name} (archived)`,
+            label: words.archivedCategory(product.category.name),
           },
         ]
       : []),
@@ -180,18 +185,18 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
       <Section>
         <Stack sx={{ gap: 1 }}>
           <Typography variant="h3" component="h2">
-            Identification
+            {words.identification}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
             <Box component="span" aria-hidden sx={{ color: 'error.main' }}>
               *
             </Box>{' '}
-            Required to save
+            {words.requiredToSave}
           </Typography>
         </Stack>
         <FormField
           id={ids.name}
-          label="Product name"
+          label={words.name}
           required
           error={errors.name}
         >
@@ -199,7 +204,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             id={ids.name}
             value={values.name}
             onChange={(event) => set('name')(event.target.value)}
-            placeholder="e.g. Arctic Trail Shell Jacket"
+            placeholder={words.namePlaceholder}
             inputProps={{
               maxLength: 120,
               'aria-describedby': describedBy(ids.name, errors.name),
@@ -211,7 +216,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             <FormField
               key={field}
               id={ids[field]}
-              label={field === 'sku' ? 'SKU' : 'Serial number'}
+              label={field === 'sku' ? 'SKU' : t.common.serialNumber}
               required
               error={errors[field]}
             >
@@ -245,24 +250,24 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             id={identityId}
             sx={{ mt: -2, fontSize: 13, color: 'text.secondary' }}
           >
-            The SKU and serial number together must be unique.
+            {words.identityHint}
           </Typography>
         )}
       </Section>
 
       <Section>
         <Typography variant="h3" component="h2">
-          Classification &amp; origin
+          {words.classification}
         </Typography>
         <Box sx={GRID}>
           <FormField
             id={ids.categoryId}
-            label="Category"
+            label={words.category}
             required
             error={errors.categoryId}
             hint={
               <>
-                Only active categories are listed.
+                {words.activeCategoriesOnly}
                 {isAdmin && (
                   <>
                     {' '}
@@ -271,7 +276,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
                       href="/categories"
                       sx={{ fontWeight: 600, color: 'text.primary' }}
                     >
-                      Manage categories
+                      {words.manageCategories}
                     </Link>
                   </>
                 )}
@@ -295,7 +300,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             >
               {!values.categoryId && (
                 <option value="" disabled>
-                  Choose a category
+                  {words.categoryPlaceholder}
                 </option>
               )}
               {categoryOptions.map((option) => (
@@ -307,7 +312,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
           </FormField>
           <FormField
             id={ids.productionDate}
-            label={<NeededToPublish>Production date</NeededToPublish>}
+            label={<NeededToPublish>{words.productionDate}</NeededToPublish>}
             error={errors.productionDate}
           >
             <OutlinedInput
@@ -325,7 +330,9 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
           </FormField>
           <FormField
             id={ids.originCountryCode}
-            label={<NeededToPublish>Country of origin</NeededToPublish>}
+            label={
+              <NeededToPublish>{t.common.countryOfOrigin}</NeededToPublish>
+            }
             error={errors.originCountryCode}
           >
             <Select
@@ -342,16 +349,16 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
                 ),
               }}
             >
-              <option value="">Choose a country</option>
-              {(countries.data ?? []).map((country) => (
+              <option value="">{words.countryPlaceholder}</option>
+              {(countries ?? []).map((country) => (
                 <option key={country.code} value={country.code}>
                   {country.name}
                 </option>
               ))}
               {/* The saved country, while the list is still loading. */}
-              {!countries.data && product?.originCountry && (
+              {!countries && product?.originCountry && (
                 <option value={product.originCountry.code}>
-                  {product.originCountry.name}
+                  {fmt.country(product.originCountry)}
                 </option>
               )}
             </Select>
@@ -369,14 +376,14 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             htmlFor={ids.description}
             sx={{ fontSize: 17, fontWeight: 600 }}
           >
-            <NeededToPublish>Description</NeededToPublish>
+            <NeededToPublish>{words.description}</NeededToPublish>
           </FormLabel>
           <FormHelperText
             id={`${ids.description}-hint`}
             error={false}
             sx={{ mt: -1 }}
           >
-            Plain language for consumers.
+            {words.descriptionHint}
           </FormHelperText>
           <OutlinedInput
             id={ids.description}
@@ -384,7 +391,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             minRows={6}
             value={values.description}
             onChange={(event) => set('description')(event.target.value)}
-            placeholder="What the product is, what it’s made for and how to care for it."
+            placeholder={words.descriptionPlaceholder}
             inputProps={{
               maxLength: DESCRIPTION_MAX,
               'aria-describedby': describedBy(
@@ -406,8 +413,8 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
               color: 'text.secondary',
             }}
           >
-            {values.description.length.toLocaleString('en')} /{' '}
-            {DESCRIPTION_MAX.toLocaleString('en')}
+            {fmt.number(values.description.length)} /{' '}
+            {fmt.number(DESCRIPTION_MAX)}
           </Typography>
         </FormControl>
       </Section>
@@ -424,16 +431,16 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
       >
         <Stack sx={{ gap: 0.5 }}>
           <Typography variant="h5" component="h2">
-            Status
+            {words.status}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            Changes only when you publish.
+            {words.statusHint}
           </Typography>
         </Stack>
         {product ? (
           <ProductStatus product={product} />
         ) : (
-          <StatusPill tone="draft">Draft</StatusPill>
+          <StatusPill tone="draft">{t.common.status.draft}</StatusPill>
         )}
       </Card>
 
@@ -458,7 +465,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
                 }
                 sx={{ borderColor: 'dpp.dangerBorder', fontWeight: 600 }}
               >
-                Delete product
+                {t.editor.deleteProduct}
               </Button>
             )}
           </div>
@@ -472,7 +479,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
           >
             {product.status === 'PUBLISHED' && (
               <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                Saved changes go live when you publish again.
+                {t.editor.liveOnPublish}
               </Typography>
             )}
             <Button
@@ -481,7 +488,7 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
               loading={update.isPending}
               disabled={!dirty}
             >
-              Save changes
+              {t.editor.saveChanges}
             </Button>
           </Box>
         </Box>
@@ -493,10 +500,10 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             variant="outlined"
             color="inherit"
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button type="submit" loading={create.isPending}>
-            Create product
+            {words.create}
           </Button>
         </Box>
       )}
@@ -542,13 +549,16 @@ function bodyOf(values: Values): CreateProductRequest {
 }
 
 /** The API's own messages for the fields needed to save, checked before sending. */
-function requiredMissing(values: Values): Errors {
+function requiredMissing(
+  values: Values,
+  words: Messages['editor']['general'],
+): Errors {
   const errors: Errors = {};
-  if (!values.name.trim()) errors.name = 'Enter the product name.';
-  if (!values.sku.trim()) errors.sku = 'Enter the SKU.';
+  if (!values.name.trim()) errors.name = words.enterName;
+  if (!values.sku.trim()) errors.sku = words.enterSku;
   if (!values.serialNumber.trim())
-    errors.serialNumber = 'Enter the serial number.';
-  if (!values.categoryId) errors.categoryId = 'Choose a category.';
+    errors.serialNumber = words.enterSerialNumber;
+  if (!values.categoryId) errors.categoryId = words.chooseCategory;
   return errors;
 }
 

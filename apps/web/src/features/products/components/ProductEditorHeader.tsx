@@ -21,8 +21,8 @@ import { StatusPill } from '@/components/feedback/StatusPill';
 import { useCurrentUser } from '@/features/auth/session';
 import { PdfButton } from '@/features/passports/components/PdfButton';
 import { VersionHistoryDrawer } from '@/features/versions/components/VersionHistoryDrawer';
+import { useMessages } from '@/i18n/I18nProvider';
 import type { PassportBrief, Product, PublishReadiness } from '../api';
-import { thingsNeeded } from '../readiness';
 import { type EditorSection, SECTIONS } from '../sections';
 import { DeleteProductDialog } from './DeleteProductDialog';
 import { ChangesPendingLink } from './ProductsView';
@@ -44,19 +44,21 @@ type ProductEditorHeaderProps =
 
 /** Breadcrumb, title, status and the section links of the product editor. */
 export function ProductEditorHeader(props: ProductEditorHeaderProps) {
-  const title = props.mode === 'new' ? 'New product' : props.product.name;
+  const t = useMessages();
+  const words = t.editor.header;
+  const title = props.mode === 'new' ? words.newProduct : props.product.name;
   const locked = props.mode === 'new' && SECTIONS.length > 1;
 
   return (
     <Stack sx={{ gap: 4 }}>
-      <Breadcrumbs aria-label="Breadcrumb" sx={{ fontSize: 13 }}>
+      <Breadcrumbs aria-label={words.breadcrumb} sx={{ fontSize: 13 }}>
         <Link
           component={NextLink}
           href="/products"
           underline="hover"
           sx={{ color: 'text.primary', fontWeight: 500 }}
         >
-          Products
+          {t.common.products}
         </Link>
         <Typography
           aria-current="page"
@@ -90,26 +92,25 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
             }}
           >
             {props.mode === 'new' ? (
-              <span>
-                Fill in the required fields and create the product. You can
-                publish later.
-              </span>
+              <span>{words.newProductHint}</span>
             ) : (
               <>
                 {props.product.passport?.status === 'WITHDRAWN' ? (
                   <StatusPill tone="withdrawn">
-                    Draft · passport withdrawn
+                    {words.draftWithdrawn}
                   </StatusPill>
                 ) : props.product.changesPending ? (
                   <ChangesPendingLink productId={props.product.id} />
                 ) : props.product.passport ? (
                   <StatusPill tone="neutral">
-                    Published · v{props.product.passport.version}
+                    {words.publishedVersion(props.product.passport.version)}
                   </StatusPill>
                 ) : (
                   <>
-                    <StatusPill tone="draft">Draft</StatusPill>
-                    <span>Never published</span>
+                    <StatusPill tone="draft">
+                      {t.common.status.draft}
+                    </StatusPill>
+                    <span>{words.neverPublished}</span>
                   </>
                 )}
                 <Typography variant="mono">{props.product.sku}</Typography>
@@ -124,7 +125,7 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
 
       <Box
         component="nav"
-        aria-label="Editor sections"
+        aria-label={words.sections}
         sx={{
           display: 'flex',
           gap: 1,
@@ -140,10 +141,10 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
                 key={section.key}
                 component="span"
                 aria-disabled="true"
-                title="Create the product first"
+                title={words.createFirst}
                 sx={{ ...TAB, color: 'text.disabled', cursor: 'not-allowed' }}
               >
-                {section.label}
+                {words.tabs[section.key]}
               </Box>
             );
           }
@@ -168,14 +169,14 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
                 borderBottomColor: current ? 'text.primary' : 'transparent',
               }}
             >
-              {section.label}
+              {words.tabs[section.key]}
             </Box>
           );
         })}
       </Box>
       {locked && (
         <Typography sx={{ mt: -2, fontSize: 13, color: 'text.secondary' }}>
-          Create the product first to unlock the other tabs.
+          {words.createFirstToUnlock}
         </Typography>
       )}
     </Stack>
@@ -236,6 +237,7 @@ function EditorActions({
   const closeMore = () =>
     setMore((current) => current && { ...current, open: false });
   const [historyOpen, setHistoryOpen] = useState(false);
+  const words = useMessages().editor.header;
 
   return (
     <Box
@@ -256,7 +258,7 @@ function EditorActions({
           }}
         >
           <ErrorOutlineOutlined aria-hidden sx={{ fontSize: 16 }} />
-          {thingsNeeded(readiness.missing)}
+          {words.thingsNeeded(readiness.missing)}
         </Link>
       )}
       {product.passport && (
@@ -266,7 +268,7 @@ function EditorActions({
           startIcon={<HistoryOutlined />}
           onClick={() => setHistoryOpen(true)}
         >
-          Version history
+          {words.versionHistory}
         </Button>
       )}
       {live && (
@@ -275,7 +277,7 @@ function EditorActions({
           icon={<DescriptionOutlined />}
           sx={{ fontWeight: 600 }}
         >
-          Export PDF
+          {words.exportPdf}
         </PdfButton>
       )}
       {live ? (
@@ -287,14 +289,12 @@ function EditorActions({
           rel="noopener"
           startIcon={<OpenInNewOutlined />}
         >
-          Open passport
+          {words.openPassport}
         </Button>
       ) : (
         <Tooltip
           title={
-            product.passport
-              ? 'The passport is withdrawn. Publish again to make it public.'
-              : 'Available after the first publish'
+            product.passport ? words.passportWithdrawn : words.afterFirstPublish
           }
         >
           <span>
@@ -304,7 +304,7 @@ function EditorActions({
               disabled
               startIcon={<OpenInNewOutlined />}
             >
-              Open passport
+              {words.openPassport}
             </Button>
           </span>
         </Tooltip>
@@ -318,7 +318,7 @@ function EditorActions({
           }))
         }
       >
-        Publish v{nextVersion}
+        {words.publishVersion(nextVersion)}
       </Button>
       {isAdmin && live && (
         <MoreActions
@@ -401,6 +401,7 @@ function MoreActions({
 }: {
   onChoose: (kind: MoreDialog | 'history') => void;
 }) {
+  const t = useMessages();
   const menuId = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const choose = (kind: MoreDialog | 'history') => {
@@ -413,7 +414,7 @@ function MoreActions({
       <Button
         variant="outlined"
         color="inherit"
-        aria-label="More actions"
+        aria-label={t.editor.header.moreActions}
         aria-haspopup="menu"
         aria-expanded={anchor ? 'true' : 'false'}
         aria-controls={anchor ? menuId : undefined}
@@ -431,18 +432,20 @@ function MoreActions({
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{
           paper: { sx: { width: 220, mt: 2 } },
-          list: { 'aria-label': 'More actions' },
+          list: { 'aria-label': t.editor.header.moreActions },
         }}
       >
-        <MenuItem onClick={() => choose('history')}>Version history</MenuItem>
+        <MenuItem onClick={() => choose('history')}>
+          {t.editor.header.versionHistory}
+        </MenuItem>
         <MenuItem
           onClick={() => choose('unpublish')}
           sx={{ color: 'error.main' }}
         >
-          Unpublish
+          {t.editor.header.unpublish}
         </MenuItem>
         <MenuItem onClick={() => choose('delete')} sx={{ color: 'error.main' }}>
-          Delete product
+          {t.editor.deleteProduct}
         </MenuItem>
       </Menu>
     </>

@@ -15,8 +15,8 @@ import { FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
 import { DropZone } from '@/components/upload/DropZone';
 import { useUploadQueue } from '@/components/upload/useUploadQueue';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { fileError, IMAGE_RULE, refusalOf } from '@/lib/files/file-rules';
-import { formatFileSize } from '@/lib/format/number';
 import {
   fileSrc,
   type ImageKind,
@@ -40,12 +40,13 @@ const HINT = { fontSize: 13, color: 'text.secondary' } as const;
 /** The Images tab: the cover, then the gallery. */
 export function ImagesSection({ product }: { product: Product }) {
   const images = useImages(product.id);
+  const t = useMessages();
   if (images.isPending) {
     return (
       <Card
         role="status"
         aria-busy="true"
-        aria-label="Loading"
+        aria-label={t.common.loading}
         sx={{ p: 6, display: 'flex', flexWrap: 'wrap', gap: 6 }}
       >
         <Skeleton
@@ -69,11 +70,11 @@ export function ImagesSection({ product }: { product: Product }) {
             size="small"
             onClick={() => void images.refetch()}
           >
-            Try again
+            {t.common.retry}
           </Button>
         }
       >
-        Couldn’t load the images.
+        {t.editor.images.loadError}
       </Alert>
     );
   }
@@ -92,6 +93,9 @@ function ImagesForm({
   images: ProductImages;
 }) {
   const toast = useToast();
+  const t = useMessages();
+  const words = t.editor.images;
+  const fmt = useFormats();
   const upload = useUploadImage(product.id);
   const remove = useRemoveImage(product.id);
   const save = useSaveImageEdits(product.id);
@@ -152,8 +156,8 @@ function ImagesForm({
     for (const file of accepted.slice(limit)) {
       reasons.push(
         kind === 'cover'
-          ? `${file.name}: the cover is one image.`
-          : `${file.name}: the gallery is full (${GALLERY_MAX} images).`,
+          ? words.coverIsOne(file.name)
+          : words.galleryFull(file.name, GALLERY_MAX),
       );
     }
     accepted = accepted.slice(0, limit);
@@ -170,18 +174,13 @@ function ImagesForm({
     show();
     const added = result.uploaded.length;
     if (added > 0) {
-      const message =
-        kind === 'cover'
-          ? 'Cover image saved.'
-          : added === 1
-            ? 'Image added.'
-            : `${added} images added.`;
+      const message = kind === 'cover' ? words.coverSaved : words.added(added);
       toast.success(message);
       setAnnouncement(message);
     }
   };
 
-  const removeImage = (image: ProductImage, what: string, then: string) => {
+  const removeImage = (image: ProductImage, message: string, then: string) => {
     remove.mutate(image.id, {
       onSuccess: () => {
         setAlt((edits) => {
@@ -189,8 +188,8 @@ function ImagesForm({
           delete rest[image.id];
           return rest;
         });
-        setAnnouncement(`${what} removed.`);
-        toast.success(`${what} removed.`);
+        setAnnouncement(message);
+        toast.success(message);
         focus(then);
       },
       onError: (error) => toast.error(error),
@@ -203,7 +202,7 @@ function ImagesForm({
     const neighbour = gallery[index + 1] ?? gallery[index - 1];
     removeImage(
       image,
-      'Image',
+      words.imageRemoved,
       neighbour ? ids.card(neighbour.id, 'remove') : ids.galleryChoose,
     );
   };
@@ -217,7 +216,7 @@ function ImagesForm({
     next[index] = other.id;
     next[target] = image.id;
     setOrder(next);
-    setAnnouncement(`Moved image to position ${target + 1} of ${next.length}.`);
+    setAnnouncement(words.moved(target + 1, next.length));
     // The same button, unless the image reached the end it was moving to.
     const atEnd = direction < 0 ? target === 0 : target === next.length - 1;
     const keep = direction < 0 ? 'up' : 'down';
@@ -239,7 +238,7 @@ function ImagesForm({
         onSuccess: () => {
           setAlt({});
           setOrder(null);
-          toast.success('Changes saved.');
+          toast.success(t.editor.changesSaved);
         },
         onError: (error) => toast.error(error),
       },
@@ -295,25 +294,23 @@ function ImagesForm({
             <Typography
               sx={{ fontSize: 15, fontWeight: 600, color: 'inherit' }}
             >
-              No cover image yet
+              {words.noCover}
             </Typography>
             <Typography sx={{ fontSize: 13, color: 'inherit' }}>
-              Needed to publish
+              {words.neededToPublish}
             </Typography>
           </Box>
         )}
         <Stack sx={{ flex: '1 1 220px', minWidth: 0, gap: 3 }}>
           <Stack sx={{ gap: 1 }}>
             <Typography id={ids.coverTitle} variant="h3" component="h2">
-              <NeededToPublish>Cover image</NeededToPublish>
+              <NeededToPublish>{words.cover}</NeededToPublish>
             </Typography>
-            <Typography sx={HINT}>
-              Shown in the passport header and the product list.
-            </Typography>
+            <Typography sx={HINT}>{words.coverHint}</Typography>
           </Stack>
           {cover && (
             <>
-              <FormField id={ids.coverAlt} label="Alt text">
+              <FormField id={ids.coverAlt} label={words.altText}>
                 <OutlinedInput
                   id={ids.coverAlt}
                   value={altOf(cover)}
@@ -323,26 +320,22 @@ function ImagesForm({
                       [cover.id]: event.target.value,
                     }))
                   }
-                  placeholder="What the picture shows"
+                  placeholder={words.altPlaceholder}
                   inputProps={{ maxLength: ALT_MAX }}
                 />
               </FormField>
               <Typography
                 sx={{ ...HINT, fontSize: 12, overflowWrap: 'anywhere' }}
               >
-                {cover.file.name} · {formatFileSize(cover.file.sizeBytes)}
+                {cover.file.name} · {fmt.fileSize(cover.file.sizeBytes)}
               </Typography>
             </>
           )}
           <DropZone
             rule={IMAGE_RULE}
-            prompt={
-              cover ? 'Drag a new image here or' : 'Drag an image here or'
-            }
-            choose="choose a file"
-            purpose={
-              cover ? 'to replace the cover image' : 'for the cover image'
-            }
+            prompt={cover ? words.dragNewImage : words.dragImage}
+            choose={t.editor.chooseFile}
+            purpose={cover ? words.toReplaceCover : words.forCover}
             onFiles={(files) => void choose('cover', files)}
             uploads={coverQueue.rows}
             onCancel={coverQueue.cancel}
@@ -355,14 +348,14 @@ function ImagesForm({
               <Button
                 variant="outlined"
                 color="error"
-                aria-label="Remove cover image"
+                aria-label={words.removeCover}
                 disabled={busy}
                 onClick={() =>
-                  removeImage(cover, 'Cover image', ids.coverChoose)
+                  removeImage(cover, words.coverRemoved, ids.coverChoose)
                 }
                 sx={{ borderColor: 'dpp.dangerBorder' }}
               >
-                Remove
+                {t.common.remove}
               </Button>
             </Box>
           )}
@@ -376,13 +369,11 @@ function ImagesForm({
       >
         <Stack sx={{ gap: 1 }}>
           <Typography id={ids.galleryTitle} variant="h3" component="h2">
-            Gallery
+            {words.gallery}
           </Typography>
           <Typography sx={HINT}>
-            Optional.{' '}
-            {gallery.length > 1
-              ? 'Drag an image to change the order, or use Move up and Move down.'
-              : 'Up to 12 images.'}
+            {words.optional}{' '}
+            {gallery.length > 1 ? words.dragToReorder : words.upTo(GALLERY_MAX)}
           </Typography>
         </Stack>
 
@@ -390,14 +381,10 @@ function ImagesForm({
           <DropZone
             rule={IMAGE_RULE}
             multiple={room > 1}
-            prompt={
-              room > 1
-                ? `Drag up to ${room} images here or`
-                : 'Drag an image here or'
-            }
-            choose={room > 1 ? 'choose files' : 'choose a file'}
-            purpose="for the gallery"
-            hint={`${IMAGE_RULE.hint} each`}
+            prompt={room > 1 ? words.dragImages(room) : words.dragImage}
+            choose={room > 1 ? words.chooseFiles : t.editor.chooseFile}
+            purpose={words.forGallery}
+            hint={words.galleryRule}
             onFiles={(files) => void choose('gallery', files)}
             uploads={galleryQueue.rows}
             onCancel={galleryQueue.cancel}
@@ -407,8 +394,7 @@ function ImagesForm({
           />
         ) : (
           <Typography id={ids.galleryChoose} tabIndex={-1} sx={HINT}>
-            The gallery is full ({GALLERY_MAX} images). Remove one to add
-            another.
+            {words.galleryIsFull(GALLERY_MAX)}
           </Typography>
         )}
 
@@ -427,7 +413,7 @@ function ImagesForm({
           />
         ) : (
           <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-            No gallery images yet.
+            {words.noGallery}
           </Typography>
         )}
       </Card>
@@ -441,9 +427,7 @@ function ImagesForm({
           gap: 3,
         }}
       >
-        <Typography sx={HINT}>
-          Uploads and removals are saved at once.
-        </Typography>
+        <Typography sx={HINT}>{words.savedAtOnce}</Typography>
         <Box
           sx={{
             display: 'flex',
@@ -453,9 +437,7 @@ function ImagesForm({
           }}
         >
           {product.status === 'PUBLISHED' && (
-            <Typography sx={HINT}>
-              Saved changes go live when you publish again.
-            </Typography>
+            <Typography sx={HINT}>{t.editor.liveOnPublish}</Typography>
           )}
           <Button
             type="submit"
@@ -463,7 +445,7 @@ function ImagesForm({
             loading={save.isPending}
             disabled={!dirty || uploading}
           >
-            Save changes
+            {t.editor.saveChanges}
           </Button>
         </Box>
       </Box>

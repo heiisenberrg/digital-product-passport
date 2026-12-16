@@ -19,12 +19,10 @@ import { type FormEvent, useId, useState } from 'react';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
-import {
-  formatNumber,
-  hasAtMostDecimals,
-  parseDecimal,
-} from '@/lib/format/number';
+import { hasAtMostDecimals, parseDecimal } from '@/lib/format/number';
 import {
   type Product,
   type SaveSustainabilityRequest,
@@ -44,65 +42,27 @@ type Field = Figure | 'isRecyclable';
 type Values = Record<Figure, string> & { isRecyclable: '' | 'yes' | 'no' };
 type Errors = Partial<Record<Field, string>>;
 
-/** The four figures, their units and the API's limits and messages. */
-const FIGURES: {
-  field: Figure;
-  label: string;
-  short: string;
-  unit: string;
-  places: number;
-  max: number;
-  range: string;
-  hint?: string;
-}[] = [
-  {
-    field: 'carbonFootprintKgCo2e',
-    label: 'Carbon footprint',
-    short: 'Carbon footprint',
-    unit: 'kg CO₂e',
-    places: 2,
-    max: 99_999_999.99,
-    range: 'Use a number from 0 to 99,999,999.99.',
-  },
-  {
-    field: 'waterConsumptionLiters',
-    label: 'Water consumption',
-    short: 'Water consumption',
-    unit: 'litres',
-    places: 2,
-    max: 9_999_999_999.99,
-    range: 'Use a number from 0 to 9,999,999,999.99.',
-  },
-  {
-    field: 'recycledContentPct',
-    label: 'Recycled material',
-    short: 'Recycled material',
-    unit: '%',
-    places: 2,
-    max: 100,
-    range: 'Use a percentage from 0 to 100.',
-  },
-  {
-    field: 'repairabilityScore',
-    label: 'Repairability score',
-    short: 'Repairability',
-    unit: '/ 10',
-    places: 1,
-    max: 10,
-    range: 'Use a score from 0 to 10.',
-    hint: '0–10, one decimal',
-  },
+/**
+ * The four figures and the API's limits. Their labels, units and range
+ * messages are in the word file, by field (`t.editor.sustainability.figures`).
+ */
+const FIGURES: { field: Figure; places: number; max: number }[] = [
+  { field: 'carbonFootprintKgCo2e', places: 2, max: 99_999_999.99 },
+  { field: 'waterConsumptionLiters', places: 2, max: 9_999_999_999.99 },
+  { field: 'recycledContentPct', places: 2, max: 100 },
+  { field: 'repairabilityScore', places: 1, max: 10 },
 ];
 
 /** The Sustainability tab: the saved figures, then the form. */
 export function SustainabilitySection({ product }: { product: Product }) {
   const figures = useSustainability(product.id);
+  const t = useMessages();
   if (figures.isPending) {
     return (
       <Card
         role="status"
         aria-busy="true"
-        aria-label="Loading"
+        aria-label={t.common.loading}
         sx={{ p: 6, display: 'flex', flexDirection: 'column', gap: 4 }}
       >
         <Skeleton variant="rounded" width={160} height={18} />
@@ -122,11 +82,11 @@ export function SustainabilitySection({ product }: { product: Product }) {
             size="small"
             onClick={() => void figures.refetch()}
           >
-            Try again
+            {t.common.retry}
           </Button>
         }
       >
-        Couldn’t load the sustainability figures.
+        {t.editor.sustainability.loadError}
       </Alert>
     );
   }
@@ -141,6 +101,8 @@ function SustainabilityForm({
   saved: Sustainability;
 }) {
   const toast = useToast();
+  const t = useMessages();
+  const words = t.editor.sustainability;
   const save = useSaveSustainability(product.id);
   const uid = useId();
   const idOf = (field: Field) => `${uid}-${field}`;
@@ -177,7 +139,7 @@ function SustainabilityForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const found = validate(values);
+    const found = validate(values, t);
     if (Object.keys(found).length > 0) return show(found);
     save.mutate(bodyOf(values), {
       onSuccess: (figures) => {
@@ -185,7 +147,7 @@ function SustainabilityForm({
         setCurrent(figures);
         setBaseline(next);
         setValues(next);
-        toast.success('Changes saved.');
+        toast.success(t.editor.changesSaved);
       },
       onError: (error) => {
         const fromServer = serverErrors(error);
@@ -202,11 +164,7 @@ function SustainabilityForm({
       onSubmit={submit}
       sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}
     >
-      {nothingSaved && (
-        <Alert severity="warning">
-          No sustainability data yet. All five fields are needed to publish.
-        </Alert>
-      )}
+      {nothingSaved && <Alert severity="warning">{words.nothingYet}</Alert>}
 
       <Card
         component="section"
@@ -214,10 +172,10 @@ function SustainabilityForm({
       >
         <Stack sx={{ gap: 1 }}>
           <Typography variant="h3" component="h2">
-            Sustainability
+            {words.title}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            Five fields, all needed to publish. Shown as cards on the passport.
+            {words.intro}
           </Typography>
         </Stack>
         <Box
@@ -230,26 +188,26 @@ function SustainabilityForm({
           {FIGURES.map((figure) => {
             const id = idOf(figure.field);
             const error = errors[figure.field];
+            const { label, unit, hint: hintText } = words.figures[figure.field];
+            const hint = hintText || undefined; // '' is no hint
             return (
               <FormField
                 key={figure.field}
                 id={id}
-                label={<NeededToPublish>{figure.label}</NeededToPublish>}
+                label={<NeededToPublish>{label}</NeededToPublish>}
                 error={error}
-                hint={figure.hint}
+                hint={hint}
               >
                 <OutlinedInput
                   id={id}
                   value={values[figure.field]}
                   onChange={(event) => set(figure.field, event.target.value)}
                   endAdornment={
-                    <InputAdornment position="end">
-                      {figure.unit}
-                    </InputAdornment>
+                    <InputAdornment position="end">{unit}</InputAdornment>
                   }
                   inputProps={{
                     inputMode: 'decimal',
-                    'aria-describedby': describedBy(id, error, figure.hint),
+                    'aria-describedby': describedBy(id, error, hint),
                   }}
                 />
               </FormField>
@@ -262,7 +220,7 @@ function SustainabilityForm({
           sx={{ gap: 1 }}
         >
           <FormLabel component="legend" sx={{ mb: 1 }}>
-            <NeededToPublish>Recyclable</NeededToPublish>
+            <NeededToPublish>{words.recyclable}</NeededToPublish>
           </FormLabel>
           <RadioGroup
             row
@@ -274,8 +232,16 @@ function SustainabilityForm({
             }
             sx={{ gap: 4 }}
           >
-            <FormControlLabel value="yes" control={<Radio />} label="Yes" />
-            <FormControlLabel value="no" control={<Radio />} label="No" />
+            <FormControlLabel
+              value="yes"
+              control={<Radio />}
+              label={t.common.yes}
+            />
+            <FormControlLabel
+              value="no"
+              control={<Radio />}
+              label={t.common.no}
+            />
           </RadioGroup>
           {errors.isRecyclable && (
             <FormHelperText id={`${idOf('isRecyclable')}-error`}>
@@ -298,7 +264,7 @@ function SustainabilityForm({
       >
         {product.status === 'PUBLISHED' && (
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            Saved changes go live when you publish again.
+            {t.editor.liveOnPublish}
           </Typography>
         )}
         <Button
@@ -307,7 +273,7 @@ function SustainabilityForm({
           loading={save.isPending}
           disabled={!dirty}
         >
-          Save changes
+          {t.editor.saveChanges}
         </Button>
       </Box>
     </Box>
@@ -317,35 +283,39 @@ function SustainabilityForm({
 /** The saved figures as the passport will show them, one card each. */
 function PassportCards({ figures }: { figures: Sustainability }) {
   const titleId = useId();
+  const t = useMessages();
+  const words = t.editor.sustainability;
+  const fmt = useFormats();
   const cards = [
     ...FIGURES.map((figure) => {
       const value = figures[figure.field];
+      const { short, unit } = words.figures[figure.field];
       return {
-        label: figure.short,
+        label: short,
         value:
-          value === null ? null : figure.unit === '%' ? (
-            `${formatNumber(value)}%`
+          value === null ? null : unit === '%' ? (
+            `${fmt.number(value)}%`
           ) : (
             <>
-              {formatNumber(value)}{' '}
+              {fmt.number(value)}{' '}
               <Box
                 component="span"
                 sx={{ fontSize: 13, fontWeight: 500, color: 'text.secondary' }}
               >
-                {figure.unit}
+                {unit}
               </Box>
             </>
           ),
       };
     }),
     {
-      label: 'Recyclable',
+      label: words.recyclable,
       value:
         figures.isRecyclable === null
           ? null
           : figures.isRecyclable
-            ? 'Yes'
-            : 'No',
+            ? t.common.yes
+            : t.common.no,
     },
   ];
   return (
@@ -359,7 +329,7 @@ function PassportCards({ figures }: { figures: Sustainability }) {
         component="h2"
         sx={{ fontSize: 15, fontWeight: 600 }}
       >
-        How it appears on the passport
+        {words.preview}
       </Typography>
       <Box
         component="dl"
@@ -396,7 +366,7 @@ function PassportCards({ figures }: { figures: Sustainability }) {
                     color: 'text.secondary',
                   }}
                 >
-                  Not set
+                  {words.notSet}
                 </Box>
               )}
             </Box>
@@ -431,19 +401,18 @@ function bodyOf(values: Values): SaveSustainabilityRequest {
 }
 
 /** The API's own messages. A blank figure is fine: a draft can be unfinished. */
-function validate(values: Values): Errors {
+function validate(values: Values, t: Messages): Errors {
+  const words = t.editor.sustainability;
   const errors: Errors = {};
   for (const figure of FIGURES) {
     const value = parseDecimal(values[figure.field]);
     if (value === null) continue;
-    if (Number.isNaN(value)) errors[figure.field] = 'Enter a number.';
+    if (Number.isNaN(value)) errors[figure.field] = words.enterNumber;
     else if (value < 0 || value > figure.max)
-      errors[figure.field] = figure.range;
+      errors[figure.field] = words.figures[figure.field].range;
     else if (!hasAtMostDecimals(value, figure.places)) {
       errors[figure.field] =
-        figure.places === 1
-          ? 'Use one decimal at most, like 8.4.'
-          : 'Use at most two decimals.';
+        figure.places === 1 ? words.oneDecimal : t.editor.atMostTwoDecimals;
     }
   }
   return errors;

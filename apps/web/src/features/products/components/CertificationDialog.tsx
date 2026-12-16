@@ -22,9 +22,9 @@ import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { DropZone } from '@/components/upload/DropZone';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { fileError, isCancelled, PDF_RULE } from '@/lib/files/file-rules';
-import { formatFileSize } from '@/lib/format/number';
 import {
   type Certification,
   type CertificationInput,
@@ -33,7 +33,6 @@ import {
 
 /** The API's limits (certifications.schemas.ts). */
 const TEXT_MAX = 200;
-const EXPIRY_BEFORE_ISSUE = 'The expiry date must be after the issue date.';
 
 type Field = 'name' | 'issuingAuthority' | 'issueDate' | 'expiryDate' | 'file';
 type Values = Omit<CertificationInput, 'file'>;
@@ -64,6 +63,9 @@ export function CertificationDialog({
   certification,
 }: CertificationDialogProps) {
   const toast = useToast();
+  const t = useMessages();
+  const words = t.editor.certifications;
+  const fmt = useFormats();
   const save = useSaveCertification(productId);
   const uid = useId();
   /** Ends the upload when Cancel is pressed beside its progress. */
@@ -100,24 +102,19 @@ export function CertificationDialog({
     values.expiryDate !== '' &&
     values.expiryDate <= values.issueDate;
   const errors: Errors = {
-    name:
-      tried && !values.name.trim()
-        ? 'Enter the certification name.'
-        : serverErrors.name,
+    name: tried && !values.name.trim() ? words.enterName : serverErrors.name,
     issuingAuthority:
       tried && !values.issuingAuthority.trim()
-        ? 'Enter the issuing authority.'
+        ? words.enterAuthority
         : serverErrors.issuingAuthority,
     issueDate:
       tried && !values.issueDate
-        ? 'Enter the issue date.'
+        ? words.enterIssueDate
         : serverErrors.issueDate,
-    expiryDate: datesWrong ? EXPIRY_BEFORE_ISSUE : serverErrors.expiryDate,
+    expiryDate: datesWrong ? words.expiryBeforeIssue : serverErrors.expiryDate,
     // A refused file is shown by the drop area itself.
     file:
-      tried && !certification && !file
-        ? 'Choose the certificate PDF.'
-        : serverErrors.file,
+      tried && !certification && !file ? words.choosePdf : serverErrors.file,
   };
 
   const focusFirstError = () =>
@@ -140,8 +137,7 @@ export function CertificationDialog({
     if (!chosen) return;
     setServerErrors((current) => without(current, 'file'));
     const reason =
-      fileError(chosen, PDF_RULE) ??
-      (others.length > 0 ? 'Drop one PDF: the certificate is one file.' : null);
+      fileError(chosen, PDF_RULE) ?? (others.length > 0 ? words.onePdf : null);
     setRefused(reason ? { file: chosen, reason } : null);
     if (!reason) setFile(chosen);
   };
@@ -177,9 +173,7 @@ export function CertificationDialog({
       },
       {
         onSuccess: (saved) => {
-          toast.success(
-            certification ? 'Certification saved.' : `Added “${saved.name}”.`,
-          );
+          toast.success(certification ? words.saved : words.added(saved.name));
           onClose();
         },
         onError: (error) => {
@@ -196,9 +190,9 @@ export function CertificationDialog({
 
   const fileName = file?.name ?? certification?.file.name;
   const fileMeta = file
-    ? `PDF · ${formatFileSize(file.size)}`
+    ? `PDF · ${fmt.fileSize(file.size)}`
     : certification
-      ? `PDF · ${formatFileSize(certification.file.sizeBytes)}`
+      ? `PDF · ${fmt.fileSize(certification.file.sizeBytes)}`
       : null;
   const uploading = save.isPending && file !== null;
 
@@ -206,7 +200,7 @@ export function CertificationDialog({
     <AppDialog
       open={open}
       onClose={onClose}
-      title={certification ? 'Edit certification' : 'Add certification'}
+      title={certification ? words.editTitle : words.add}
       maxWidth={560}
       onSubmit={submit}
       busy={save.isPending}
@@ -218,7 +212,7 @@ export function CertificationDialog({
             onClick={onClose}
             disabled={save.isPending}
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             type="submit"
@@ -227,7 +221,7 @@ export function CertificationDialog({
             // As the design: no saving while a date or the file is wrong.
             disabled={datesWrong || refused !== null}
           >
-            {certification ? 'Save certification' : 'Add certification'}
+            {certification ? words.save : words.add}
           </Button>
         </>
       }
@@ -236,7 +230,7 @@ export function CertificationDialog({
         <Stack sx={{ gap: 4 }}>
           <FormField
             id={ids.name}
-            label="Certification name"
+            label={words.name}
             required
             error={errors.name}
           >
@@ -245,7 +239,7 @@ export function CertificationDialog({
               autoFocus
               value={values.name}
               onChange={change('name')}
-              placeholder="e.g. Fair Wear Leader"
+              placeholder={words.namePlaceholder}
               inputProps={{
                 maxLength: TEXT_MAX,
                 'aria-describedby': describedBy(ids.name, errors.name),
@@ -254,7 +248,7 @@ export function CertificationDialog({
           </FormField>
           <FormField
             id={ids.issuingAuthority}
-            label="Issuing authority"
+            label={words.issuingAuthority}
             required
             error={errors.issuingAuthority}
           >
@@ -262,7 +256,7 @@ export function CertificationDialog({
               id={ids.issuingAuthority}
               value={values.issuingAuthority}
               onChange={change('issuingAuthority')}
-              placeholder="Organisation that issued it"
+              placeholder={words.authorityPlaceholder}
               inputProps={{
                 maxLength: TEXT_MAX,
                 'aria-describedby': describedBy(
@@ -281,7 +275,7 @@ export function CertificationDialog({
           >
             <FormField
               id={ids.issueDate}
-              label="Issue date"
+              label={words.issueDate}
               required
               error={errors.issueDate}
             >
@@ -300,7 +294,7 @@ export function CertificationDialog({
             </FormField>
             <FormField
               id={ids.expiryDate}
-              label="Expiry date"
+              label={words.expiryDate}
               error={errors.expiryDate}
             >
               <OutlinedInput
@@ -327,7 +321,7 @@ export function CertificationDialog({
             sx={{ gap: 1.5 }}
           >
             <FormLabel id={fileLabelId} component="span">
-              Certificate PDF
+              {words.certificatePdf}
             </FormLabel>
             {fileName && (
               <Box
@@ -357,20 +351,16 @@ export function CertificationDialog({
                   </Typography>
                   <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                     {fileMeta}
-                    {file && certification ? ' · replaces the current PDF' : ''}
+                    {file && certification ? ` · ${words.replacesPdf}` : ''}
                   </Typography>
                 </Stack>
               </Box>
             )}
             <DropZone
               rule={PDF_RULE}
-              prompt={
-                fileName
-                  ? 'Drag another PDF here or'
-                  : 'Drag the certificate PDF here or'
-              }
-              choose="choose a file"
-              purpose="for the certificate"
+              prompt={fileName ? words.dragAnotherPdf : words.dragCertificate}
+              choose={t.editor.chooseFile}
+              purpose={words.forCertificate}
               onFiles={choose}
               uploads={
                 uploading

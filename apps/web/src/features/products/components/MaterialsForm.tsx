@@ -26,7 +26,8 @@ import { type FormEvent, useId, useRef, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useToast } from '@/components/feedback/Toaster';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
-import { useCountries } from '@/features/countries/api';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
 import { hasAtMostDecimals, parseDecimal } from '@/lib/format/number';
 import {
@@ -36,6 +37,7 @@ import {
   useMaterials,
   useSaveMaterials,
 } from '../api';
+import { useCountryOptions } from './useCountryOptions';
 
 /** One editable row. `key` is the row's identity while it moves around. */
 interface Row {
@@ -49,11 +51,11 @@ type Cell = 'name' | 'percentage' | 'originCountryCode';
 type RowErrors = Partial<Record<Cell, string>>;
 
 const FULL = 10_000; // 100%, in hundredths of a percent
-const PERCENTAGE_RANGE = 'Use a percentage above 0 and up to 100.';
 
 /** The Materials tab: the saved list, then the editable table. */
 export function MaterialsSection({ product }: { product: Product }) {
   const materials = useMaterials(product.id);
+  const t = useMessages();
   if (materials.isPending) return <SectionSkeleton />;
   if (materials.isError) {
     return (
@@ -65,11 +67,11 @@ export function MaterialsSection({ product }: { product: Product }) {
             size="small"
             onClick={() => void materials.refetch()}
           >
-            Try again
+            {t.common.retry}
           </Button>
         }
       >
-        Couldn’t load the materials.
+        {t.editor.materials.loadError}
       </Alert>
     );
   }
@@ -84,7 +86,10 @@ function MaterialsForm({
   saved: Material[];
 }) {
   const toast = useToast();
-  const countries = useCountries();
+  const t = useMessages();
+  const words = t.editor.materials;
+  const fmt = useFormats();
+  const countries = useCountryOptions();
   const save = useSaveMaterials(product.id);
   const uid = useId();
   const nextKey = useRef(saved.length);
@@ -108,7 +113,7 @@ function MaterialsForm({
   const focusSoon = (id: string) =>
     requestAnimationFrame(() => document.getElementById(id)?.focus());
   const label = (row: Row, index: number) =>
-    row.name.trim() || `material ${index + 1}`;
+    row.name.trim() || words.unnamed(index + 1);
 
   const update = (key: number, patch: Partial<Omit<Row, 'key'>>) => {
     setRows((current) =>
@@ -130,7 +135,7 @@ function MaterialsForm({
 
   const remove = (index: number) => {
     const neighbour = rows[index + 1] ?? rows[index - 1];
-    setAnnouncement(`Removed ${label(rows[index]!, index)}.`);
+    setAnnouncement(words.removed(label(rows[index]!, index)));
     setRows((current) => current.filter((_, i) => i !== index));
     setListError(null);
     if (neighbour) focusSoon(idOf(neighbour.key, 'name'));
@@ -145,9 +150,7 @@ function MaterialsForm({
       [next[index], next[to]] = [next[to]!, next[index]!];
       return next;
     });
-    setAnnouncement(
-      `Moved ${label(row, index)} to position ${to + 1} of ${rows.length}.`,
-    );
+    setAnnouncement(words.moved(label(row, index), to + 1, rows.length));
     // Focus stays with the row. At the top or bottom, the button it was on turns off.
     const atEdge = to === 0 || to === rows.length - 1;
     const goingUp = step === -1;
@@ -156,7 +159,7 @@ function MaterialsForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const found = validate(rows);
+    const found = validate(rows, t);
     if (found) {
       setErrors(found.errors);
       focusSoon(idOf(found.first.key, found.first.cell));
@@ -171,7 +174,7 @@ function MaterialsForm({
         setBaseline(next);
         setRows(next);
         setErrors({});
-        toast.success('Changes saved.');
+        toast.success(t.editor.changesSaved);
       },
       onError: (error) => {
         const fromServer = serverErrors(error, rows);
@@ -187,7 +190,9 @@ function MaterialsForm({
 
   const savedCountry = new Map(
     saved.flatMap((m) =>
-      m.originCountry ? [[m.originCountry.code, m.originCountry.name]] : [],
+      m.originCountry
+        ? [[m.originCountry.code, fmt.country(m.originCountry)]]
+        : [],
     ),
   );
 
@@ -204,18 +209,16 @@ function MaterialsForm({
       >
         <Stack sx={{ gap: 1 }}>
           <Typography variant="h3" component="h2">
-            Material composition
+            {words.title}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            Optional. If you add materials, they must total 100%. The passport
-            shows these names exactly as written.
+            {words.intro}
           </Typography>
         </Stack>
         {rows.length > 0 && <TotalMeter total={total} />}
         {over && (
           <Alert severity="error" role="alert">
-            The total is {percent(total)}. Bring it down to 100% to save the
-            list.
+            {words.over(percent(total, t))}
           </Alert>
         )}
         {listError && !over && (
@@ -237,13 +240,17 @@ function MaterialsForm({
           >
             <TableHead>
               <TableRow sx={{ '& th': { p: '12px' } }}>
-                <TableCell sx={{ width: '38%' }}>Material name</TableCell>
+                <TableCell sx={{ width: '38%' }}>{words.nameColumn}</TableCell>
                 <TableCell sx={{ width: '15%' }}>%</TableCell>
-                <TableCell sx={{ width: '20%' }}>Country of origin</TableCell>
-                <TableCell sx={{ width: '11%' }}>Recyclable</TableCell>
+                <TableCell sx={{ width: '20%' }}>
+                  {t.common.countryOfOrigin}
+                </TableCell>
+                <TableCell sx={{ width: '11%' }}>
+                  {t.common.recyclable}
+                </TableCell>
                 <TableCell sx={{ width: '16%' }}>
                   <Box component="span" sx={visuallyHidden}>
-                    Order and remove
+                    {words.orderColumn}
                   </Box>
                 </TableCell>
               </TableRow>
@@ -272,11 +279,11 @@ function MaterialsForm({
                           update(row.key, { name: event.target.value })
                         }
                         error={Boolean(rowErrors.name)}
-                        placeholder="e.g. Recycled polyester"
+                        placeholder={words.namePlaceholder}
                         inputProps={{
                           ...field('name'),
                           maxLength: 120,
-                          'aria-label': `Name of material ${index + 1}`,
+                          'aria-label': words.nameOf(index + 1),
                         }}
                       />
                       <CellError id={`${idOf(row.key, 'name')}-error`}>
@@ -302,7 +309,7 @@ function MaterialsForm({
                         inputProps={{
                           ...field('percentage'),
                           inputMode: 'decimal',
-                          'aria-label': `Percentage for ${name}`,
+                          'aria-label': words.percentageOf(name),
                         }}
                       />
                       <CellError id={`${idOf(row.key, 'percentage')}-error`}>
@@ -326,17 +333,17 @@ function MaterialsForm({
                         }}
                         inputProps={{
                           ...field('originCountryCode'),
-                          'aria-label': `Country of origin for ${name}`,
+                          'aria-label': words.countryOf(name),
                         }}
                       >
-                        <option value="">Not specified</option>
-                        {(countries.data ?? []).map((country) => (
+                        <option value="">{words.notSpecified}</option>
+                        {(countries ?? []).map((country) => (
                           <option key={country.code} value={country.code}>
                             {country.name}
                           </option>
                         ))}
                         {/* The saved country, while the list is still loading. */}
-                        {!countries.data && row.originCountryCode && (
+                        {!countries && row.originCountryCode && (
                           <option value={row.originCountryCode}>
                             {savedCountry.get(row.originCountryCode) ??
                               row.originCountryCode}
@@ -361,18 +368,18 @@ function MaterialsForm({
                               })
                             }
                             slotProps={{
-                              input: { 'aria-label': `${name} is recyclable` },
+                              input: { 'aria-label': words.isRecyclable(name) },
                             }}
                           />
                         }
-                        label={row.isRecyclable ? 'Yes' : 'No'}
+                        label={row.isRecyclable ? t.common.yes : t.common.no}
                       />
                     </TableCell>
                     <TableCell align="right">
                       <Box sx={{ display: 'inline-flex', gap: '2px' }}>
                         <IconButton
                           id={idOf(row.key, 'up')}
-                          aria-label={`Move ${name} up`}
+                          aria-label={words.moveUp(name)}
                           disabled={index === 0}
                           onClick={() => move(index, -1)}
                         >
@@ -380,14 +387,14 @@ function MaterialsForm({
                         </IconButton>
                         <IconButton
                           id={idOf(row.key, 'down')}
-                          aria-label={`Move ${name} down`}
+                          aria-label={words.moveDown(name)}
                           disabled={index === rows.length - 1}
                           onClick={() => move(index, 1)}
                         >
                           <ArrowDownwardOutlined fontSize="small" />
                         </IconButton>
                         <IconButton
-                          aria-label={`Remove ${name}`}
+                          aria-label={words.remove(name)}
                           onClick={() => remove(index)}
                           sx={{ color: 'error.main' }}
                         >
@@ -414,10 +421,10 @@ function MaterialsForm({
           }}
         >
           <Typography component="h3" sx={{ fontSize: 16, fontWeight: 600 }}>
-            No materials added
+            {words.none}
           </Typography>
           <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-            Optional. If you add materials, they must total 100%.
+            {words.noneHint}
           </Typography>
         </Card>
       )}
@@ -440,7 +447,7 @@ function MaterialsForm({
           disabled={rows.length >= 30}
           sx={{ borderStyle: 'dashed', '&:hover': { borderStyle: 'dashed' } }}
         >
-          Add material
+          {words.add}
         </Button>
         <Box
           sx={{
@@ -452,7 +459,7 @@ function MaterialsForm({
         >
           {product.status === 'PUBLISHED' && (
             <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-              Saved changes go live when you publish again.
+              {t.editor.liveOnPublish}
             </Typography>
           )}
           <Button
@@ -461,7 +468,7 @@ function MaterialsForm({
             loading={save.isPending}
             disabled={!dirty || over}
           >
-            Save changes
+            {t.editor.saveChanges}
           </Button>
         </Box>
       </Box>
@@ -475,6 +482,8 @@ function MaterialsForm({
 
 /** The design's total bar: black at 100%, amber below, red above. */
 function TotalMeter({ total }: { total: number }) {
+  const t = useMessages();
+  const words = t.editor.materials;
   const tone =
     total === FULL
       ? { bar: 'text.primary', text: 'text.primary' }
@@ -483,15 +492,15 @@ function TotalMeter({ total }: { total: number }) {
         : { bar: 'error.main', text: 'error.main' };
   const text =
     total === FULL
-      ? '100% · ready to publish'
+      ? words.ready
       : total < FULL
-        ? `${percent(total)} · add ${percent(FULL - total)} to publish`
-        : `${percent(total)} · over by ${percent(total - FULL)}`;
+        ? words.under(percent(total, t), percent(FULL - total, t))
+        : words.overBy(percent(total, t), percent(total - FULL, t));
   return (
     <Stack sx={{ gap: 2 }}>
       <Box
         role="meter"
-        aria-label="Material total"
+        aria-label={words.total}
         aria-valuemin={0}
         aria-valuemax={Math.max(100, total / 100)}
         aria-valuenow={total / 100}
@@ -531,8 +540,14 @@ function CellError({ id, children }: { id: string; children?: string }) {
 }
 
 function SectionSkeleton() {
+  const t = useMessages();
   return (
-    <Stack role="status" aria-busy="true" aria-label="Loading" sx={{ gap: 5 }}>
+    <Stack
+      role="status"
+      aria-busy="true"
+      aria-label={t.common.loading}
+      sx={{ gap: 5 }}
+    >
       <Card sx={{ p: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
         <Skeleton variant="rounded" width={200} height={18} />
         <Skeleton variant="rounded" height={12} />
@@ -546,9 +561,9 @@ function SectionSkeleton() {
   );
 }
 
-/** "108%", "99.5%". */
-function percent(hundredths: number): string {
-  return `${hundredths / 100}%`;
+/** "108%", "99.5%" (Italian: "99,5%"). */
+function percent(hundredths: number, t: Messages): string {
+  return t.editor.percent(hundredths / 100);
 }
 
 function emptyRow(key: number): Row {
@@ -606,20 +621,21 @@ function sameRows(a: Row[], b: Row[]): boolean {
 }
 
 /** The API's own messages, checked before sending; null when every row is fine. */
-function validate(rows: Row[]) {
+function validate(rows: Row[], t: Messages) {
+  const words = t.editor.materials;
   const errors: Record<number, RowErrors> = {};
   let first: { key: number; cell: Cell } | null = null;
   for (const row of rows) {
     const rowErrors: RowErrors = {};
-    if (!row.name.trim()) rowErrors.name = 'Enter the material name.';
+    if (!row.name.trim()) rowErrors.name = words.enterName;
     const value = parseDecimal(row.percentage);
-    if (value === null) rowErrors.percentage = 'Enter a percentage.';
+    if (value === null) rowErrors.percentage = words.enterPercentage;
     else if (Number.isNaN(value)) {
-      rowErrors.percentage = 'Enter a number, like 12.5.';
+      rowErrors.percentage = words.enterNumber;
     } else if (value <= 0 || value > 100) {
-      rowErrors.percentage = PERCENTAGE_RANGE;
+      rowErrors.percentage = words.percentageRange;
     } else if (!hasAtMostDecimals(value, 2)) {
-      rowErrors.percentage = 'Use at most two decimals.';
+      rowErrors.percentage = t.editor.atMostTwoDecimals;
     }
     const cell = (['name', 'percentage'] as const).find((c) => rowErrors[c]);
     if (cell) {

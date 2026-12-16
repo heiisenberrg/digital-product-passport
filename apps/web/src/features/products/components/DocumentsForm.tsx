@@ -17,11 +17,10 @@ import { describedBy, FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
 import { DropZone } from '@/components/upload/DropZone';
 import { useUploadQueue } from '@/components/upload/useUploadQueue';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { fileError, PDF_RULE, refusalOf } from '@/lib/files/file-rules';
-import { formatFileSize } from '@/lib/format/number';
 import {
   DOCUMENT_KINDS,
-  DOCUMENT_NAMES,
   type DocumentKind,
   type Product,
   type ProductDocument,
@@ -39,12 +38,13 @@ const HINT = { fontSize: 13, color: 'text.secondary' } as const;
 /** The Documents tab: three slots, one PDF each. */
 export function DocumentsSection({ product }: { product: Product }) {
   const documents = useDocuments(product.id);
+  const t = useMessages();
   if (documents.isPending) {
     return (
       <Stack
         role="status"
         aria-busy="true"
-        aria-label="Loading"
+        aria-label={t.common.loading}
         sx={{ gap: 5 }}
       >
         {DOCUMENT_KINDS.map((kind) => (
@@ -67,11 +67,11 @@ export function DocumentsSection({ product }: { product: Product }) {
             size="small"
             onClick={() => void documents.refetch()}
           >
-            Try again
+            {t.common.retry}
           </Button>
         }
       >
-        Couldn’t load the documents.
+        {t.editor.documents.loadError}
       </Alert>
     );
   }
@@ -90,6 +90,9 @@ function DocumentsForm({
   documents: ProductDocument[];
 }) {
   const toast = useToast();
+  const t = useMessages();
+  const words = t.editor.documents;
+  const fmt = useFormats();
   const upload = useUploadDocument(product.id);
   const remove = useRemoveDocument(product.id);
   const save = useSaveDocumentTitles(product.id);
@@ -123,15 +126,13 @@ function DocumentsForm({
     remove: (kind: DocumentKind) => `${uid}-${kind}-remove`,
   };
   const titleError = (doc: ProductDocument) =>
-    tried && !titleOf(doc).trim() ? 'Enter a title.' : undefined;
+    tried && !titleOf(doc).trim() ? words.enterTitle : undefined;
   const focus = useFocusAfterRender();
 
   const choose = async (kind: DocumentKind, files: File[]) => {
     const [file, ...others] = files;
     if (!file) return;
-    const reasons = others.map(
-      (other) => `${other.name}: a slot holds one PDF.`,
-    );
+    const reasons = others.map((other) => words.oneEach(other.name));
     const reason = fileError(file, PDF_RULE);
     if (reason) reasons.unshift(reason);
     setRejected((now) => ({ ...now, [kind]: reasons }));
@@ -151,7 +152,9 @@ function DocumentsForm({
         [kind]: [...reasons, refusalOf(file, PDF_RULE, failed.error)],
       }));
     } else if (saved) {
-      const message = `${saved.answer.title} ${replacing ? 'replaced' : 'added'}.`;
+      const message = replacing
+        ? words.replaced(saved.answer.title)
+        : words.added(saved.answer.title);
       toast.success(message);
       setAnnouncement(message);
     }
@@ -165,7 +168,7 @@ function DocumentsForm({
           delete rest[doc.id];
           return rest;
         });
-        const message = `Removed ${doc.title}.`;
+        const message = words.removed(doc.title);
         toast.success(message);
         setAnnouncement(message);
         focus(ids.choose(doc.kind));
@@ -191,7 +194,7 @@ function DocumentsForm({
         onSuccess: () => {
           setTitles({});
           setTried(false);
-          toast.success('Changes saved.');
+          toast.success(t.editor.changesSaved);
         },
         onError: (error) => toast.error(error),
       },
@@ -206,19 +209,19 @@ function DocumentsForm({
       sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}
     >
       <Typography sx={{ fontSize: 14, color: 'dpp.textBody' }}>
-        Optional. Visitors can download these from the passport. PDF only, up to
-        20 MB each.
+        {words.intro}
       </Typography>
 
       {DOCUMENT_KINDS.map((kind) => {
         const doc = byKind.get(kind);
-        const name = DOCUMENT_NAMES[kind].toLowerCase();
+        // The kind's name and the phrases that name it, in this language.
+        const kindWords = words.kinds[kind];
         const zone = (
           <DropZone
             rule={PDF_RULE}
-            prompt={doc ? 'Drag a new PDF here or' : 'Drag a PDF here or'}
-            choose="choose a file"
-            purpose={doc ? `to replace the ${name}` : `for the ${name}`}
+            prompt={doc ? words.dragNewPdf : words.dragPdf}
+            choose={t.editor.chooseFile}
+            purpose={doc ? kindWords.toReplace : kindWords.forIt}
             onFiles={(files) => void choose(kind, files)}
             uploads={uploading === kind ? queue.rows : []}
             onCancel={queue.cancel}
@@ -245,13 +248,13 @@ function DocumentsForm({
                 color: 'text.secondary',
               }}
             >
-              {DOCUMENT_NAMES[kind]}
+              {kindWords.name}
             </Typography>
             {doc ? (
               <>
                 <FormField
                   id={ids.title(kind)}
-                  label="Title"
+                  label={words.title}
                   error={titleError(doc)}
                 >
                   <OutlinedInput
@@ -263,7 +266,7 @@ function DocumentsForm({
                         [doc.id]: event.target.value,
                       }))
                     }
-                    placeholder={`e.g. ${DOCUMENT_NAMES[kind]}`}
+                    placeholder={t.editor.example(kindWords.name)}
                     inputProps={{
                       maxLength: TITLE_MAX,
                       'aria-describedby': describedBy(
@@ -300,7 +303,7 @@ function DocumentsForm({
                       {doc.file.name}
                     </Typography>
                     <Typography sx={HINT}>
-                      PDF · {formatFileSize(doc.file.sizeBytes)}
+                      PDF · {fmt.fileSize(doc.file.sizeBytes)}
                     </Typography>
                   </Stack>
                   <Button
@@ -309,9 +312,9 @@ function DocumentsForm({
                     color="error"
                     disabled={busy}
                     onClick={() => removeDocument(doc)}
-                    aria-label={`Remove ${name}`}
+                    aria-label={kindWords.remove}
                   >
-                    Remove
+                    {t.common.remove}
                   </Button>
                 </Box>
                 {zone}
@@ -332,9 +335,7 @@ function DocumentsForm({
           gap: 3,
         }}
       >
-        <Typography sx={HINT}>
-          Uploads, replacements and removals are saved at once.
-        </Typography>
+        <Typography sx={HINT}>{words.savedAtOnce}</Typography>
         <Box
           sx={{
             display: 'flex',
@@ -344,9 +345,7 @@ function DocumentsForm({
           }}
         >
           {product.status === 'PUBLISHED' && (
-            <Typography sx={HINT}>
-              Saved changes go live when you publish again.
-            </Typography>
+            <Typography sx={HINT}>{t.editor.liveOnPublish}</Typography>
           )}
           <Button
             type="submit"
@@ -354,7 +353,7 @@ function DocumentsForm({
             loading={save.isPending}
             disabled={!dirty || uploading !== null}
           >
-            Save changes
+            {t.editor.saveChanges}
           </Button>
         </Box>
       </Box>

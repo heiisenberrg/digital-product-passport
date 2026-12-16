@@ -17,8 +17,7 @@ import { useId, useRef, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { useToast } from '@/components/feedback/Toaster';
-import { formatDay } from '@/lib/format/date';
-import { formatFileSize } from '@/lib/format/number';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import {
   type Certification,
   fileSrc,
@@ -44,6 +43,8 @@ export function CertificationsSection({ product }: { product: Product }) {
   const certifications = useCertifications(product.id);
   const remove = useRemoveCertification(product.id);
   const toast = useToast();
+  const t = useMessages();
+  const words = t.editor.certifications;
   const uid = useId();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const opened = useRef(0);
@@ -64,7 +65,7 @@ export function CertificationsSection({ product }: { product: Product }) {
     const neighbour = list[index + 1] ?? list[index - 1];
     remove.mutate(certification.id, {
       onSuccess: () => {
-        const message = `Removed “${certification.name}”.`;
+        const message = words.removed(certification.name);
         toast.success(message);
         setAnnouncement(message);
         // After React has drawn the list without it.
@@ -91,13 +92,10 @@ export function CertificationsSection({ product }: { product: Product }) {
       >
         <Stack sx={{ gap: 0.5 }}>
           <Typography sx={{ fontSize: 14, color: 'dpp.textBody' }}>
-            Optional. Each certification needs a PDF. Changes save when you save
-            the dialog.
+            {words.intro}
           </Typography>
           {product.status === 'PUBLISHED' && (
-            <Typography sx={HINT}>
-              Saved changes go live when you publish again.
-            </Typography>
+            <Typography sx={HINT}>{t.editor.liveOnPublish}</Typography>
           )}
         </Stack>
         <Button
@@ -108,7 +106,7 @@ export function CertificationsSection({ product }: { product: Product }) {
           onClick={() => openDialog()}
           disabled={!certifications.isSuccess}
         >
-          Add certification
+          {words.add}
         </Button>
       </Box>
 
@@ -116,7 +114,7 @@ export function CertificationsSection({ product }: { product: Product }) {
         <Stack
           role="status"
           aria-busy="true"
-          aria-label="Loading"
+          aria-label={t.common.loading}
           sx={{ gap: 5 }}
         >
           {[0, 1].map((row) => (
@@ -136,20 +134,18 @@ export function CertificationsSection({ product }: { product: Product }) {
               size="small"
               onClick={() => void certifications.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the certifications.
+          {words.loadError}
         </Alert>
       ) : certifications.data.length === 0 ? (
         <Card sx={{ p: 6 }}>
           <Typography sx={{ fontSize: 15, fontWeight: 600 }}>
-            No certifications yet
+            {words.none}
           </Typography>
-          <Typography sx={{ ...HINT, mt: 1 }}>
-            Add one with its certificate PDF. They’re shown on the passport.
-          </Typography>
+          <Typography sx={{ ...HINT, mt: 1 }}>{words.noneHint}</Typography>
         </Card>
       ) : (
         certifications.data.map((certification) => (
@@ -194,6 +190,8 @@ function CertificationCard({
   onRemove: () => void;
 }) {
   const headingId = useId();
+  const words = useMessages().editor.certifications;
+  const fmt = useFormats();
   const { name, file } = certification;
   const expired = certification.status === 'expired';
   return (
@@ -227,21 +225,21 @@ function CertificationCard({
             }}
           >
             <StatusPill tone={expired ? 'withdrawn' : 'neutral'}>
-              {expired ? 'Expired' : 'Valid'}
+              {expired ? words.expired : words.valid}
             </StatusPill>
-            {expired && (
-              <Typography sx={HINT}>
-                Still shown on the passport, with an Expired chip
-              </Typography>
-            )}
+            {expired && <Typography sx={HINT}>{words.expiredHint}</Typography>}
           </Box>
         </Stack>
         <Box sx={{ display: 'flex', gap: 0.5, flex: 'none' }}>
-          <IconButton id={editId} aria-label={`Edit ${name}`} onClick={onEdit}>
+          <IconButton
+            id={editId}
+            aria-label={words.edit(name)}
+            onClick={onEdit}
+          >
             <EditOutlined fontSize="small" />
           </IconButton>
           <IconButton
-            aria-label={`Remove ${name}`}
+            aria-label={words.remove(name)}
             onClick={onRemove}
             disabled={busy}
             sx={{ color: 'error.main' }}
@@ -264,19 +262,19 @@ function CertificationCard({
         }}
       >
         <div>
-          <dt>Issuing authority</dt>
+          <dt>{words.issuingAuthority}</dt>
           <dd>{certification.issuingAuthority}</dd>
         </div>
         <div>
-          <dt>Issue date</dt>
-          <dd>{formatDay(certification.issueDate)}</dd>
+          <dt>{words.issueDate}</dt>
+          <dd>{fmt.day(certification.issueDate)}</dd>
         </div>
         <div>
-          <dt>Expiry date</dt>
+          <dt>{words.expiryDate}</dt>
           <dd>
             {certification.expiryDate
-              ? formatDay(certification.expiryDate)
-              : 'Doesn’t expire'}
+              ? fmt.day(certification.expiryDate)
+              : words.doesNotExpire}
           </dd>
         </div>
       </Box>
@@ -300,14 +298,14 @@ function CertificationCard({
             {file.name}
           </Typography>
           <Typography sx={HINT}>
-            PDF · {formatFileSize(file.sizeBytes)}
+            PDF · {fmt.fileSize(file.sizeBytes)}
           </Typography>
         </Stack>
         <IconButton
           component="a"
           href={fileSrc(file.url)}
           download={file.name}
-          aria-label={`Download ${file.name}`}
+          aria-label={words.download(file.name)}
         >
           <DownloadOutlined fontSize="small" />
         </IconButton>
