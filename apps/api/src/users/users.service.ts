@@ -5,6 +5,7 @@ import {
   DuplicateError,
   NotFoundError,
 } from '../common/errors/domain-errors.js';
+import { searchTerms } from '../common/search.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { userChangeError } from './user-rules.js';
@@ -38,9 +39,19 @@ export class UsersService {
     private readonly tokens: TokenService,
   ) {}
 
-  async list(organizationId: string): Promise<UserView[]> {
+  /** Everyone in the organization, or those whose name or email has every word of q. */
+  async list(organizationId: string, q?: string): Promise<UserView[]> {
+    const words = q ? searchTerms(q) : [];
     const rows = await this.prisma.user.findMany({
-      where: { organizationId },
+      where: {
+        organizationId,
+        AND: words.map((word) => ({
+          OR: [
+            { name: { contains: word, mode: 'insensitive' as const } },
+            { email: { contains: word, mode: 'insensitive' as const } },
+          ],
+        })),
+      },
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }, { id: 'asc' }],
       select: USER_FIELDS,
     });

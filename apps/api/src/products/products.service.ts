@@ -7,12 +7,16 @@ import {
   DuplicateError,
   NotFoundError,
 } from '../common/errors/domain-errors.js';
+import { pageMeta, pageOffset } from '../common/pagination.js';
 import type { Env } from '../config/env.schema.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { productListSql } from './product-search.js';
 import type {
   CreateProductBody,
   PassportBrief,
+  ProductList,
+  ProductListQuery,
   ProductSummary,
   ProductView,
   UpdateProductBody,
@@ -101,13 +105,54 @@ export class ProductsService {
     this.publicBaseUrl = config.get('PUBLIC_BASE_URL', { infer: true });
   }
 
-  async list(organizationId: string): Promise<ProductSummary[]> {
-    const rows = await this.prisma.product.findMany({
-      where: { organizationId, deletedAt: null },
-      orderBy: [{ updatedAt: 'desc' }, { name: 'asc' }],
-      select: SUMMARY_FIELDS,
+  /**
+   * One page of the organization's live products, searched, filtered and sorted
+   * (see product-search.ts), with how many match and the whole catalogue's counts.
+   * The page's ids come from SQL; Prisma then loads those products' summaries.
+   */
+  async list(
+    organizationId: string,
+    query: ProductListQuery,
+  ): Promise<ProductList> {
+    const { where, joins, orderBy } = productListSql(organizationId, query);
+    const [page, matching, statuses] = await Promise.all([
+      this.prisma.$queryRaw<{ id: string }[]>`
+        SELECT p.id FROM products p ${joins}
+        WHERE ${where}
+        ORDER BY ${orderBy}
+        LIMIT ${query.pageSize}::int OFFSET ${pageOffset(query)}::int`,
+      this.prisma.$queryRaw<{ total: bigint }[]>`
+        SELECT count(*) AS total FROM products p WHERE ${where}`,
+      this.prisma.product.groupBy({
+        by: ['status'],
+        where: { organizationId, deletedAt: null },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const ids = page.map((row) => row.id);
+    const rows =
+      ids.length > 0
+        ? await this.prisma.product.findMany({
+            where: { id: { in: ids } },
+            select: SUMMARY_FIELDS,
+          })
+        : [];
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const data = ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [toSummary(row, this.publicBaseUrl)] : [];
     });
-    return rows.map((row) => toSummary(row, this.publicBaseUrl));
+
+    const countOf = (status: ProductSummary['status']) =>
+      statuses.find((row) => row.status === status)?._count._all ?? 0;
+    const published = countOf('PUBLISHED');
+    const draft = countOf('DRAFT');
+    return {
+      data,
+      meta: pageMeta(query, Number(matching[0]?.total ?? 0)),
+      counts: { all: published + draft, published, draft },
+    };
   }
 
   async get(organizationId: string, id: string): Promise<ProductView> {

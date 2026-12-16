@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { countrySchema } from '../catalog/catalog.schemas.js';
+import { pageMetaSchema, pageQueryShape } from '../common/pagination.js';
+import { searchTextSchema } from '../common/search.js';
 
 /** Column limits, also enforced by CHECK constraints in the products migration. */
 export const PRODUCT_LIMITS = {
@@ -166,11 +168,73 @@ export const productSummarySchema = z
   .meta({ id: 'ProductSummary' });
 export type ProductSummary = z.infer<typeof productSummarySchema>;
 
+/** How the products list can be sorted. */
+export const PRODUCT_SORTS = [
+  'relevance',
+  'updatedAt',
+  'name',
+  'sku',
+  'status',
+  'views',
+] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
+export const productListQuerySchema = z
+  .object({
+    q: searchTextSchema.describe(
+      'Words to find. Each word must match: in the name, SKU, serial number or ' +
+        'description, as a word or the start of one ("fjell" finds "Fjellvind"), ' +
+        'or anywhere in the name, SKU or serial number ("shell" finds ' +
+        '"Softshell", "JKT-20" a SKU). Best matches first unless another sort is chosen.',
+    ),
+    status: productStatusSchema.optional(),
+    categoryId: z
+      .uuid('Not a category id.')
+      .optional()
+      .describe('Only this category’s products.'),
+    originCountry: z
+      .string()
+      .regex(/^[A-Z]{2}$/, 'Use a two-letter country code, like IT.')
+      .optional()
+      .describe('Country of origin, ISO 3166-1 alpha-2.')
+      .meta({ example: 'PT' }),
+    sort: z
+      .enum(
+        PRODUCT_SORTS,
+        'Choose relevance, updatedAt, name, sku, status or views.',
+      )
+      .optional()
+      .describe(
+        'Default: relevance with a search, otherwise updatedAt (most recently ' +
+          'edited). relevance without a search means updatedAt.',
+      ),
+    order: z
+      .enum(['asc', 'desc'], 'Choose asc or desc.')
+      .optional()
+      .describe(
+        'Default: desc for relevance, updatedAt and views; asc for name, sku and status.',
+      ),
+    ...pageQueryShape,
+  })
+  .meta({ id: 'ProductListQuery' });
+export type ProductListQuery = z.infer<typeof productListQuerySchema>;
+
+/** The whole catalogue, whatever the search and filters: the page's subtitle. */
+export const productCountsSchema = z
+  .object({
+    all: z.number().int().min(0).meta({ example: 12 }),
+    published: z.number().int().min(0).meta({ example: 8 }),
+    draft: z.number().int().min(0).meta({ example: 4 }),
+  })
+  .meta({ id: 'ProductCounts' });
+
 export const productListSchema = z
   .object({
     data: z
       .array(productSummarySchema)
-      .describe('The organization’s products, most recently updated first.'),
+      .describe('One page of the matching products, in the chosen order.'),
+    meta: pageMetaSchema,
+    counts: productCountsSchema,
   })
   .meta({ id: 'ProductList' });
 export type ProductList = z.infer<typeof productListSchema>;

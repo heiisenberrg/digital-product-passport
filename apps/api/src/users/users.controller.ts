@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import {
@@ -12,6 +20,7 @@ import {
 import { z } from 'zod';
 import type { AuthUser } from '../auth/authenticated-user.js';
 import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
+import { ApiQueryParams } from '../common/openapi/api-query-params.decorator.js';
 import { UserPolicy } from './user.policy.js';
 import {
   type CreateUserBody,
@@ -19,6 +28,8 @@ import {
   type UpdateUserBody,
   updateUserBodySchema,
   type UserList,
+  type UserListQuery,
+  userListQuerySchema,
   userListSchema,
   type UserView,
   userSchema,
@@ -39,12 +50,17 @@ export class UsersController {
   @ApiOperation({
     summary: 'List users',
     description:
-      'Administrators only. Everyone in the organization, deactivated users included.',
+      'Administrators only. Everyone in the organization, deactivated users ' +
+      'included, or those matching q.',
   })
+  @ApiQueryParams(userListQuerySchema)
   @ApiOkResponse({ standardSchema: userListSchema })
-  @ApiErrorResponses(401, 403)
-  async list(@CurrentUser() user: AuthUser): Promise<UserList> {
-    return { data: await this.users.list(user.organizationId) };
+  @ApiErrorResponses(400, 401, 403)
+  async list(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: userListQuerySchema }) query: UserListQuery,
+  ): Promise<UserList> {
+    return { data: await this.users.list(user.organizationId, query.q) };
   }
 
   @Post()

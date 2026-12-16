@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { newPasswordSchema } from '../auth/auth.schemas.js';
+import { searchTextSchema } from '../common/search.js';
 
 /** The database allows the same (users_name_length). */
 export const USER_LIMITS = { name: 100, email: 254 } as const;
@@ -68,6 +69,15 @@ export const userSchema = z
   })
   .meta({ id: 'User' });
 export type UserView = z.infer<typeof userSchema>;
+
+export const userListQuerySchema = z
+  .object({
+    q: searchTextSchema.describe(
+      'Words to find, each in the name or email address ("mia nordvik").',
+    ),
+  })
+  .meta({ id: 'UserListQuery' });
+export type UserListQuery = z.infer<typeof userListQuerySchema>;
 
 export const userListSchema = z
   .object({

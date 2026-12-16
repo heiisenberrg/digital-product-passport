@@ -5,6 +5,11 @@ import { createTestApp } from './support/create-test-app.js';
 import { bearerFor, createOrganization } from './support/fixtures.js';
 
 type Headers = { Authorization: string };
+type ListBody = {
+  data: { id: string; name: string }[];
+  meta: { page: number; pageSize: number; total: number; totalPages: number };
+  counts: { all: number; published: number; draft: number };
+};
 
 describe('Products (e2e)', () => {
   let app: NestExpressApplication;
@@ -260,6 +265,230 @@ describe('Products (e2e)', () => {
     it('needs a signed-in user', async () => {
       await http().get('/products').expect(401);
     });
+
+    /** One page of the list, for these query parameters. */
+    async function listed(
+      auth: Headers,
+      query: Record<string, string>,
+    ): Promise<ListBody> {
+      const response = await http()
+        .get('/products')
+        .query(query)
+        .set(auth)
+        .expect(200);
+      return response.body as ListBody;
+    }
+    const namesOf = (body: ListBody) =>
+      body.data.map((product) => product.name);
+
+    it('pages the list, with the matches’ total and the whole catalogue’s counts', async () => {
+      const { editor, apparel } = await organizationWithPeople();
+      for (const sku of ['A', 'B', 'C']) {
+        await createProduct(editor, {
+          categoryId: apparel.id,
+          name: `Product ${sku}`,
+          sku,
+          serialNumber: 'S-1',
+        });
+      }
+
+      const first = await listed(editor, { sort: 'name', pageSize: '2' });
+      expect(namesOf(first)).toEqual(['Product A', 'Product B']);
+      expect(first.meta).toEqual({
+        page: 1,
+        pageSize: 2,
+        total: 3,
+        totalPages: 2,
+      });
+      expect(first.counts).toEqual({ all: 3, published: 0, draft: 3 });
+      const second = await listed(editor, {
+        sort: 'name',
+        pageSize: '2',
+        page: '2',
+      });
+      expect(namesOf(second)).toEqual(['Product C']);
+      const past = await listed(editor, { pageSize: '2', page: '3' });
+      expect(past.data).toEqual([]);
+      expect(past.meta.total).toBe(3);
+
+      const searched = await listed(editor, { q: 'product b' });
+      expect(namesOf(searched)).toEqual(['Product B']);
+      expect(searched.meta).toMatchObject({ total: 1, totalPages: 1 });
+      expect(searched.counts).toEqual({ all: 3, published: 0, draft: 3 });
+    });
+
+    it('finds whole words, the start of one, and any part of a name, SKU or serial number', async () => {
+      const { editor, apparel } = await organizationWithPeople();
+      const make = (name: string, sku: string, description?: string) =>
+        createProduct(editor, {
+          categoryId: apparel.id,
+          name,
+          sku,
+          serialNumber: 'SN-1',
+          description,
+        });
+      await make(
+        'Fjellvind Softshell Jacket',
+        'NVK-JKT-2041',
+        'Waterproof and breathable.',
+      );
+      await make('Merino Base Layer', 'NVK-BSL-1100', 'Soft merino wool.');
+      await make('Trail Gloves', 'GLV_77');
+      const elsewhere = await organizationWithPeople();
+      await createProduct(elsewhere.editor, {
+        categoryId: elsewhere.apparel.id,
+        name: 'Fjellvind Parka',
+        sku: 'NVK-PRK',
+        serialNumber: 'SN-1',
+      });
+      const names = async (q: string) =>
+        namesOf(await listed(editor, { q, sort: 'name' }));
+
+      const jacket = ['Fjellvind Softshell Jacket'];
+      expect(await names('fjell')).toEqual(jacket); // the start of a word
+      expect(await names('shell')).toEqual(jacket); // inside a word of the name
+      expect(await names('JKT-20')).toEqual(jacket); // part of the SKU
+      expect(await names('jackets')).toEqual(jacket); // English forms
+      expect(await names('breathable')).toEqual(jacket); // the description
+      expect(await names('merino wool')).toEqual(['Merino Base Layer']);
+      expect(await names('nvk')).toEqual([
+        'Fjellvind Softshell Jacket',
+        'Merino Base Layer',
+      ]);
+      expect(await names('_')).toEqual(['Trail Gloves']); // taken literally
+      expect(await names('merino gloves')).toEqual([]); // every word must match
+      expect(await names('   ')).toHaveLength(3); // blank: no search
+    });
+
+    it('puts the closest matches first', async () => {
+      const { editor, apparel } = await organizationWithPeople();
+      for (const [name, sku] of [
+        ['Softshell Jacket', 'SJ-1'],
+        ['Rain Shell Pants', 'RP-1'],
+        ['Shell Liner', 'SL-1'],
+        ['Shell', 'SH-1'],
+      ]) {
+        await createProduct(editor, {
+          categoryId: apparel.id,
+          name,
+          sku,
+          serialNumber: 'S-1',
+        });
+      }
+
+      expect(namesOf(await listed(editor, { q: 'shell' }))).toEqual([
+        'Shell', // the whole name
+        'Shell Liner', // starts with it
+        'Rain Shell Pants', // the word, inside
+        'Softshell Jacket', // part of a word
+      ]);
+    });
+
+    it('filters by status, category and country of origin', async () => {
+      const { organization, editor, apparel } = await organizationWithPeople();
+      const footwear = await prisma.category.create({
+        data: { organizationId: organization.id, name: 'Footwear' },
+      });
+      const jacket = await createProduct(editor, {
+        categoryId: apparel.id,
+        name: 'Jacket',
+        sku: 'J',
+        serialNumber: 'S-1',
+        originCountryCode: 'PT',
+      });
+      await createProduct(editor, {
+        categoryId: apparel.id,
+        name: 'Shirt',
+        sku: 'S',
+        serialNumber: 'S-1',
+        originCountryCode: 'VN',
+      });
+      await createProduct(editor, {
+        categoryId: footwear.id,
+        name: 'Boot',
+        sku: 'B',
+        serialNumber: 'S-1',
+        originCountryCode: 'PT',
+      });
+      // Publishing needs a complete product; the list only reads the status.
+      await prisma.product.update({
+        where: { id: jacket.id },
+        data: { status: 'PUBLISHED' },
+      });
+      const names = async (query: Record<string, string>) =>
+        namesOf(await listed(editor, { ...query, sort: 'name' }));
+
+      expect(await names({ status: 'PUBLISHED' })).toEqual(['Jacket']);
+      expect(await names({ status: 'DRAFT' })).toEqual(['Boot', 'Shirt']);
+      expect(await names({ categoryId: footwear.id })).toEqual(['Boot']);
+      expect(await names({ originCountry: 'PT' })).toEqual(['Boot', 'Jacket']);
+      expect(
+        await names({ originCountry: 'PT', categoryId: apparel.id }),
+      ).toEqual(['Jacket']);
+      const filtered = await listed(editor, { status: 'DRAFT' });
+      expect(filtered.counts).toEqual({ all: 3, published: 1, draft: 2 });
+    });
+
+    it('sorts by name, SKU, status or views, either way', async () => {
+      const { editor, apparel } = await organizationWithPeople();
+      const make = (name: string, sku: string) =>
+        createProduct(editor, {
+          categoryId: apparel.id,
+          name,
+          sku,
+          serialNumber: 'S-1',
+        });
+      await make('beta', 'B-2');
+      const alpha = await make('Alpha', 'c-1');
+      await make('Gamma', 'A-9');
+      await prisma.product.update({
+        where: { id: alpha.id },
+        data: { status: 'PUBLISHED' },
+      });
+      const names = async (query: Record<string, string>) =>
+        namesOf(await listed(editor, query));
+
+      expect(await names({ sort: 'name' })).toEqual(['Alpha', 'beta', 'Gamma']);
+      expect(await names({ sort: 'name', order: 'desc' })).toEqual([
+        'Gamma',
+        'beta',
+        'Alpha',
+      ]);
+      expect(await names({ sort: 'sku' })).toEqual(['Gamma', 'beta', 'Alpha']);
+      expect(await names({ sort: 'status' })).toEqual([
+        'beta',
+        'Gamma',
+        'Alpha',
+      ]);
+      // No views yet: ties go by name.
+      expect(await names({ sort: 'views' })).toEqual([
+        'Alpha',
+        'beta',
+        'Gamma',
+      ]);
+      // Without a search, relevance means the most recently edited first.
+      expect(await names({ sort: 'relevance' })).toEqual([
+        'Alpha',
+        'Gamma',
+        'beta',
+      ]);
+    });
+
+    it('refuses parameters it can’t use', async () => {
+      const { editor } = await organizationWithPeople();
+      for (const query of [
+        { pageSize: '500' },
+        { page: '0' },
+        { sort: 'price' },
+        { order: 'up' },
+        { status: 'LIVE' },
+        { categoryId: 'apparel' },
+        { originCountry: 'pt' },
+        { q: 'a'.repeat(101) },
+      ]) {
+        await http().get('/products').query(query).set(editor).expect(400);
+      }
+    });
   });
 
   describe('GET /products/:id', () => {
@@ -405,7 +634,11 @@ describe('Products (e2e)', () => {
       await http().get(`/products/${product.id}`).set(admin).expect(404);
       await http().delete(`/products/${product.id}`).set(admin).expect(404);
       const list = await http().get('/products').set(admin).expect(200);
-      expect(list.body).toEqual({ data: [] });
+      expect(list.body).toEqual({
+        data: [],
+        meta: { page: 1, pageSize: 25, total: 0, totalPages: 0 },
+        counts: { all: 0, published: 0, draft: 0 },
+      });
       await createProduct(editor, body);
     });
 

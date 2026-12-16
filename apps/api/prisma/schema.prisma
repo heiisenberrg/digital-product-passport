@@ -187,6 +187,10 @@ model Product {
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  /// Full-text search: name, SKU and serial number (weight A), then the description
+  /// (weight B). PostgreSQL computes it (a generated column, see the product_search
+  /// migration), so the app never writes it.
+  searchVector      Unsupported("tsvector")? @default(dbgenerated()) @map("search_vector")
 
   organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   category      Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -207,6 +211,12 @@ model Product {
   @@index([organizationId, status])
   /// Product counts on the Categories page.
   @@index([categoryId])
+  /// Search (GET /products?q=): the full-text vector, and trigram indexes for
+  /// matches inside a word ("shell" in "Softshell", part of a SKU or serial number).
+  @@index([searchVector], type: Gin)
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_name_trgm_idx")
+  @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_sku_trgm_idx")
+  @@index([serialNumber(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_serial_number_trgm_idx")
   @@map("products")
 }
 

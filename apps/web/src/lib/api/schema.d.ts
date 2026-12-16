@@ -246,7 +246,7 @@ export interface paths {
         };
         /**
          * List users
-         * @description Administrators only. Everyone in the organization, deactivated users included.
+         * @description Administrators only. Everyone in the organization, deactivated users included, or those matching q.
          */
         get: operations["Users_list"];
         put?: never;
@@ -430,7 +430,7 @@ export interface paths {
         };
         /**
          * List passports
-         * @description Every passport the organization has published, withdrawn ones included (with why and when): active first, then the most recently published first.
+         * @description One page of the passports the organization has published, withdrawn ones included (with why and when): active first, then the most recently published first. Searched by product or passport ID (q) and filtered by status; counts covers all of them, for the tabs.
          */
         get: operations["Passports_list"];
         put?: never;
@@ -490,7 +490,7 @@ export interface paths {
         };
         /**
          * Scan analytics
-         * @description QR scans and direct visits to the organization’s passports, withdrawn ones included: today, the last 7 days, and for the period a daily series, the most viewed products and the share of countries, browsers, systems and languages. Days start at midnight in the organization’s time zone.
+         * @description QR scans and direct visits to the organization’s passports, withdrawn ones included: today, the last 7 days, and for the period a daily series, the most viewed products and the share of countries, browsers, systems and languages. Days start at midnight in the organization’s time zone. With productId, the same figures for that product alone.
          */
         get: operations["Analytics_summary"];
         put?: never;
@@ -530,7 +530,7 @@ export interface paths {
         };
         /**
          * List products
-         * @description All of the organization’s products, most recently updated first. Deleted products are left out.
+         * @description One page of the organization’s products, deleted ones left out: searched (q), filtered by status, category and country of origin, and sorted. meta.total counts the matches on all pages; counts covers the whole catalogue, whatever the search and filters.
          */
         get: operations["Products_list"];
         put?: never;
@@ -942,6 +942,10 @@ export interface components {
              */
             timezone?: string;
         };
+        UserListQuery: {
+            /** @description Words to find, each in the name or email address ("mia nordvik"). */
+            q?: string;
+        };
         UserList: {
             /** @description Active users first, then deactivated ones; each by name. */
             data: components["schemas"]["User"][];
@@ -1228,9 +1232,26 @@ export interface components {
             /** @description True to save it as a file named after the SKU, with the standard print margin; false to show it on screen. */
             download?: string;
         };
+        PassportListQuery: {
+            /** @description Words to find, each in the product’s name, SKU or serial number (as for GET /products), or text in the passport ID ("3f2a9c1e"). */
+            q?: string;
+            status?: components["schemas"]["PassportStatus"];
+            /**
+             * @description Which page, from 1. A page past the end is empty.
+             * @default 1
+             */
+            page: number;
+            /**
+             * @description Rows per page, up to 100. The back office offers 25, 50 and 100.
+             * @default 25
+             */
+            pageSize: number;
+        };
         PassportList: {
-            /** @description The organization’s passports: active ones first, then withdrawn, each most recently published first. */
+            /** @description One page of the matching passports: active ones first, then withdrawn, each most recently published first. */
             data: components["schemas"]["PassportListItem"][];
+            meta: components["schemas"]["PageMeta"];
+            counts: components["schemas"]["PassportCounts"];
         };
         PassportListItem: {
             /**
@@ -1282,6 +1303,30 @@ export interface components {
          * @enum {string}
          */
         WithdrawalReason: "PRODUCT_DELETED" | "UNPUBLISHED";
+        PageMeta: {
+            /** @example 1 */
+            page: number;
+            /** @example 25 */
+            pageSize: number;
+            /**
+             * @description Rows matching the search and filters, on all pages.
+             * @example 7
+             */
+            total: number;
+            /**
+             * @description 0 when nothing matches.
+             * @example 1
+             */
+            totalPages: number;
+        };
+        PassportCounts: {
+            /** @example 8 */
+            all: number;
+            /** @example 7 */
+            active: number;
+            /** @example 1 */
+            withdrawn: number;
+        };
         AnalyticsQuery: {
             /**
              * @description The period: the last 7, 30 or 90 days, today included.
@@ -1289,6 +1334,11 @@ export interface components {
              * @enum {string}
              */
             days: "7" | "30" | "90";
+            /**
+             * Format: uuid
+             * @description Only this product’s scans: its passport’s, withdrawn or not. 404 when it isn’t one of the organization’s products.
+             */
+            productId?: string;
         };
         Analytics: {
             /**
@@ -1297,6 +1347,17 @@ export interface components {
              */
             timeZone: string;
             days: 7 | 30 | 90;
+            /** @description With productId, the product every figure is for; null for the whole organization. */
+            product: {
+                /** Format: uuid */
+                id: string;
+                /** @example Arctic Trail Shell Jacket */
+                name: string;
+                /** @example NVK-JKT-2041 */
+                sku: string;
+                /** @example SN-000184 */
+                serialNumber: string;
+            } | null;
             /** @description QR scans and direct visits since midnight. */
             scansToday: number;
             /**
@@ -1486,9 +1547,51 @@ export interface components {
                 }[];
             };
         };
+        ProductListQuery: {
+            /** @description Words to find. Each word must match: in the name, SKU, serial number or description, as a word or the start of one ("fjell" finds "Fjellvind"), or anywhere in the name, SKU or serial number ("shell" finds "Softshell", "JKT-20" a SKU). Best matches first unless another sort is chosen. */
+            q?: string;
+            status?: components["schemas"]["ProductStatus"];
+            /**
+             * Format: uuid
+             * @description Only this category’s products.
+             */
+            categoryId?: string;
+            /**
+             * @description Country of origin, ISO 3166-1 alpha-2.
+             * @example PT
+             */
+            originCountry?: string;
+            /**
+             * @description Default: relevance with a search, otherwise updatedAt (most recently edited). relevance without a search means updatedAt.
+             * @enum {string}
+             */
+            sort?: "relevance" | "updatedAt" | "name" | "sku" | "status" | "views";
+            /**
+             * @description Default: desc for relevance, updatedAt and views; asc for name, sku and status.
+             * @enum {string}
+             */
+            order?: "asc" | "desc";
+            /**
+             * @description Which page, from 1. A page past the end is empty.
+             * @default 1
+             */
+            page: number;
+            /**
+             * @description Rows per page, up to 100. The back office offers 25, 50 and 100.
+             * @default 25
+             */
+            pageSize: number;
+        };
+        /**
+         * @description DRAFT until the first publish.
+         * @enum {string}
+         */
+        ProductStatus: "DRAFT" | "PUBLISHED";
         ProductList: {
-            /** @description The organization’s products, most recently updated first. */
+            /** @description One page of the matching products, in the chosen order. */
             data: components["schemas"]["ProductSummary"][];
+            meta: components["schemas"]["PageMeta"];
+            counts: components["schemas"]["ProductCounts"];
         };
         ProductSummary: {
             /** Format: uuid */
@@ -1514,11 +1617,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        /**
-         * @description DRAFT until the first publish.
-         * @enum {string}
-         */
-        ProductStatus: "DRAFT" | "PUBLISHED";
         ProductCategory: {
             /** Format: uuid */
             id: string;
@@ -1533,6 +1631,14 @@ export interface components {
              */
             url: string;
             altText: string | null;
+        };
+        ProductCounts: {
+            /** @example 12 */
+            all: number;
+            /** @example 8 */
+            published: number;
+            /** @example 4 */
+            draft: number;
         };
         CreateProductRequest: {
             /** @example Arctic Trail Shell Jacket */
@@ -2435,7 +2541,10 @@ export interface operations {
     };
     Users_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Words to find, each in the name or email address ("mia nordvik"). */
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2448,6 +2557,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserList"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not signed in, or the session expired. */
@@ -2981,7 +3099,16 @@ export interface operations {
     };
     Passports_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Words to find, each in the product’s name, SKU or serial number (as for GET /products), or text in the passport ID ("3f2a9c1e"). */
+                q?: string;
+                /** @description WITHDRAWN once the product is deleted. */
+                status?: "ACTIVE" | "WITHDRAWN";
+                /** @description Which page, from 1. A page past the end is empty. */
+                page?: number;
+                /** @description Rows per page, up to 100. The back office offers 25, 50 and 100. */
+                pageSize?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2994,6 +3121,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PassportList"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not signed in, or the session expired. */
@@ -3104,8 +3240,10 @@ export interface operations {
     Analytics_summary: {
         parameters: {
             query?: {
-                /** @description Default 7. The period: the last 7, 30 or 90 days. */
+                /** @description The period: the last 7, 30 or 90 days, today included. */
                 days?: "7" | "30" | "90";
+                /** @description Only this product’s scans: its passport’s, withdrawn or not. 404 when it isn’t one of the organization’s products. */
+                productId?: string;
             };
             header?: never;
             path?: never;
@@ -3132,6 +3270,15 @@ export interface operations {
             };
             /** @description Not signed in, or the session expired. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3171,7 +3318,24 @@ export interface operations {
     };
     Products_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Words to find. Each word must match: in the name, SKU, serial number or description, as a word or the start of one ("fjell" finds "Fjellvind"), or anywhere in the name, SKU or serial number ("shell" finds "Softshell", "JKT-20" a SKU). Best matches first unless another sort is chosen. */
+                q?: string;
+                /** @description DRAFT until the first publish. */
+                status?: "DRAFT" | "PUBLISHED";
+                /** @description Only this category’s products. */
+                categoryId?: string;
+                /** @description Country of origin, ISO 3166-1 alpha-2. */
+                originCountry?: string;
+                /** @description Default: relevance with a search, otherwise updatedAt (most recently edited). relevance without a search means updatedAt. */
+                sort?: "relevance" | "updatedAt" | "name" | "sku" | "status" | "views";
+                /** @description Default: desc for relevance, updatedAt and views; asc for name, sku and status. */
+                order?: "asc" | "desc";
+                /** @description Which page, from 1. A page past the end is empty. */
+                page?: number;
+                /** @description Rows per page, up to 100. The back office offers 25, 50 and 100. */
+                pageSize?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3184,6 +3348,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductList"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not signed in, or the session expired. */

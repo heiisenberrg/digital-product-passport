@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { AnalyticsService } from '../analytics/analytics.service.js';
+import {
+  AnalyticsService,
+  organizationScans,
+} from '../analytics/analytics.service.js';
 import { isoDay, toDate } from '../common/dates.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Dashboard } from './dashboard.schemas.js';
@@ -67,7 +70,12 @@ export class DashboardService {
       this.prisma.scanEvent.count({
         where: { ...scans, occurredAt: { gte: bounds.todayStart } },
       }),
-      this.analytics.daily(organizationId, timezone, bounds, WEEK),
+      this.analytics.daily(
+        organizationScans(organizationId),
+        timezone,
+        bounds,
+        WEEK,
+      ),
       this.analytics.topProducts(scans),
       this.prisma.certification.findMany({
         where: { product, expiryDate: { lt: toDate(bounds.today) } },

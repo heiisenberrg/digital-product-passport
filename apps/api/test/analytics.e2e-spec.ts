@@ -22,6 +22,12 @@ const DAY = 24 * 60 * 60 * SECOND;
 interface Analytics {
   timeZone: string;
   days: number;
+  product: {
+    id: string;
+    name: string;
+    sku: string;
+    serialNumber: string;
+  } | null;
   scansToday: number;
   lastScanAt: string | null;
   scansThisWeek: number;
@@ -307,6 +313,98 @@ describe('Analytics (e2e)', () => {
     expect(month.daily).toHaveLength(30);
     expect(month.daily[22]).toMatchObject({ qr: 1, direct: 0 });
     expect(month.topProducts[1]).toMatchObject({ views: 2 });
+  });
+
+  it('narrows every figure to one product, with productId', async () => {
+    const org = await organization();
+    const jacket = await published(
+      org,
+      'Arctic Trail Shell Jacket',
+      'NVK-JKT-2041',
+    );
+    const backpack = await published(
+      org,
+      'Fjell 40L Hiking Backpack',
+      'NVK-BPK-0408',
+    );
+    const midnight = await localMidnight();
+    await prisma.scanEvent.createMany({
+      data: [
+        {
+          passportId: jacket.passportId,
+          source: 'QR' as const,
+          countryCode: 'IT',
+        },
+        { passportId: jacket.passportId, source: 'DIRECT' as const },
+        {
+          passportId: backpack.passportId,
+          source: 'QR' as const,
+          countryCode: 'NO',
+        },
+      ].map((event, index) => ({
+        ...event,
+        organizationId: org.id,
+        occurredAt: new Date(midnight + (index + 1) * SECOND),
+      })),
+    });
+
+    const all = await analytics(org.admin);
+    expect(all).toMatchObject({ product: null, scansToday: 3, scans: 3 });
+
+    const one = await analytics(
+      org.admin,
+      `?days=30&productId=${jacket.productId}`,
+    );
+    expect(one).toMatchObject({
+      days: 30,
+      product: {
+        id: jacket.productId,
+        name: 'Arctic Trail Shell Jacket',
+        sku: 'NVK-JKT-2041',
+        serialNumber: 'NVK-JKT-2041-001',
+      },
+      scansToday: 2,
+      scansThisWeek: 2,
+      scans: 2,
+      countriesReached: 1,
+      topProducts: [
+        { id: jacket.productId, name: 'Arctic Trail Shell Jacket', views: 2 },
+      ],
+    });
+    expect(one.daily.at(-1)).toMatchObject({ qr: 1, direct: 1 });
+    expect(one.countries).toMatchObject({ total: 2, unknown: 1 });
+    expect(one.latestScans.map((scan) => scan.product.id)).toEqual([
+      jacket.productId,
+      jacket.productId,
+    ]);
+
+    // Never published: a product without scans, not an error.
+    const draft = await http()
+      .post('/products')
+      .set(org.admin)
+      .send({
+        name: 'Draft Glove',
+        sku: 'NVK-GLV-0001',
+        serialNumber: 'S-1',
+        categoryId: org.categoryId,
+      })
+      .expect(201);
+    const draftId = (draft.body as { id: string }).id;
+    const none = await analytics(org.admin, `?productId=${draftId}`);
+    expect(none).toMatchObject({
+      product: { id: draftId, name: 'Draft Glove' },
+      scans: 0,
+      lastScanAt: null,
+      topProducts: [],
+      latestScans: [],
+    });
+
+    const other = await organization();
+    await http()
+      .get(`/analytics?productId=${jacket.productId}`)
+      .set(other.admin)
+      .expect(404);
+    await http().get('/analytics?productId=jacket').set(org.admin).expect(400);
   });
 
   it('is all zeros before the first scan, for editors too', async () => {

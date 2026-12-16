@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../generated/prisma/client.js';
+import { NotFoundError } from '../common/errors/domain-errors.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Analytics } from './analytics.schemas.js';
 import {
@@ -31,6 +32,33 @@ export interface Bounds {
   periodStart: Date;
 }
 
+/** Which scans to count: an organization's, or one product's. */
+export interface ScanScope {
+  where: Prisma.ScanEventWhereInput;
+  /** The same, as a condition on scan_events in SQL. */
+  sql: Prisma.Sql;
+}
+
+/** All of the organization's scans. */
+export function organizationScans(organizationId: string): ScanScope {
+  return {
+    where: { organizationId },
+    sql: Prisma.sql`organization_id = ${organizationId}::uuid`,
+  };
+}
+
+/** One product's scans: its passport's, none if it was never published. */
+function productScans(
+  organizationId: string,
+  passportId: string | null,
+): ScanScope {
+  if (!passportId) return { where: { id: { in: [] } }, sql: Prisma.sql`false` };
+  return {
+    where: { organizationId, passportId },
+    sql: Prisma.sql`organization_id = ${organizationId}::uuid AND passport_id = ${passportId}::uuid`,
+  };
+}
+
 /**
  * The Analytics page's figures, from the scan events: QR scans and direct
  * visits alike, withdrawn passports' included. Days follow the
@@ -41,35 +69,46 @@ export interface Bounds {
 export class AnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * The organization's figures for the period, or with productId one
+   * product's: the same figures, from its passport's scans only.
+   */
   async summary(
     organizationId: string,
     days: Days,
+    productId?: string,
     now = new Date(),
   ): Promise<Analytics> {
-    const { timezone } = await this.prisma.organization.findUniqueOrThrow({
-      where: { id: organizationId },
-      select: { timezone: true },
-    });
+    const [{ timezone }, product] = await Promise.all([
+      this.prisma.organization.findUniqueOrThrow({
+        where: { id: organizationId },
+        select: { timezone: true },
+      }),
+      productId ? this.product(organizationId, productId) : null,
+    ]);
+    const scope = product
+      ? productScans(organizationId, product.passport?.id ?? null)
+      : organizationScans(organizationId);
     const bounds = await this.bounds(timezone, days, now);
     const inPeriod: Prisma.ScanEventWhereInput = {
-      organizationId,
+      ...scope.where,
       occurredAt: { gte: bounds.periodStart },
     };
 
     const [scansToday, scansThisWeek, last, daily, values, topProducts] =
       await Promise.all([
         this.prisma.scanEvent.count({
-          where: { organizationId, occurredAt: { gte: bounds.todayStart } },
+          where: { ...scope.where, occurredAt: { gte: bounds.todayStart } },
         }),
         this.prisma.scanEvent.count({
-          where: { organizationId, occurredAt: { gte: bounds.weekStart } },
+          where: { ...scope.where, occurredAt: { gte: bounds.weekStart } },
         }),
         this.prisma.scanEvent.findFirst({
-          where: { organizationId },
+          where: scope.where,
           orderBy: { occurredAt: 'desc' },
           select: { occurredAt: true },
         }),
-        this.daily(organizationId, timezone, bounds, days),
+        this.daily(scope, timezone, bounds, days),
         this.valueCounts(inPeriod),
         this.topProducts(inPeriod),
       ]);
@@ -79,6 +118,12 @@ export class AnalyticsService {
     return {
       timeZone: timezone,
       days,
+      product: product && {
+        id: product.id,
+        name: product.name,
+        sku: product.sku,
+        serialNumber: product.serialNumber,
+      },
       scansToday,
       lastScanAt: last?.occurredAt.toISOString() ?? null,
       scansThisWeek,
@@ -96,7 +141,7 @@ export class AnalyticsService {
       browsers: breakdown(values.browsers),
       operatingSystems: breakdown(values.operatingSystems),
       languages: breakdown(values.languages),
-      latestScans: await this.latestScans(organizationId),
+      latestScans: await this.latestScans(scope.where),
     };
   }
 
@@ -133,7 +178,7 @@ export class AnalyticsService {
 
   /** Scans per local day of the period, days without any included. */
   async daily(
-    organizationId: string,
+    scope: ScanScope,
     timeZone: string,
     bounds: Bounds,
     days: Days,
@@ -145,7 +190,7 @@ export class AnalyticsService {
              count(*) FILTER (WHERE source = 'QR') AS qr,
              count(*) FILTER (WHERE source = 'DIRECT') AS direct
       FROM scan_events
-      WHERE organization_id = ${organizationId}::uuid
+      WHERE ${scope.sql}
         AND occurred_at >= ${bounds.periodStart}
       GROUP BY 1`;
     const byDate = new Map(rows.map((row) => [row.date, row]));
@@ -203,6 +248,22 @@ export class AnalyticsService {
     };
   }
 
+  /** The product, deleted or not, with its passport's id. */
+  private async product(organizationId: string, id: string) {
+    const product = await this.prisma.product.findFirst({
+      where: { id, organizationId },
+      select: {
+        id: true,
+        name: true,
+        sku: true,
+        serialNumber: true,
+        passport: { select: { id: true } },
+      },
+    });
+    if (!product) throw new NotFoundError('Product');
+    return product;
+  }
+
   private async countryNames(
     rows: { value: string | null }[],
   ): Promise<Map<string, string>> {
@@ -243,10 +304,10 @@ export class AnalyticsService {
   }
 
   private async latestScans(
-    organizationId: string,
+    where: Prisma.ScanEventWhereInput,
   ): Promise<Analytics['latestScans']> {
     const rows = await this.prisma.scanEvent.findMany({
-      where: { organizationId },
+      where,
       orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
       take: LATEST_SCANS,
       select: {

@@ -930,9 +930,20 @@
     },
     "/users": {
       "get": {
-        "description": "Administrators only. Everyone in the organization, deactivated users included.",
+        "description": "Administrators only. Everyone in the organization, deactivated users included, or those matching q.",
         "operationId": "Users_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Words to find, each in the name or email address (\"mia nordvik\").",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -940,6 +951,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1786,9 +1807,57 @@
     },
     "/passports": {
       "get": {
-        "description": "Every passport the organization has published, withdrawn ones included (with why and when): active first, then the most recently published first.",
+        "description": "One page of the passports the organization has published, withdrawn ones included (with why and when): active first, then the most recently published first. Searched by product or passport ID (q) and filtered by status; counts covers all of them, for the tabs.",
         "operationId": "Passports_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Words to find, each in the product’s name, SKU or serial number (as for GET /products), or text in the passport ID (\"3f2a9c1e\").",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "WITHDRAWN once the product is deleted.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "WITHDRAWN"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Which page, from 1. A page past the end is empty.",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page, up to 100. The back office offers 25, 50 and 100.",
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -1796,6 +1865,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PassportList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1941,21 +2020,33 @@
     },
     "/analytics": {
       "get": {
-        "description": "QR scans and direct visits to the organization’s passports, withdrawn ones included: today, the last 7 days, and for the period a daily series, the most viewed products and the share of countries, browsers, systems and languages. Days start at midnight in the organization’s time zone.",
+        "description": "QR scans and direct visits to the organization’s passports, withdrawn ones included: today, the last 7 days, and for the period a daily series, the most viewed products and the share of countries, browsers, systems and languages. Days start at midnight in the organization’s time zone. With productId, the same figures for that product alone.",
         "operationId": "Analytics_summary",
         "parameters": [
           {
             "name": "days",
             "required": false,
             "in": "query",
-            "description": "Default 7. The period: the last 7, 30 or 90 days.",
+            "description": "The period: the last 7, 30 or 90 days, today included.",
             "schema": {
+              "default": "7",
+              "type": "string",
               "enum": [
                 "7",
                 "30",
                 "90"
-              ],
-              "type": "string"
+              ]
+            }
+          },
+          {
+            "name": "productId",
+            "required": false,
+            "in": "query",
+            "description": "Only this product’s scans: its passport’s, withdrawn or not. 404 when it isn’t one of the organization’s products.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           }
         ],
@@ -1982,6 +2073,16 @@
           },
           "401": {
             "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2048,9 +2149,109 @@
     },
     "/products": {
       "get": {
-        "description": "All of the organization’s products, most recently updated first. Deleted products are left out.",
+        "description": "One page of the organization’s products, deleted ones left out: searched (q), filtered by status, category and country of origin, and sorted. meta.total counts the matches on all pages; counts covers the whole catalogue, whatever the search and filters.",
         "operationId": "Products_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Words to find. Each word must match: in the name, SKU, serial number or description, as a word or the start of one (\"fjell\" finds \"Fjellvind\"), or anywhere in the name, SKU or serial number (\"shell\" finds \"Softshell\", \"JKT-20\" a SKU). Best matches first unless another sort is chosen.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "DRAFT until the first publish.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PUBLISHED"
+              ]
+            }
+          },
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "description": "Only this category’s products.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "originCountry",
+            "required": false,
+            "in": "query",
+            "description": "Country of origin, ISO 3166-1 alpha-2.",
+            "schema": {
+              "example": "PT",
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Default: relevance with a search, otherwise updatedAt (most recently edited). relevance without a search means updatedAt.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "updatedAt",
+                "name",
+                "sku",
+                "status",
+                "views"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Default: desc for relevance, updatedAt and views; asc for name, sku and status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Which page, from 1. A page past the end is empty.",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page, up to 100. The back office offers 25, 50 and 100.",
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -2058,6 +2259,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProductList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -4472,6 +4683,16 @@
           }
         }
       },
+      "UserListQuery": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "description": "Words to find, each in the name or email address (\"mia nordvik\").",
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
       "UserList": {
         "type": "object",
         "properties": {
@@ -5318,6 +5539,37 @@
           }
         }
       },
+      "PassportListQuery": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "description": "Words to find, each in the product’s name, SKU or serial number (as for GET /products), or text in the passport ID (\"3f2a9c1e\").",
+            "type": "string",
+            "maxLength": 100
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PassportStatus"
+              }
+            ]
+          },
+          "page": {
+            "default": 1,
+            "description": "Which page, from 1. A page past the end is empty.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pageSize": {
+            "default": 25,
+            "description": "Rows per page, up to 100. The back office offers 25, 50 and 100.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
       "PassportList": {
         "type": "object",
         "properties": {
@@ -5326,11 +5578,19 @@
             "items": {
               "$ref": "#/components/schemas/PassportListItem"
             },
-            "description": "The organization’s passports: active ones first, then withdrawn, each most recently published first."
+            "description": "One page of the matching passports: active ones first, then withdrawn, each most recently published first."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PassportCounts"
           }
         },
         "required": [
-          "data"
+          "data",
+          "meta",
+          "counts"
         ],
         "additionalProperties": false
       },
@@ -5443,6 +5703,73 @@
         ],
         "description": "PRODUCT_DELETED for now; UNPUBLISHED comes with unpublishing."
       },
+      "PageMeta": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "example": 25
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Rows matching the search and filters, on all pages.",
+            "example": 7
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "0 when nothing matches.",
+            "example": 1
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "totalPages"
+        ],
+        "additionalProperties": false
+      },
+      "PassportCounts": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "example": 8
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "example": 7
+          },
+          "withdrawn": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "example": 1
+          }
+        },
+        "required": [
+          "all",
+          "active",
+          "withdrawn"
+        ],
+        "additionalProperties": false
+      },
       "AnalyticsQuery": {
         "type": "object",
         "properties": {
@@ -5455,6 +5782,12 @@
               "30",
               "90"
             ]
+          },
+          "productId": {
+            "description": "Only this product’s scans: its passport’s, withdrawn or not. 404 when it isn’t one of the organization’s products.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         }
       },
@@ -5487,6 +5820,37 @@
                 ]
               }
             ]
+          },
+          "product": {
+            "nullable": true,
+            "description": "With productId, the product every figure is for; null for the whole organization.",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": {
+                "type": "string",
+                "example": "Arctic Trail Shell Jacket"
+              },
+              "sku": {
+                "type": "string",
+                "example": "NVK-JKT-2041"
+              },
+              "serialNumber": {
+                "type": "string",
+                "example": "SN-000184"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "sku",
+              "serialNumber"
+            ],
+            "additionalProperties": false
           },
           "scansToday": {
             "type": "integer",
@@ -5631,6 +5995,7 @@
         "required": [
           "timeZone",
           "days",
+          "product",
           "scansToday",
           "lastScanAt",
           "scansThisWeek",
@@ -6069,6 +6434,77 @@
         ],
         "additionalProperties": false
       },
+      "ProductListQuery": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "description": "Words to find. Each word must match: in the name, SKU, serial number or description, as a word or the start of one (\"fjell\" finds \"Fjellvind\"), or anywhere in the name, SKU or serial number (\"shell\" finds \"Softshell\", \"JKT-20\" a SKU). Best matches first unless another sort is chosen.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductStatus"
+              }
+            ]
+          },
+          "categoryId": {
+            "description": "Only this category’s products.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "originCountry": {
+            "description": "Country of origin, ISO 3166-1 alpha-2.",
+            "example": "PT",
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "sort": {
+            "description": "Default: relevance with a search, otherwise updatedAt (most recently edited). relevance without a search means updatedAt.",
+            "type": "string",
+            "enum": [
+              "relevance",
+              "updatedAt",
+              "name",
+              "sku",
+              "status",
+              "views"
+            ]
+          },
+          "order": {
+            "description": "Default: desc for relevance, updatedAt and views; asc for name, sku and status.",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "page": {
+            "default": 1,
+            "description": "Which page, from 1. A page past the end is empty.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pageSize": {
+            "default": 25,
+            "description": "Rows per page, up to 100. The back office offers 25, 50 and 100.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "ProductStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PUBLISHED"
+        ],
+        "description": "DRAFT until the first publish."
+      },
       "ProductList": {
         "type": "object",
         "properties": {
@@ -6077,11 +6513,19 @@
             "items": {
               "$ref": "#/components/schemas/ProductSummary"
             },
-            "description": "The organization’s products, most recently updated first."
+            "description": "One page of the matching products, in the chosen order."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ProductCounts"
           }
         },
         "required": [
-          "data"
+          "data",
+          "meta",
+          "counts"
         ],
         "additionalProperties": false
       },
@@ -6165,14 +6609,6 @@
         ],
         "additionalProperties": false
       },
-      "ProductStatus": {
-        "type": "string",
-        "enum": [
-          "DRAFT",
-          "PUBLISHED"
-        ],
-        "description": "DRAFT until the first publish."
-      },
       "ProductCategory": {
         "type": "object",
         "properties": {
@@ -6212,6 +6648,35 @@
         "required": [
           "url",
           "altText"
+        ],
+        "additionalProperties": false
+      },
+      "ProductCounts": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "example": 12
+          },
+          "published": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "example": 8
+          },
+          "draft": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "example": 4
+          }
+        },
+        "required": [
+          "all",
+          "published",
+          "draft"
         ],
         "additionalProperties": false
       },

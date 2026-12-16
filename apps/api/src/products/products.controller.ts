@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -25,11 +26,14 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/authenticated-user.js';
 import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
+import { ApiQueryParams } from '../common/openapi/api-query-params.decorator.js';
 import { ProductPolicy } from './product.policy.js';
 import {
   type CreateProductBody,
   createProductBodySchema,
   type ProductList,
+  type ProductListQuery,
+  productListQuerySchema,
   productListSchema,
   type ProductView,
   productSchema,
@@ -52,13 +56,19 @@ export class ProductsController {
   @ApiOperation({
     summary: 'List products',
     description:
-      'All of the organization’s products, most recently updated first. ' +
-      'Deleted products are left out.',
+      'One page of the organization’s products, deleted ones left out: searched ' +
+      '(q), filtered by status, category and country of origin, and sorted. ' +
+      'meta.total counts the matches on all pages; counts covers the whole ' +
+      'catalogue, whatever the search and filters.',
   })
+  @ApiQueryParams(productListQuerySchema)
   @ApiOkResponse({ standardSchema: productListSchema })
-  @ApiErrorResponses(401)
-  async list(@CurrentUser() user: AuthUser): Promise<ProductList> {
-    return { data: await this.products.list(user.organizationId) };
+  @ApiErrorResponses(400, 401)
+  async list(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: productListQuerySchema }) query: ProductListQuery,
+  ): Promise<ProductList> {
+    return this.products.list(user.organizationId, query);
   }
 
   @Post()

@@ -13,6 +13,13 @@ export const analyticsQuerySchema = z
       .enum(PERIODS, 'Choose 7, 30 or 90 days.')
       .default('7')
       .describe('The period: the last 7, 30 or 90 days, today included.'),
+    productId: z
+      .uuid('Not a product id.')
+      .optional()
+      .describe(
+        'Only this product’s scans: its passport’s, withdrawn or not. 404 ' +
+          'when it isn’t one of the organization’s products.',
+      ),
   })
   .meta({ id: 'AnalyticsQuery' });
 export type AnalyticsQuery = z.infer<typeof analyticsQuerySchema>;
@@ -82,6 +89,18 @@ export const analyticsSchema = z
       .describe('The organization’s: every day starts at its midnight.')
       .meta({ example: 'Europe/Rome' }),
     days: z.union([z.literal(7), z.literal(30), z.literal(90)]),
+    product: z
+      .object({
+        id: z.uuid(),
+        name: z.string().meta({ example: 'Arctic Trail Shell Jacket' }),
+        sku: z.string().meta({ example: 'NVK-JKT-2041' }),
+        serialNumber: z.string().meta({ example: 'SN-000184' }),
+      })
+      .nullable()
+      .describe(
+        'With productId, the product every figure is for; null for the ' +
+          'whole organization.',
+      ),
     scansToday: count.describe('QR scans and direct visits since midnight.'),
     lastScanAt: z.iso
       .datetime()

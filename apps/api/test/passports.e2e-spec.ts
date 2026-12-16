@@ -96,15 +96,23 @@ describe('Passports (e2e)', () => {
     return response.body as { publicId: string };
   }
 
-  const list = async (headers: Headers) =>
-    (await http().get('/passports').set(headers).expect(200)).body as {
-      data: Item[];
-    };
+  interface List {
+    data: Item[];
+    meta: { page: number; pageSize: number; total: number; totalPages: number };
+    counts: { all: number; active: number; withdrawn: number };
+  }
+  const list = async (headers: Headers, query: Record<string, string> = {}) =>
+    (await http().get('/passports').query(query).set(headers).expect(200))
+      .body as List;
 
   it('is empty until something is published', async () => {
     const org = await organization();
     await readyProduct(org, 'Arctic Trail Shell Jacket', 'NVK-JKT-2041');
-    expect(await list(org.admin)).toEqual({ data: [] });
+    expect(await list(org.admin)).toEqual({
+      data: [],
+      meta: { page: 1, pageSize: 25, total: 0, totalPages: 0 },
+      counts: { all: 0, active: 0, withdrawn: 0 },
+    });
   });
 
   it('lists active passports, most recently published first', async () => {
@@ -151,7 +159,7 @@ describe('Passports (e2e)', () => {
 
     // Editors see the same list.
     const editor = await bearerFor(app, prisma, org.id, 'EDITOR');
-    expect(await list(editor)).toEqual({ data });
+    expect((await list(editor)).data).toEqual(data);
   });
 
   it('keeps a deleted product’s passport, withdrawn, after the active ones', async () => {
@@ -183,6 +191,56 @@ describe('Passports (e2e)', () => {
     );
   });
 
+  it('searches by product or passport ID, filters by status, and pages', async () => {
+    const org = await organization();
+    const jacket = await readyProduct(
+      org,
+      'Arctic Trail Shell Jacket',
+      'NVK-JKT-2041',
+    );
+    const backpack = await readyProduct(
+      org,
+      'Fjell 40L Hiking Backpack',
+      'NVK-BPK-0408',
+    );
+    const { publicId } = await publish(org.admin, backpack);
+    await publish(org.admin, jacket);
+    await http().delete(`/products/${jacket}`).set(org.admin).expect(204);
+    const names = async (query: Record<string, string>) =>
+      (await list(org.admin, query)).data.map((item) => item.product.name);
+
+    expect(await names({ q: 'fjell' })).toEqual(['Fjell 40L Hiking Backpack']);
+    expect(await names({ q: 'jkt-20' })).toEqual(['Arctic Trail Shell Jacket']);
+    expect(await names({ q: publicId.slice(0, 8) })).toEqual([
+      'Fjell 40L Hiking Backpack',
+    ]);
+    expect(await names({ status: 'WITHDRAWN' })).toEqual([
+      'Arctic Trail Shell Jacket',
+    ]);
+    expect(await names({ q: 'nvk', status: 'ACTIVE' })).toEqual([
+      'Fjell 40L Hiking Backpack',
+    ]);
+
+    const first = await list(org.admin, { pageSize: '1' });
+    expect(first.data).toHaveLength(1);
+    expect(first.meta).toEqual({
+      page: 1,
+      pageSize: 1,
+      total: 2,
+      totalPages: 2,
+    });
+    expect(first.counts).toEqual({ all: 2, active: 1, withdrawn: 1 });
+    const searched = await list(org.admin, { q: 'fjell' });
+    expect(searched.meta.total).toBe(1);
+    expect(searched.counts).toEqual({ all: 2, active: 1, withdrawn: 1 });
+
+    await http()
+      .get('/passports')
+      .query({ status: 'LIVE' })
+      .set(org.admin)
+      .expect(400);
+  });
+
   it('shows only the organization’s own passports, to signed-in people', async () => {
     const org = await organization();
     await publish(
@@ -191,7 +249,7 @@ describe('Passports (e2e)', () => {
     );
 
     const other = await organization();
-    expect(await list(other.admin)).toEqual({ data: [] });
+    expect((await list(other.admin)).data).toEqual([]);
     await http().get('/passports').expect(401);
   });
 });

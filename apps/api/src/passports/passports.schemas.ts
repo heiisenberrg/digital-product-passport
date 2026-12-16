@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { countrySchema } from '../catalog/catalog.schemas.js';
 import { errorResponseSchema } from '../common/http/error-response.js';
+import { pageMetaSchema, pageQueryShape } from '../common/pagination.js';
+import { searchTextSchema } from '../common/search.js';
 import { certificationStatusSchema } from '../products/certifications/certifications.schemas.js';
 import { documentKindSchema } from '../products/documents/documents.schemas.js';
 import { passportBriefSchema } from '../products/products.schemas.js';
@@ -242,14 +244,37 @@ export const passportListItemSchema = passportBriefSchema
   .meta({ id: 'PassportListItem' });
 export type PassportListItem = z.infer<typeof passportListItemSchema>;
 
+export const passportListQuerySchema = z
+  .object({
+    q: searchTextSchema.describe(
+      'Words to find, each in the product’s name, SKU or serial number (as for ' +
+        'GET /products), or text in the passport ID ("3f2a9c1e").',
+    ),
+    status: passportBriefSchema.shape.status.optional(),
+    ...pageQueryShape,
+  })
+  .meta({ id: 'PassportListQuery' });
+export type PassportListQuery = z.infer<typeof passportListQuerySchema>;
+
+/** All of the organization's passports, whatever the search and status: the tabs. */
+export const passportCountsSchema = z
+  .object({
+    all: count.meta({ example: 8 }),
+    active: count.meta({ example: 7 }),
+    withdrawn: count.meta({ example: 1 }),
+  })
+  .meta({ id: 'PassportCounts' });
+
 export const passportListSchema = z
   .object({
     data: z
       .array(passportListItemSchema)
       .describe(
-        'The organization’s passports: active ones first, then withdrawn, ' +
-          'each most recently published first.',
+        'One page of the matching passports: active ones first, then ' +
+          'withdrawn, each most recently published first.',
       ),
+    meta: pageMetaSchema,
+    counts: passportCountsSchema,
   })
   .meta({ id: 'PassportList' });
 export type PassportList = z.infer<typeof passportListSchema>;

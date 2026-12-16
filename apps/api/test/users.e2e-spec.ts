@@ -109,6 +109,36 @@ describe('Users (e2e)', () => {
       expect(JSON.stringify(response.body)).not.toContain('password');
     });
 
+    it('finds people by every word of their name or email address', async () => {
+      const org = await createOrganization(prisma);
+      const admin = await signedIn(org.id, 'ADMIN', 'Mia Admin');
+      const zoe = await createUser(prisma, org.id, { name: 'Zoe Active' });
+      await createUser(prisma, org.id, { name: 'Abe Gone', isActive: false });
+      const other = await createOrganization(prisma);
+      await createUser(prisma, other.id, { name: 'Zoe Elsewhere' });
+      const names = async (q: string) =>
+        (
+          (
+            await http()
+              .get('/users')
+              .query({ q })
+              .set(admin.headers)
+              .expect(200)
+          ).body as { data: User[] }
+        ).data.map((u) => u.name);
+
+      expect(await names('zoe')).toEqual(['Zoe Active']);
+      expect(await names('ABE')).toEqual(['Abe Gone']);
+      expect(await names(zoe.email.slice(5, 17))).toEqual(['Zoe Active']);
+      expect(await names('zoe gone')).toEqual([]);
+      expect(await names('  ')).toHaveLength(3);
+      await http()
+        .get('/users')
+        .query({ q: 'a'.repeat(101) })
+        .set(admin.headers)
+        .expect(400);
+    });
+
     it('is for administrators only', async () => {
       const org = await createOrganization(prisma);
       const editor = await bearerFor(app, prisma, org.id, 'EDITOR');

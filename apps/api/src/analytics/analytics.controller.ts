@@ -6,17 +6,16 @@ import {
   ApiCookieAuth,
   ApiOkResponse,
   ApiOperation,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/authenticated-user.js';
 import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
+import { ApiQueryParams } from '../common/openapi/api-query-params.decorator.js';
 import {
   type Analytics,
   type AnalyticsQuery,
   analyticsQuerySchema,
   analyticsSchema,
-  PERIODS,
 } from './analytics.schemas.js';
 import { AnalyticsService } from './analytics.service.js';
 
@@ -38,20 +37,20 @@ export class AnalyticsController {
       'withdrawn ones included: today, the last 7 days, and for the ' +
       'period a daily series, the most viewed products and the share of ' +
       'countries, browsers, systems and languages. Days start at midnight ' +
-      'in the organization’s time zone.',
+      'in the organization’s time zone. With productId, the same figures ' +
+      'for that product alone.',
   })
-  @ApiQuery({
-    name: 'days',
-    required: false,
-    enum: PERIODS,
-    description: 'Default 7. The period: the last 7, 30 or 90 days.',
-  })
+  @ApiQueryParams(analyticsQuerySchema)
   @ApiOkResponse({ standardSchema: analyticsSchema })
-  @ApiErrorResponses(400, 401)
+  @ApiErrorResponses(400, 401, 404)
   async summary(
     @CurrentUser() user: AuthUser,
     @Query({ schema: analyticsQuerySchema }) query: AnalyticsQuery,
   ): Promise<Analytics> {
-    return this.analytics.summary(user.organizationId, DAYS[query.days]);
+    return this.analytics.summary(
+      user.organizationId,
+      DAYS[query.days],
+      query.productId,
+    );
   }
 }
