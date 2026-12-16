@@ -5,6 +5,9 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { AuditModule } from './audit/audit.module.js';
+import { CachingModule, RedisModule } from './cache/caching.module.js';
+import { RedisConnection } from './cache/redis.connection.js';
+import { RedisThrottlerStorage } from './cache/redis-throttler.storage.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -41,14 +44,25 @@ import { UsersModule } from './users/users.module.js';
         }),
     }),
     PrismaModule,
-    // Request limits, in memory. Only routes with a ThrottlerGuard are limited,
-    // each guard by its own throttler: SignInThrottlerGuard (5 a minute per IP
-    // and email) and TrackingThrottlerGuard (60 a minute per IP).
-    ThrottlerModule.forRoot({
-      throttlers: [
-        { name: 'sign-in', ttl: 60_000, limit: 5 },
-        { name: 'tracking', ttl: 60_000, limit: 60 },
-      ],
+    // Redis (optional) and the cache on it: public passports, the dashboard
+    // and analytics (see CacheService).
+    CachingModule,
+    // Request limits, counted in Redis when there is one (shared by every API
+    // instance), in memory otherwise. Only routes with a ThrottlerGuard are
+    // limited, each guard by its own throttler: SignInThrottlerGuard (5 a
+    // minute per IP and email) and TrackingThrottlerGuard (60 a minute per IP).
+    ThrottlerModule.forRootAsync({
+      imports: [RedisModule],
+      inject: [RedisConnection],
+      useFactory: (redis: RedisConnection) => ({
+        throttlers: [
+          { name: 'sign-in', ttl: 60_000, limit: 5 },
+          { name: 'tracking', ttl: 60_000, limit: 60 },
+        ],
+        storage: redis.client
+          ? new RedisThrottlerStorage(redis.client)
+          : undefined,
+      }),
     }),
     // Global guards: every route needs a signed-in user unless marked @Public().
     AuthModule,

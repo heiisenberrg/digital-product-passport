@@ -9,16 +9,23 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/authenticated-user.js';
+import { CacheService } from '../cache/cache.service.js';
 import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
 import { type Dashboard, dashboardSchema } from './dashboard.schemas.js';
 import { DashboardService } from './dashboard.service.js';
+
+/** Scans reach the dashboard within 30 s; the organization's own changes at once. */
+const DASHBOARD_TTL_MS = 30_000;
 
 @ApiTags('Dashboard')
 @ApiBearerAuth()
 @ApiCookieAuth()
 @Controller('dashboard')
 export class DashboardController {
-  constructor(private readonly dashboard: DashboardService) {}
+  constructor(
+    private readonly dashboard: DashboardService,
+    private readonly cache: CacheService,
+  ) {}
 
   @Get()
   @Can.Anyone()
@@ -34,6 +41,12 @@ export class DashboardController {
   @ApiOkResponse({ standardSchema: dashboardSchema })
   @ApiErrorResponses(401)
   async summary(@CurrentUser() user: AuthUser): Promise<Dashboard> {
-    return this.dashboard.summary(user.organizationId);
+    const { organizationId } = user;
+    return this.cache.remember(
+      organizationId,
+      'dashboard:v1',
+      DASHBOARD_TTL_MS,
+      () => this.dashboard.summary(organizationId),
+    );
   }
 }

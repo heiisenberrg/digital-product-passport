@@ -92,7 +92,7 @@ cp apps/web/.env.example apps/web/.env.local
 corepack enable
 pnpm install                                # also generates the Prisma client
 
-docker compose up -d postgres               # only the database, on 127.0.0.1:5432
+docker compose up -d postgres redis         # the database (127.0.0.1:5432) and Redis (:6379)
 pnpm db:migrate                             # apply the migrations
 pnpm db:seed                                # reference data, the two people, the demo
 
@@ -102,6 +102,10 @@ pnpm dev:web                                # http://localhost:3000
 
 The web app forwards `/api/*` and `/q/*` to the API, so the browser only ever talks to
 `localhost:3000`.
+
+Redis is optional: with `REDIS_URL` empty in `apps/api/.env`, the API runs without a cache
+and counts rate limits in its own memory. If Redis stops while the API runs, pages come
+from the database until it is back; System status shows the cache as Down.
 
 The full stack and local development share the database (same Compose project), but not
 uploaded files: the stack keeps them in a Docker volume, `pnpm dev:api` in
@@ -137,6 +141,7 @@ message naming the variable.
 |---|---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `dpp`, `local-only-db-password`, `dpp` | The database's account and name |
 | `POSTGRES_PORT` | `5432` | The database's port on this machine (127.0.0.1 only) |
+| `REDIS_PORT` | `6379` | Redis's port on this machine (127.0.0.1 only) |
 | `WEB_PORT`, `API_PORT` | `3000`, `4000` | The ports of the web app and the API on this machine |
 | `APP_ORIGIN` | `http://localhost:3000` | The web app's address as the browser sees it. Writes are accepted only from it (CSRF); cookies are Secure when it is https |
 | `PUBLIC_BASE_URL` | `http://localhost:3000` | Where public passport pages live. QR codes and passport links start with it |
@@ -147,8 +152,9 @@ message naming the variable.
 
 **`apps/api/.env`** (the API on your machine): the same API settings, plus
 `DATABASE_URL` (e.g. `postgresql://dpp:local-only-db-password@localhost:5432/dpp`),
-`TRUST_PROXY` (`loopback`: whose `X-Forwarded-For` to believe) and `UPLOADS_DIR`
-(`uploads`, relative to `apps/api`).
+`TRUST_PROXY` (`loopback`: whose `X-Forwarded-For` to believe), `UPLOADS_DIR`
+(`uploads`, relative to `apps/api`) and `REDIS_URL` (`redis://localhost:6379`; empty: no
+cache, rate limits counted in memory). Inside Docker the API uses the stack's own Redis.
 
 **`apps/web/.env.local`**: `API_INTERNAL_URL`, where the web server reaches the API
 (`http://localhost:4000`; `http://api:4000` inside Docker).
@@ -160,7 +166,9 @@ message naming the variable.
   the web app's helpers.
 - **End to end** (`pnpm --filter api test:e2e`): every endpoint through HTTP against a real
   PostgreSQL. They use their own database, `<your database>_test`, created and migrated
-  automatically, so your data is never touched. Needs `docker compose up -d postgres`.
+  automatically, so your data is never touched. Needs `docker compose up -d postgres redis`:
+  the cache tests use database 15 of that Redis (or `REDIS_TEST_URL`); the others run
+  without Redis.
 
 ---
 
@@ -178,6 +186,7 @@ apps/
       tracking/         QR redirect /q/{uuid}, page-view beacon, user-agent and country
       analytics/        GET /analytics
       dashboard/        GET /dashboard
+      cache/            Redis: the cache, its invalidation, shared rate limits
       users/ organization/ catalog/ files/ health/
       common/ config/   errors (problem+json), validation, OpenAPI, dates, env schema
     test/               end-to-end tests
@@ -256,7 +265,11 @@ docker-compose.yml      the full stack, or only the database
   change. Administrators read it under Organization › Audit log, filtered by person, kind of
   change and days; the dashboard shows the latest five; each product's editor shows its
   audit trail and its whole History. Entries can't be changed or deleted, even in SQL
-- [ ] Redis caching
+- [x] Redis caching: the dashboard (30 s), analytics (60 s) and public passports (an hour)
+  are kept in Redis, and any change in the back office makes the organization's cached pages
+  stale at once, on every API instance. The sign-in and tracking limits are counted in Redis
+  too, so they hold across instances. Redis is optional: without it, or while it is down,
+  everything comes from the database and System status shows the cache as Off or Down
 - [ ] Drag-and-drop uploads
 - [ ] PDF export
 - [ ] Automated test suites and CI
@@ -265,8 +278,8 @@ docker-compose.yml      the full stack, or only the database
 
 ## Troubleshooting
 
-- **`port is already allocated` / address in use:** something else uses 3000, 4000 or 5432.
-  Set `WEB_PORT`, `API_PORT` or `POSTGRES_PORT` in `.env`; if you change `WEB_PORT`, set
+- **`port is already allocated` / address in use:** something else uses 3000, 4000, 5432
+  or 6379. Set `WEB_PORT`, `API_PORT`, `POSTGRES_PORT` or `REDIS_PORT` in `.env`; if you change `WEB_PORT`, set
   `APP_ORIGIN` and `PUBLIC_BASE_URL` to the new address too.
 - **`migrate` exits with an error:** read it with `docker compose logs migrate`. "Invalid seed
   configuration" means `SEED_ADMIN_PASSWORD` or `SEED_EDITOR_PASSWORD` is missing or shorter

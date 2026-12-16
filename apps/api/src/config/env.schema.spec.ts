@@ -27,4 +27,22 @@ describe('validateEnv', () => {
 
     expect(env.APP_ORIGIN).toBe('https://dpp.example.com');
   });
+
+  it('runs without Redis when REDIS_URL is unset or empty', () => {
+    expect(validateEnv(base).REDIS_URL).toBeUndefined();
+    expect(validateEnv({ ...base, REDIS_URL: '' }).REDIS_URL).toBeUndefined();
+  });
+
+  it('accepts a redis:// or rediss:// URL, and nothing else', () => {
+    expect(
+      validateEnv({ ...base, REDIS_URL: 'redis://localhost:6379' }).REDIS_URL,
+    ).toBe('redis://localhost:6379');
+    expect(
+      validateEnv({ ...base, REDIS_URL: 'rediss://cache.example.com:6380' })
+        .REDIS_URL,
+    ).toBe('rediss://cache.example.com:6380');
+    expect(() =>
+      validateEnv({ ...base, REDIS_URL: 'http://localhost:6379' }),
+    ).toThrow(/REDIS_URL/);
+  });
 });

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { z } from 'zod';
+import { CacheService } from '../cache/cache.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export const healthStatusSchema = z
@@ -16,13 +17,21 @@ export const healthStatusSchema = z
     database: z.enum(['up', 'down']),
     /** How long the database check (`SELECT 1`) took; null when it failed. */
     databaseLatencyMs: z.number().int().nonnegative().nullable(),
+    /**
+     * Redis, for the cache and the rate limits: "off" without REDIS_URL. The API
+     * works without it (reads come from the database), so "down" alone doesn't
+     * make it unhealthy.
+     */
+    cache: z.enum(['up', 'down', 'off']),
+    /** How long Redis took to answer PING; null unless it is up. */
+    cacheLatencyMs: z.number().int().nonnegative().nullable(),
   })
   .meta({ id: 'HealthStatus' });
 
 export type HealthStatus = z.infer<typeof healthStatusSchema>;
 
 /**
- * GET /health: is the API alive, and can it reach the database?
+ * GET /health: is the API alive, can it reach the database, and is the cache up?
  *
  * Docker (web waits for api to be healthy), hosting platforms and the web app's
  * System status page call this. They read the HTTP status code: 200 = healthy,
@@ -36,10 +45,18 @@ export type HealthStatus = z.infer<typeof healthStatusSchema>;
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Check that the API and its database are up' })
+  @ApiOperation({
+    summary: 'Check that the API and its database are up',
+    description:
+      'Also says whether the cache (Redis) answers. The cache is optional: ' +
+      'when it is down the API serves from the database, still 200.',
+  })
   @ApiOkResponse({
     description: 'API and database are up.',
     standardSchema: healthStatusSchema,
@@ -51,18 +68,36 @@ export class HealthController {
   async check(
     @Res({ passthrough: true }) response: Response,
   ): Promise<HealthStatus> {
+    const [database, cache] = await Promise.all([
+      this.database(),
+      this.cache.status(),
+    ]);
+    if (database.state === 'down') {
+      response.status(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return {
+      status: database.state === 'up' ? 'ok' : 'error',
+      database: database.state,
+      databaseLatencyMs: database.latencyMs,
+      cache: cache.state,
+      cacheLatencyMs: cache.latencyMs,
+    };
+  }
+
+  private async database(): Promise<{
+    state: 'up' | 'down';
+    latencyMs: number | null;
+  }> {
     const started = performance.now();
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       return {
-        status: 'ok',
-        database: 'up',
-        databaseLatencyMs: Math.round(performance.now() - started),
+        state: 'up',
+        latencyMs: Math.round(performance.now() - started),
       };
     } catch (error) {
       this.logger.warn(`Database health check failed: ${describeError(error)}`);
-      response.status(HttpStatus.SERVICE_UNAVAILABLE);
-      return { status: 'error', database: 'down', databaseLatencyMs: null };
+      return { state: 'down', latencyMs: null };
     }
   }
 }

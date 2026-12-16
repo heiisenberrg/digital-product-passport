@@ -4792,6 +4792,7 @@
     },
     "/health": {
       "get": {
+        "description": "Also says whether the cache (Redis) answers. The cache is optional: when it is down the API serves from the database, still 200.",
         "operationId": "Health_check",
         "parameters": [],
         "responses": {
@@ -8544,12 +8545,28 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "cache": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "off"
+            ]
+          },
+          "cacheLatencyMs": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         },
         "required": [
           "status",
           "database",
-          "databaseLatencyMs"
+          "databaseLatencyMs",
+          "cache",
+          "cacheLatencyMs"
         ],
         "additionalProperties": false
       }

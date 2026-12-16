@@ -9,6 +9,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/authenticated-user.js';
+import { CacheService } from '../cache/cache.service.js';
 import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
 import { ApiQueryParams } from '../common/openapi/api-query-params.decorator.js';
 import {
@@ -19,6 +20,9 @@ import {
 } from './analytics.schemas.js';
 import { AnalyticsService } from './analytics.service.js';
 
+/** Scans reach analytics within a minute; the organization's own changes at once. */
+const ANALYTICS_TTL_MS = 60_000;
+
 const DAYS = { '7': 7, '30': 30, '90': 90 } as const;
 
 @ApiTags('Analytics')
@@ -26,7 +30,10 @@ const DAYS = { '7': 7, '30': 30, '90': 90 } as const;
 @ApiCookieAuth()
 @Controller('analytics')
 export class AnalyticsController {
-  constructor(private readonly analytics: AnalyticsService) {}
+  constructor(
+    private readonly analytics: AnalyticsService,
+    private readonly cache: CacheService,
+  ) {}
 
   @Get()
   @Can.Anyone()
@@ -47,10 +54,17 @@ export class AnalyticsController {
     @CurrentUser() user: AuthUser,
     @Query({ schema: analyticsQuerySchema }) query: AnalyticsQuery,
   ): Promise<Analytics> {
-    return this.analytics.summary(
-      user.organizationId,
-      DAYS[query.days],
-      query.productId,
+    const { organizationId } = user;
+    return this.cache.remember(
+      organizationId,
+      `analytics:v1:${query.days}:${query.productId ?? 'all'}`,
+      ANALYTICS_TTL_MS,
+      () =>
+        this.analytics.summary(
+          organizationId,
+          DAYS[query.days],
+          query.productId,
+        ),
     );
   }
 }

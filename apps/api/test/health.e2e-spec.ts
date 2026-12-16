@@ -26,6 +26,9 @@ describe('GET /health (e2e)', () => {
           status: 'ok',
           database: 'up',
           databaseLatencyMs: expect.any(Number),
+          // The e2e suite runs without Redis (vitest.config.e2e.ts).
+          cache: 'off',
+          cacheLatencyMs: null,
         });
       });
   });

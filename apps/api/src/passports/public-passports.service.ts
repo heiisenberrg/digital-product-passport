@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CacheService } from '../cache/cache.service.js';
 import { dayIn, todayIn } from '../common/dates.js';
 import { GoneError, NotFoundError } from '../common/errors/domain-errors.js';
 import type { Env } from '../config/env.schema.js';
@@ -32,6 +33,26 @@ type PassportRow = Prisma.PassportGetPayload<{
   select: typeof PASSPORT_FIELDS;
 }>;
 
+/** A public passport is kept in the cache for an hour at most. */
+const PASSPORT_TTL_MS = 60 * 60_000;
+/** Change the version when the cached shape changes, so a deploy never reads old entries. */
+const PASSPORT_CACHE = 'passport:v1';
+
+/**
+ * A public passport as cached: the live version or the withdrawn notice, with
+ * what decides whether it is still current: its organization's revision when
+ * it was read, and the day it was read on (expiry labels depend on today).
+ */
+type PassportEntry = {
+  organizationId: string;
+  revision: string;
+  timeZone: string;
+  day: string;
+} & (
+  | { withdrawn: false; passport: PublicPassport }
+  | { withdrawn: true; passport: WithdrawnPassport }
+);
+
 /** Where the public page gets one of its files. */
 export function publicFileUrl(publicId: string, fileId: string): string {
   return `/passport/${publicId}/files/${fileId}`;
@@ -47,6 +68,7 @@ export class PublicPassportsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
     config: ConfigService<Env, true>,
   ) {
     this.publicBaseUrl = config.get('PUBLIC_BASE_URL', { infer: true });
@@ -57,25 +79,71 @@ export class PublicPassportsService {
    * when it was published. 404 for an unknown id, 410 once withdrawn.
    */
   async view(publicId: string): Promise<PublicPassport> {
+    const entry = await this.entry(publicId);
+    if (entry.withdrawn) {
+      throw new GoneError('This passport was withdrawn.', {
+        passport: entry.passport,
+      });
+    }
+    return entry.passport;
+  }
+
+  /**
+   * From the cache while its organization has changed nothing (publishing,
+   * unpublishing, deleting and restoring are changes) on the same day, for an
+   * hour at most; otherwise read and kept. Unknown ids aren't cached.
+   */
+  private async entry(publicId: string): Promise<PassportEntry> {
+    const key = `${PASSPORT_CACHE}:${publicId}`;
+    const cached = await this.cache.get<PassportEntry>(key);
+    // Read before the database when the organization is known, so a change
+    // committed meanwhile can't be hidden behind this read.
+    let revision: string | undefined;
+    if (cached) {
+      revision = await this.cache.revision(cached.organizationId);
+      if (
+        cached.revision === revision &&
+        cached.day === todayIn(cached.timeZone)
+      ) {
+        return cached;
+      }
+    }
+    const entry = await this.read(publicId, revision);
+    await this.cache.set(key, entry, PASSPORT_TTL_MS);
+    return entry;
+  }
+
+  private async read(
+    publicId: string,
+    knownRevision: string | undefined,
+  ): Promise<PassportEntry> {
     const { row, version } = await this.find(publicId);
     const snapshot = readSnapshot(version.snapshot);
     const timeZone = row.organization.timezone;
     const fileUrl = (fileId: string) => publicFileUrl(publicId, fileId);
+    const current = {
+      organizationId: row.organizationId,
+      revision:
+        knownRevision ?? (await this.cache.revision(row.organizationId)),
+      timeZone,
+      day: todayIn(timeZone),
+    };
 
     if (row.status === 'WITHDRAWN') {
-      const withdrawn: WithdrawnPassport = {
-        publicId,
-        withdrawnOn: dayIn(timeZone, row.withdrawnAt ?? new Date()),
-        organization: toPassportOrganization(snapshot.organization, fileUrl),
+      return {
+        ...current,
+        withdrawn: true,
+        passport: {
+          publicId,
+          withdrawnOn: dayIn(timeZone, row.withdrawnAt ?? new Date()),
+          organization: toPassportOrganization(snapshot.organization, fileUrl),
+        },
       };
-      throw new GoneError('This passport was withdrawn.', {
-        passport: withdrawn,
-      });
     }
 
     const brief = toPassportBrief(row, this.publicBaseUrl);
     if (!brief) throw new NotFoundError('Passport');
-    return toPassportView(snapshot, {
+    const passport = toPassportView(snapshot, {
       preview: false,
       passport: {
         ...brief,
@@ -87,8 +155,9 @@ export class PublicPassportsService {
         },
       },
       fileUrl,
-      today: todayIn(timeZone),
+      today: current.day,
     });
+    return { ...current, withdrawn: false, passport };
   }
 
   /**

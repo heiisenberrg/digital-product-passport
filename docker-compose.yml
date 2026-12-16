@@ -2,7 +2,7 @@ name: dpp
 
 # One file, two ways to run it (README "Quick start" and "Local development"):
 #   docker compose up --build        the whole stack: database, migrations + seed, API, web app
-#   docker compose up -d postgres    only the database, for `pnpm dev:api` / `pnpm dev:web`
+#   docker compose up -d postgres redis   the database and the cache, for `pnpm dev:api` / `pnpm dev:web`
 # Settings come from the root .env (copy .env.example).
 
 # The API's settings, shared by the server and the one-off migrate service.
@@ -37,6 +37,31 @@ services:
       timeout: 3s
       retries: 10
 
+  # The cache (public passports, the dashboard, analytics) and the rate limits'
+  # counters. Optional for the API, which serves from the database while it is
+  # down. Nothing in it needs keeping, so nothing is written to disk; when full,
+  # it evicts only entries with an expiry, never the organizations' revisions.
+  redis:
+    image: redis:8-alpine
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - volatile-lru
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   # Runs once, then exits: applies the committed migrations, then the idempotent
   # seed (reference data, the two seeded people, and the demo on a fresh database).
   # The API starts only after it succeeds.
@@ -67,7 +92,9 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
       target: runtime
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      REDIS_URL: redis://redis:6379
     ports:
       # Swagger UI at http://localhost:4000/docs. Reachable from this machine only.
       - "127.0.0.1:${API_PORT:-4000}:4000"
@@ -76,6 +103,9 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      # Started first, but not waited for: the API runs without it.
+      redis:
+        condition: service_started
     healthcheck:
       test:
         - CMD

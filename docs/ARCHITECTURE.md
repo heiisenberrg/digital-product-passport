@@ -16,6 +16,7 @@ flowchart LR
     api["api<br/>NestJS 12 :4000<br/>REST, Swagger at /docs"]
     migrate["migrate<br/>runs once:<br/>migrations + seed"]
     db[("PostgreSQL 17")]
+    redis[("Redis 8<br/>cache, rate limits<br/>(optional)")]
     files[("uploads volume<br/>pictures, PDFs")]
   end
   browser -->|"same origin"| web
@@ -24,6 +25,7 @@ flowchart LR
   web -->|"server-side: GET /passport/{uuid}"| api
   api --> db
   api --> files
+  api -.-> redis
   migrate --> db
   migrate --> files
 ```
@@ -35,7 +37,8 @@ flowchart LR
 - **The API is a modular monolith**: one NestJS process, one module per area: `auth`,
   `users`, `organization`, `catalog` (countries, categories), `products` (with materials,
   sustainability, images, certifications, documents), `files`, `passports` (publishing,
-  public passports, QR codes), `tracking`, `analytics`, `dashboard`, `health`.
+  public passports, QR codes), `tracking`, `analytics`, `dashboard`, `health`, `cache`
+  (Redis).
 - **The web app** renders the public passport on the server (no sign-in, cacheable shell);
   the back office is client-rendered with TanStack Query over a client generated from the
   API's OpenAPI document.
@@ -74,6 +77,11 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **The request id and IP reach services through `AsyncLocalStorage`**, set by a global interceptor | Services keep plain signatures; an entry carries the same request id as the server log and the error a person quotes | An implicit context: outside a request (the seed, a script) both are null |
 | **Changes stored as the words people read** (`{field, before, after}`, "62% · Italy · recyclable", "14 Sep 2026") | An entry reads as it did when written, even after a category is renamed or a product deleted; nothing to join or re-derive | Wording is frozen per entry: rephrasing a label later leaves older entries as they were |
 | **Append-only, in the database**: a trigger refuses `UPDATE` and `DELETE` on `audit_logs` | Not even the application, or someone with its SQL access, can rewrite history | A wrong entry is corrected by a later one; purging old entries needs the trigger lifted on purpose |
+| **Cache-aside in Redis, invalidated by a revision per organization**: the dashboard (30 s), analytics (60 s) and public passports (1 h) are cached; any successful write by a signed-in person replaces the organization's revision, which every cached entry checks | One write makes everything the organization's pages show stale, on every API instance, with no list of keys to find and delete; a passport stays cached across views until its organization changes something or the day changes | Any write drops all of the organization's cached pages, even unrelated ones; a change made outside the API (a SQL fix) shows only when the entry expires |
+| **Redis is optional and fails fast**: without `REDIS_URL` nothing is cached; while Redis is down, a call skips it when the client knows it is offline and otherwise gives up after 300 ms, and the page comes from the database | The cache can make the app faster but never take it down; `/health` reports the cache yet answers 503 only for the database | While Redis is down, every request reads the database and each API instance counts its own rate limits |
+| **Rate limits counted in Redis** (a `@nestjs/throttler` storage: one Lua script, a fixed window with blocking) | API instances share one count, so 5 sign-in attempts a minute means 5, not 5 per instance; the script makes the count and the block one atomic step | When Redis fails, each instance counts in memory until it is back |
+| **`@nestjs/cache-manager` with Keyv's Redis store**, one node-redis client shared with the throttler, no in-memory layer in front | The first-party package; a memory layer would keep entries another instance has already made stale | `@nestjs/resilience` isn't used: command timeouts and the offline check already fail fast, and a breaker would add little in front of one client |
+| **A cached passport keeps its "Verified" result** | The hash is checked when the entry is built, not on every view | A snapshot altered in SQL still shows as verified for up to an hour, or until the organization's next change. On a passport's first read its organization is known only after the database read, so the revision is read after it: a change committed in that instant can stay unseen for up to an hour |
 | **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
 
 ## 3. Database design
@@ -173,11 +181,13 @@ erDiagram
 ## 5. Scalability considerations
 
 - **Stateless API**: sessions live in the database and cookies, so API instances scale
-  horizontally behind a load balancer. The rate-limit counters (in memory today) and caches
-  move to Redis for that.
+  horizontally behind a load balancer. Rate-limit counters and caches already live in Redis,
+  shared by every instance, and invalidation by revision needs no message between them.
+  Redis itself can be a managed service; nothing in it is lost for good if it restarts.
 - **Reads dominate**: the public passport is one indexed lookup of an immutable snapshot, which
-  caches well (CDN or Redis, invalidated on publish). Analytics and dashboard queries are
-  index-backed aggregates and can move to a read replica.
+  is cached in Redis for an hour, invalidated by any change in its organization; a CDN in
+  front is the next step. Analytics and dashboard queries are index-backed aggregates,
+  cached for a minute or less, and can move to a read replica.
 - **Scan volume**: `scan_events` grows with traffic. Next steps, in order: monthly partitions on
   `occurred_at`, daily roll-up tables for analytics, then queue-based ingestion so a burst of
   scans never slows the redirect.
@@ -186,8 +196,8 @@ erDiagram
 
 ## 6. Possible future improvements
 
-- The planned bonus phases still to come: Redis caching; drag-and-drop uploads;
-  PDF export; full automated suites with CI.
+- The planned bonus phases still to come: drag-and-drop uploads; PDF export; full automated
+  suites with CI.
 - A real GeoIP database instead of the mock; IP truncation and a retention period for scans.
 - The EU ESPR data model and GS1 Digital Link URIs in the QR codes.
 - The public page in the visitor's language.

@@ -49,6 +49,15 @@ export const envSchema = z
      * Created at startup. In production it is a mounted volume.
      */
     UPLOADS_DIR: z.string().min(1).default('uploads'),
+    /**
+     * Redis, for the cache and the rate limits, e.g. "redis://localhost:6379".
+     * Optional: without it nothing is cached and limits are counted in memory.
+     * An empty value counts as unset.
+     */
+    REDIS_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.url({ protocol: /^rediss?$/ }).optional(),
+    ),
     /** How much the API logs. "silent" turns logging off (the tests use it). */
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

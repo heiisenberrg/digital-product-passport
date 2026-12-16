@@ -23,6 +23,9 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl(databaseUrl),
       // Uploads go to a scratch folder, never into apps/api/uploads.
       UPLOADS_DIR: join(tmpdir(), 'dpp-e2e-uploads'),
+      // No cache: the tests change data behind the API's back (fixtures), and
+      // must read it at once. cache.e2e-spec.ts boots its own app on Redis.
+      REDIS_URL: '',
     },
     // One file at a time: the files share the database, and the refresh-token contract
     // suite runs on a clock set in 2023. Another file's real-time sign-in would delete
