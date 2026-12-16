@@ -20,7 +20,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { DropZone } from '@/components/upload/DropZone';
 import { useUploadQueue } from '@/components/upload/useUploadQueue';
 import { fileSrc } from '@/features/products/api';
-import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
 import { fileError, IMAGE_RULE, refusalOf } from '@/lib/files/file-rules';
@@ -117,6 +117,7 @@ export function OrganizationView() {
  */
 function ProfileForm({ organization }: { organization: Organization }) {
   const t = useMessages();
+  const locale = useLocale();
   const words = t.admin.organization;
   const fmt = useFormats();
   const toast = useToast();
@@ -184,7 +185,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
     const [file, ...others] = files;
     if (!file) return;
     const reasons = others.map((other) => words.oneLogo(other.name));
-    const reason = fileError(file, IMAGE_RULE);
+    const reason = fileError(file, IMAGE_RULE, locale);
     if (reason) reasons.unshift(reason);
     setLogoError(reasons);
     if (reason) return;
@@ -193,7 +194,10 @@ function ProfileForm({ organization }: { organization: Organization }) {
     );
     const [failed] = result.failed;
     if (failed) {
-      setLogoError([...reasons, refusalOf(file, IMAGE_RULE, failed.error)]);
+      setLogoError([
+        ...reasons,
+        refusalOf(file, IMAGE_RULE, failed.error, locale),
+      ]);
     } else if (result.uploaded.length > 0) {
       toast.success(words.logoSaved);
       setAnnouncement(words.logoSaved);

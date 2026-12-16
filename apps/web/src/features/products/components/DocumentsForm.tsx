@@ -17,7 +17,7 @@ import { describedBy, FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
 import { DropZone } from '@/components/upload/DropZone';
 import { useUploadQueue } from '@/components/upload/useUploadQueue';
-import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import { fileError, PDF_RULE, refusalOf } from '@/lib/files/file-rules';
 import {
   DOCUMENT_KINDS,
@@ -91,6 +91,7 @@ function DocumentsForm({
 }) {
   const toast = useToast();
   const t = useMessages();
+  const locale = useLocale();
   const words = t.editor.documents;
   const fmt = useFormats();
   const upload = useUploadDocument(product.id);
@@ -133,7 +134,7 @@ function DocumentsForm({
     const [file, ...others] = files;
     if (!file) return;
     const reasons = others.map((other) => words.oneEach(other.name));
-    const reason = fileError(file, PDF_RULE);
+    const reason = fileError(file, PDF_RULE, locale);
     if (reason) reasons.unshift(reason);
     setRejected((now) => ({ ...now, [kind]: reasons }));
     if (reason) return;
@@ -149,7 +150,7 @@ function DocumentsForm({
     if (failed) {
       setRejected((now) => ({
         ...now,
-        [kind]: [...reasons, refusalOf(file, PDF_RULE, failed.error)],
+        [kind]: [...reasons, refusalOf(file, PDF_RULE, failed.error, locale)],
       }));
     } else if (saved) {
       const message = replacing

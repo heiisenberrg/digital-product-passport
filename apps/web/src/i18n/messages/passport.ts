@@ -289,7 +289,7 @@ export const it: typeof en = {
       'Un passaporto viene ritirato quando il suo prodotto viene eliminato o non è più pubblicato.',
     whenActive: 'Un passaporto è attivo finché il suo prodotto è pubblicato.',
     productDeleted: (day) => `Prodotto eliminato il ${day}`,
-    unpublishedOn: (day) => `Pubblicazione annullata il ${day}`,
+    unpublishedOn: (day) => `Ritirato il ${day}`,
     lastPublished: 'Ultima pubblicazione',
     actions: 'Azioni',
     showQr: (product) => `Mostra il codice QR di ${product}`,
@@ -305,7 +305,7 @@ export const it: typeof en = {
     downloadPng: 'Scarica PNG',
     downloadSvg: 'Scarica SVG',
     exportPdf: 'Esporta PDF',
-    unpublish: 'Annulla pubblicazione',
+    unpublish: 'Ritira il passaporto',
     loading: 'Caricamento dei passaporti',
   },
 };

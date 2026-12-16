@@ -13,7 +13,7 @@ import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { CopyButton } from '@/components/feedback/CopyButton';
 import { useToast } from '@/components/feedback/Toaster';
-import { useMessages } from '@/i18n/I18nProvider';
+import { useLocale, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import {
   type PassportBrief,
@@ -54,6 +54,7 @@ export function PublishDialog({
   onShowQr,
 }: PublishDialogProps) {
   const t = useMessages();
+  const locale = useLocale();
   const words = t.publishing.publishDialog;
   const toast = useToast();
   const publish = usePublish(product.id);
@@ -201,7 +202,7 @@ export function PublishDialog({
         onClose={onClose}
         title={
           readiness && !readiness.ready
-            ? thingsNeeded(readiness.missing)
+            ? thingsNeeded(readiness.missing, locale)
             : words.checking
         }
         maxWidth={600}
@@ -229,7 +230,7 @@ export function PublishDialog({
                 gap: 2,
               }}
             >
-              {blockedItems(readiness).map((item) => (
+              {blockedItems(readiness, locale).map((item) => (
                 <li key={item.label}>
                   <Box
                     component={NextLink}
@@ -265,7 +266,7 @@ export function PublishDialog({
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {sectionLabel(item.section)} →
+                      {sectionLabel(item.section, locale)} →
                     </Box>
                   </Box>
                 </li>

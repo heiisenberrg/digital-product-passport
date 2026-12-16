@@ -11,7 +11,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { type ReactNode, useState } from 'react';
 import { useOrganization } from '@/features/organization/api';
 import { PassportView } from '@/features/passports/components/PassportView';
-import { useMessages } from '@/i18n/I18nProvider';
+import { useLocale, useMessages } from '@/i18n/I18nProvider';
 import { withoutScheme } from '@/lib/format/url';
 import { type Product, usePassportPreview } from '../api';
 
@@ -23,6 +23,7 @@ type Width = 'desktop' | 'mobile';
  */
 export function PreviewSection({ product }: { product: Product }) {
   const t = useMessages();
+  const locale = useLocale();
   const words = t.publishing.preview;
   const preview = usePassportPreview(product);
   const [width, setWidth] = useState<Width>('desktop');
@@ -86,7 +87,7 @@ export function PreviewSection({ product }: { product: Product }) {
           }
         >
           {preview.data ? (
-            <PassportView passport={preview.data} />
+            <PassportView passport={preview.data} locale={locale} />
           ) : preview.isError ? (
             <Alert
               severity="error"

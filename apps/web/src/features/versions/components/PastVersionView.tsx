@@ -18,7 +18,7 @@ import {
   LoadError,
   ProductNotFound,
 } from '@/features/products/components/ProductEditor';
-import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
 import { type PassportVersion, useVersion } from '../api';
@@ -43,6 +43,7 @@ export function PastVersionView() {
 
 function Loaded({ product, version }: { product: Product; version: number }) {
   const t = useMessages();
+  const locale = useLocale();
   const fmt = useFormats();
   const shown = useVersion(product, version);
 
@@ -105,7 +106,7 @@ function Loaded({ product, version }: { product: Product; version: number }) {
           overflow: 'hidden',
         }}
       >
-        <PassportView passport={shown.data.passport} />
+        <PassportView passport={shown.data.passport} locale={locale} />
       </Box>
     </Stack>
   );

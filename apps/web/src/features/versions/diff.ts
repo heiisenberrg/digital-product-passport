@@ -74,6 +74,8 @@ export const SECTION_ORDER: readonly SectionKey[] = [
 /** The labels' words and the values' formats, in one language. */
 interface Wording {
   w: Messages['publishing']['changes'];
+  /** The document slots' names, shared with the product list. */
+  documentNames: Messages['catalogue']['documentNames'];
   fmt: Formats;
 }
 
@@ -85,6 +87,7 @@ export function diffPassports(
 ): PassportDiff {
   const wording: Wording = {
     w: messagesFor(locale).publishing.changes,
+    documentNames: messagesFor(locale).catalogue.documentNames,
     fmt: formatsFor(locale),
   };
   return {
@@ -281,7 +284,7 @@ function certifications(
 function documents(
   before: PublicPassport,
   after: PublicPassport,
-  { w, fmt }: Wording,
+  { w, documentNames, fmt }: Wording,
 ) {
   type Document = PublicPassport['documents'][number];
   const file = (document: Document) =>
@@ -290,7 +293,7 @@ function documents(
     before.documents,
     after.documents,
     (document) => document.kind,
-    (document) => w.documentKinds[document.kind],
+    (document) => documentNames[document.kind],
     file,
     (a, b) =>
       [

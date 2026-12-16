@@ -15,7 +15,7 @@ import { FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
 import { DropZone } from '@/components/upload/DropZone';
 import { useUploadQueue } from '@/components/upload/useUploadQueue';
-import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import { fileError, IMAGE_RULE, refusalOf } from '@/lib/files/file-rules';
 import {
   fileSrc,
@@ -94,6 +94,7 @@ function ImagesForm({
 }) {
   const toast = useToast();
   const t = useMessages();
+  const locale = useLocale();
   const words = t.editor.images;
   const fmt = useFormats();
   const upload = useUploadImage(product.id);
@@ -148,7 +149,7 @@ function ImagesForm({
     if (files.length === 0) return;
     const reasons: string[] = [];
     let accepted = files.filter((file) => {
-      const error = fileError(file, IMAGE_RULE);
+      const error = fileError(file, IMAGE_RULE, locale);
       if (error) reasons.push(error);
       return !error;
     });
@@ -169,7 +170,7 @@ function ImagesForm({
       upload.mutateAsync({ file, kind, progress }),
     );
     for (const { file, error } of result.failed) {
-      reasons.push(refusalOf(file, IMAGE_RULE, error));
+      reasons.push(refusalOf(file, IMAGE_RULE, error, locale));
     }
     show();
     const added = result.uploaded.length;

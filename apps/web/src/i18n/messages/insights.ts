@@ -560,8 +560,7 @@ export const it: typeof en = {
       DOCUMENT_UPDATED: ({ name }) => `Documento aggiornato: ${name}`,
       DOCUMENT_REMOVED: ({ name }) => `Documento rimosso: ${name}`,
       PASSPORT_PUBLISHED: ({ version }) => `Passaporto v${version} pubblicato`,
-      PASSPORT_UNPUBLISHED: ({ version }) =>
-        `Pubblicazione annullata: passaporto v${version}`,
+      PASSPORT_UNPUBLISHED: ({ version }) => `Passaporto v${version} ritirato`,
       USER_CREATED: ({ entity, role }) =>
         role
           ? `Utente creato: ${entity} · ${role}`
@@ -618,7 +617,7 @@ export const it: typeof en = {
       PASSPORT_PUBLISHED: ({ version }) =>
         `ha pubblicato il passaporto v${version}`,
       PASSPORT_UNPUBLISHED: ({ version }) =>
-        `ha annullato la pubblicazione del passaporto v${version}`,
+        `ha ritirato il passaporto v${version}`,
       USER_CREATED: ({ entity, role }) =>
         role
           ? `ha creato l’utente ${entity} · ${role}`
@@ -660,7 +659,7 @@ export const it: typeof en = {
       DOCUMENT_UPDATED: 'ha aggiornato un documento di',
       DOCUMENT_REMOVED: 'ha rimosso un documento da',
       PASSPORT_PUBLISHED: 'ha pubblicato',
-      PASSPORT_UNPUBLISHED: 'ha annullato la pubblicazione di',
+      PASSPORT_UNPUBLISHED: 'ha ritirato il passaporto di',
       USER_CREATED: 'ha aggiunto',
       USER_UPDATED: 'ha aggiornato l’account di',
       PASSWORD_CHANGED: 'ha cambiato la propria password',

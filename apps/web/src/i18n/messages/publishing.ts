@@ -221,12 +221,6 @@ export const en = {
     certificate: 'Certificate',
     title: 'Title',
     file: 'File',
-    /** The document kinds, as DOCUMENT_NAMES in products/api.ts names them. */
-    documentKinds: {
-      user_manual: 'User manual',
-      warranty: 'Warranty',
-      technical_datasheet: 'Technical datasheet',
-    },
     website: 'Website',
     brandColour: 'Brand colour',
     logo: 'Logo',
@@ -442,11 +436,6 @@ export const it: typeof en = {
     certificate: 'Certificato',
     title: 'Titolo',
     file: 'File',
-    documentKinds: {
-      user_manual: 'Manuale d’uso',
-      warranty: 'Garanzia',
-      technical_datasheet: 'Scheda tecnica',
-    },
     website: 'Sito web',
     brandColour: 'Colore del brand',
     logo: 'Logo',

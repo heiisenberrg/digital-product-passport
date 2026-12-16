@@ -7,7 +7,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { type ReactNode, useId } from 'react';
-import { useMessages } from '@/i18n/I18nProvider';
+import { useLocale, useMessages } from '@/i18n/I18nProvider';
 import type { PublishReadiness } from '../api';
 import { optionalRows, requiredRows } from '../readiness';
 import { sectionHref } from '../sections';
@@ -25,6 +25,7 @@ export function ReadyToPublishCard({
   readiness: PublishReadiness | undefined;
 }) {
   const t = useMessages();
+  const locale = useLocale();
   const words = t.publishing.readyCard;
   const titleId = useId();
   return (
@@ -71,7 +72,7 @@ export function ReadyToPublishCard({
       {readiness ? (
         <>
           <RowList>
-            {requiredRows(readiness).map((row) => (
+            {requiredRows(readiness, locale).map((row) => (
               <Row
                 key={row.label}
                 href={sectionHref(productId, row.section)}
@@ -112,7 +113,7 @@ export function ReadyToPublishCard({
             {words.optional}
           </Typography>
           <RowList>
-            {optionalRows(readiness).map((row) => (
+            {optionalRows(readiness, locale).map((row) => (
               <Row
                 key={row.label}
                 href={sectionHref(productId, row.section)}

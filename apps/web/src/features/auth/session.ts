@@ -9,11 +9,6 @@ export type UserRole = CurrentUser['role'];
 
 export const currentUserKey = ['auth', 'me'] as const;
 
-export const ROLE_LABEL: Record<UserRole, string> = {
-  ADMIN: 'Administrator',
-  EDITOR: 'Editor',
-};
-
 /** "Elena Rossi" → "ER". */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);

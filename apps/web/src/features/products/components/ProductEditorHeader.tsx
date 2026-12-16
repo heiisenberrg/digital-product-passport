@@ -144,7 +144,7 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
                 title={words.createFirst}
                 sx={{ ...TAB, color: 'text.disabled', cursor: 'not-allowed' }}
               >
-                {words.tabs[section.key]}
+                {t.catalogue.sections[section.key]}
               </Box>
             );
           }
@@ -169,7 +169,7 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
                 borderBottomColor: current ? 'text.primary' : 'transparent',
               }}
             >
-              {words.tabs[section.key]}
+              {t.catalogue.sections[section.key]}
             </Box>
           );
         })}
@@ -237,7 +237,8 @@ function EditorActions({
   const closeMore = () =>
     setMore((current) => current && { ...current, open: false });
   const [historyOpen, setHistoryOpen] = useState(false);
-  const words = useMessages().editor.header;
+  const t = useMessages();
+  const words = t.editor.header;
 
   return (
     <Box
@@ -258,7 +259,7 @@ function EditorActions({
           }}
         >
           <ErrorOutlineOutlined aria-hidden sx={{ fontSize: 16 }} />
-          {words.thingsNeeded(readiness.missing)}
+          {t.catalogue.readiness.thingsNeeded(readiness.missing)}
         </Link>
       )}
       {product.passport && (

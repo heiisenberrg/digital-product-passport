@@ -22,7 +22,7 @@ import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { DropZone } from '@/components/upload/DropZone';
-import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { fileError, isCancelled, PDF_RULE } from '@/lib/files/file-rules';
 import {
@@ -64,6 +64,7 @@ export function CertificationDialog({
 }: CertificationDialogProps) {
   const toast = useToast();
   const t = useMessages();
+  const locale = useLocale();
   const words = t.editor.certifications;
   const fmt = useFormats();
   const save = useSaveCertification(productId);
@@ -137,7 +138,8 @@ export function CertificationDialog({
     if (!chosen) return;
     setServerErrors((current) => without(current, 'file'));
     const reason =
-      fileError(chosen, PDF_RULE) ?? (others.length > 0 ? words.onePdf : null);
+      fileError(chosen, PDF_RULE, locale) ??
+      (others.length > 0 ? words.onePdf : null);
     setRefused(reason ? { file: chosen, reason } : null);
     if (!reason) setFile(chosen);
   };

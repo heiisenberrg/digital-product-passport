@@ -37,18 +37,6 @@ export const en = {
     sections: 'Editor sections',
     createFirst: 'Create the product first',
     createFirstToUnlock: 'Create the product first to unlock the other tabs.',
-    /** The tabs, by section key (sections.ts). */
-    tabs: {
-      general: 'General information',
-      materials: 'Materials',
-      sustainability: 'Sustainability',
-      certifications: 'Certifications',
-      documents: 'Documents',
-      images: 'Images',
-      preview: 'Preview',
-    },
-    thingsNeeded: (count: number) =>
-      `${count} ${count === 1 ? 'thing' : 'things'} needed to publish`,
     versionHistory: 'Version history',
     exportPdf: 'Export PDF',
     openPassport: 'Open passport',
@@ -357,19 +345,6 @@ export const it: typeof en = {
     createFirst: 'Crea prima il prodotto',
     createFirstToUnlock:
       'Crea prima il prodotto per sbloccare le altre schede.',
-    tabs: {
-      general: 'Informazioni generali',
-      materials: 'Materiali',
-      sustainability: 'Sostenibilità',
-      certifications: 'Certificazioni',
-      documents: 'Documenti',
-      images: 'Immagini',
-      preview: 'Anteprima',
-    },
-    thingsNeeded: (count) =>
-      count === 1
-        ? 'Manca 1 elemento per pubblicare'
-        : `Mancano ${count} elementi per pubblicare`,
     versionHistory: 'Cronologia versioni',
     exportPdf: 'Esporta PDF',
     openPassport: 'Apri passaporto',
