@@ -14,6 +14,7 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { CountUp } from '@/components/motion/CountUp';
+import { useFirstVisit } from '@/components/motion/useFirstVisit';
 import { RecentActivity } from '@/features/audit/components/RecentActivity';
 import { useCurrentUser } from '@/features/auth/session';
 import { BarList } from '@/features/analytics/components/BarList';
@@ -54,6 +55,9 @@ export function DashboardView() {
   const words = t.insights.dashboard;
   const data = dashboard.data;
   const firstRun = data?.products.total === 0;
+  // The figures count up and the bars grow on the first visit, once the data
+  // is there; coming back from another page, they are simply there.
+  const animate = useFirstVisit('dashboard', Boolean(data));
 
   return (
     <Stack sx={{ gap: 6 }}>
@@ -101,10 +105,14 @@ export function DashboardView() {
         </>
       ) : (
         <>
-          <Figures data={data} />
+          <Figures data={data} animate={animate} />
           <Box sx={ROW}>
-            <WeekChart week={data.week} today={data.views.today} />
-            <MostViewed products={data.topProducts} />
+            <WeekChart
+              week={data.week}
+              today={data.views.today}
+              animate={animate}
+            />
+            <MostViewed products={data.topProducts} animate={animate} />
           </Box>
           <Box sx={ROW}>
             {isAdmin && <RecentActivity />}
@@ -125,7 +133,7 @@ function Strong({ children }: { children: string }) {
   );
 }
 
-function Figures({ data }: { data: Dashboard }) {
+function Figures({ data, animate }: { data: Dashboard; animate: boolean }) {
   const { products, passports, views } = data;
   const t = useMessages();
   const words = t.insights.dashboard;
@@ -136,7 +144,7 @@ function Figures({ data }: { data: Dashboard }) {
       <StatCard
         label={words.totalProducts}
         icon={Inventory2Outlined}
-        value={<CountUp value={products.total} />}
+        value={<CountUp value={products.total} animate={animate} />}
         note={
           products.addedThisMonth > 0 ? (
             <>
@@ -151,7 +159,7 @@ function Figures({ data }: { data: Dashboard }) {
       <StatCard
         label={words.publishedPassports}
         icon={BadgeOutlined}
-        value={<CountUp value={passports.live} />}
+        value={<CountUp value={passports.live} animate={animate} />}
         note={
           passports.live > 0
             ? words.catalogueLive(liveShare(passports.live, products.total))
@@ -161,7 +169,7 @@ function Figures({ data }: { data: Dashboard }) {
       <StatCard
         label={words.qrCodes}
         icon={QrCode2Outlined}
-        value={<CountUp value={passports.created} />}
+        value={<CountUp value={passports.created} animate={animate} />}
         note={
           passports.created === 0
             ? words.createdOnPublish
@@ -173,7 +181,7 @@ function Figures({ data }: { data: Dashboard }) {
       <StatCard
         label={words.totalViews}
         icon={VisibilityOutlined}
-        value={<CountUp value={views.total} />}
+        value={<CountUp value={views.total} animate={animate} />}
         note={
           views.total === 0 ? (
             t.insights.noScansYet
@@ -219,7 +227,13 @@ function FirstRunFigures() {
 }
 
 /** Views ever, the leader's bar in the accent colour and the rest relative to it. */
-function MostViewed({ products }: { products: Dashboard['topProducts'] }) {
+function MostViewed({
+  products,
+  animate,
+}: {
+  products: Dashboard['topProducts'];
+  animate: boolean;
+}) {
   const titleId = useId();
   const t = useMessages();
   const fmt = useFormats();
@@ -252,7 +266,7 @@ function MostViewed({ products }: { products: Dashboard['topProducts'] }) {
       ) : (
         <BarList
           ranked
-          grow
+          grow={animate}
           rows={products.map((product, index) => ({
             key: product.id,
             label: `${index + 1} · ${product.name}`,

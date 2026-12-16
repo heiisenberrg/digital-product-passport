@@ -1,7 +1,7 @@
 'use client';
 
 import Box from '@mui/material/Box';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatsFor } from '@/i18n/format';
 import { useLocale } from '@/i18n/I18nProvider';
 import type { Locale } from '@/i18n/locale';
@@ -25,12 +25,15 @@ import { useInView } from './useInView';
 export function CountUp({
   value,
   locale,
+  animate = true,
   maximumFractionDigits = 2,
   durationMs = DURATION.count,
 }: {
   value: number;
   /** The language to write the number in; the switch's when left out. */
   locale?: Locale;
+  /** False shows the number straight away: a page the user came back to. */
+  animate?: boolean;
   /** The most decimals counted in; never more than the final number has. */
   maximumFractionDigits?: number;
   durationMs?: number;
@@ -39,21 +42,28 @@ export function CountUp({
   const formatNumber = formatsFor(locale ?? chosen).number;
   const [ref, inView] = useInView<HTMLSpanElement>();
   // From 0 to 1 over the count; at 1 the stand-in is gone.
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(animate ? 0 : 1);
+  // Counted once, for good. Next hides a page you leave and shows it again
+  // with its state, re-running its effects: a ref is kept through that, so
+  // the effect knows not to count again.
+  const counted = useRef(false);
 
   useEffect(() => {
-    if (!inView || !canCount()) return;
+    if (counted.current || !animate || !inView || !canCount()) return;
     let start: number | undefined;
     let frame = requestAnimationFrame(function step(now) {
       start ??= now;
       const next = Math.min(1, (now - start) / durationMs);
       setProgress(next);
       if (next < 1) frame = requestAnimationFrame(step);
+      else counted.current = true;
     });
     return () => cancelAnimationFrame(frame);
-  }, [inView, durationMs]);
+  }, [animate, inView, durationMs]);
 
-  const counting = progress < 1;
+  // No longer to animate (the page's arrival is over) before it counted, as
+  // a figure still below the fold: the final number shows.
+  const counting = animate && progress < 1;
   return (
     <Box
       component="span"

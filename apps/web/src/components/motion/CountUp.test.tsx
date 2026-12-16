@@ -1,5 +1,6 @@
 /** @vitest-environment happy-dom */
 import { act, render, screen } from '@testing-library/react';
+import { Activity } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CountUp } from './CountUp';
 
@@ -76,5 +77,65 @@ describe('CountUp', () => {
       '1,124',
     );
     expect(screen.getByText('1,284')).toBeInTheDocument();
+  });
+
+  it('shows the final number at once when it isn’t to animate', () => {
+    stubMotion({ reduce: false });
+    const { container } = render(<CountUp value={1284} animate={false} />);
+
+    expect(frames).toHaveLength(0);
+    expect(container.querySelector('[data-count]')).toBeNull();
+    expect(screen.getByText('1,284')).toBeInTheDocument();
+  });
+
+  it('writes the number in the language it is given', () => {
+    stubMotion({ reduce: false });
+    const { container } = render(<CountUp value={1284.5} locale="it" />);
+
+    frameAt(0);
+    frameAt(300);
+    // Counting and final number both in Italian: "1.123,9" and "1.284,5".
+    expect(container.querySelector('[data-count]')).toHaveAttribute(
+      'data-count',
+      '1.123,9',
+    );
+    expect(screen.getByText('1.284,5')).toBeInTheDocument();
+  });
+
+  it('counts once, even when Next hides its page and shows it again', () => {
+    stubMotion({ reduce: false });
+    // Next hides a page the user leaves, in an Activity, and shows it again
+    // with its state on their return; its effects run again.
+    const page = (shown: boolean) => (
+      <Activity mode={shown ? 'visible' : 'hidden'}>
+        <CountUp value={86} />
+      </Activity>
+    );
+    const { container, rerender } = render(page(true));
+    frameAt(0);
+    frameAt(600);
+    expect(container.querySelector('[data-count]')).toBeNull();
+
+    rerender(page(false));
+    rerender(page(true));
+
+    expect(frames).toHaveLength(0);
+    expect(container.querySelector('[data-count]')).toBeNull();
+    expect(screen.getByText('86')).toBeInTheDocument();
+  });
+
+  it('shows the final number when its page’s motion ends before it counted', () => {
+    stubMotion({ reduce: false });
+    // Waiting below the fold, say, while the rest of the page arrived.
+    const { container, rerender } = render(<CountUp value={86} />);
+    expect(container.querySelector('[data-count]')).toHaveAttribute(
+      'data-count',
+      '0',
+    );
+
+    rerender(<CountUp value={86} animate={false} />);
+
+    expect(container.querySelector('[data-count]')).toBeNull();
+    expect(screen.getByText('86')).toBeInTheDocument();
   });
 });

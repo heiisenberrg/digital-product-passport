@@ -22,9 +22,12 @@ const TALLEST = 180;
 export function WeekChart({
   week,
   today,
+  animate = true,
 }: {
   week: Dashboard['week'];
   today: number;
+  /** False shows the bars at their height straight away: a page come back to. */
+  animate?: boolean;
 }) {
   const titleId = useId();
   const t = useMessages();
@@ -140,7 +143,8 @@ export function WeekChart({
                   bgcolor: bar.today ? 'dpp.chartHighlight' : 'dpp.chartBar',
                   // The bars rise one after another, oldest day first.
                   transformOrigin: 'bottom',
-                  ...play(KEYFRAMES.growY, DURATION.bar, index * STAGGER),
+                  ...(animate &&
+                    play(KEYFRAMES.growY, DURATION.bar, index * STAGGER)),
                 }}
               />
             </Box>
