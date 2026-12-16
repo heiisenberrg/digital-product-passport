@@ -15,9 +15,10 @@ import NextLink from 'next/link';
 import { type ReactNode, useId } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
+import type { Locale } from '@/i18n/locale';
+import { messagesFor } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
-import { formatAgo, formatTimeZone } from '@/lib/format/date';
-import { formatNumber } from '@/lib/format/number';
 import { useUrlState } from '@/lib/search/useUrlState';
 import {
   type Analytics,
@@ -34,11 +35,7 @@ import { ProductPicker } from './ProductPicker';
 import { ScansChart } from './ScansChart';
 import { StatCard } from './StatCard';
 
-const PERIODS: { value: Period; label: string }[] = [
-  { value: '7', label: 'Last 7 days' },
-  { value: '30', label: 'Last 30 days' },
-  { value: '90', label: 'Last 90 days' },
-];
+const PERIODS: Period[] = ['7', '30', '90'];
 
 const FIGURES_GRID = {
   display: 'grid',
@@ -57,6 +54,9 @@ const FIGURES_GRID = {
 export function AnalyticsView() {
   const [state, setState] = useUrlState(readAnalytics, writeAnalytics);
   const analytics = useAnalytics(state.days, state.productId);
+  const t = useMessages();
+  const words = t.insights.analytics;
+  const fmt = useFormats();
   const data = analytics.data;
   // While another product's figures load, the last ones stay: name the
   // product only once its own have arrived.
@@ -69,10 +69,10 @@ export function AnalyticsView() {
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Analytics"
+        title={t.common.analytics}
         subtitle={
           data ? (
-            `QR scans and passport views · Times in ${formatTimeZone(data.timeZone)}`
+            words.subtitle(fmt.timeZone(data.timeZone))
           ) : (
             <Skeleton width={340} />
           )
@@ -85,7 +85,7 @@ export function AnalyticsView() {
             />
             <ProductPicker
               productId={state.productId}
-              name={unknownProduct ? 'Unknown product' : product?.name}
+              name={unknownProduct ? words.unknownProduct : product?.name}
               onChange={(productId) => setState({ ...state, productId })}
             />
           </>
@@ -102,11 +102,11 @@ export function AnalyticsView() {
               color="inherit"
               onClick={showAll}
             >
-              Show all products
+              {words.showAll}
             </Button>
           }
         >
-          This product isn’t one of your organization’s.
+          {words.notYours}
         </Alert>
       ) : analytics.isError ? (
         <Alert
@@ -118,13 +118,13 @@ export function AnalyticsView() {
               color="inherit"
               onClick={() => analytics.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the analytics.
+          {words.loadFailed}
           {analytics.error instanceof ApiError &&
-            ` Reference ${analytics.error.body.requestId}.`}
+            ` ${t.insights.reference} ${analytics.error.body.requestId}.`}
         </Alert>
       ) : !data ? (
         <AnalyticsSkeleton />
@@ -142,20 +142,19 @@ export function AnalyticsView() {
           {data.lastScanAt === null && product ? (
             <EmptyState
               icon={QrCodeScannerOutlined}
-              title="No scans yet"
+              title={t.insights.noScansYet}
               action={
                 <Button variant="outlined" color="inherit" onClick={showAll}>
-                  Show all products
+                  {words.showAll}
                 </Button>
               }
             >
-              Scans of {product.name} appear here once its passport’s QR code is
-              scanned or its page is opened.
+              {words.productNoScans(product.name)}
             </EmptyState>
           ) : data.lastScanAt === null ? (
             <EmptyState
               icon={QrCodeScannerOutlined}
-              title="No scans yet"
+              title={t.insights.noScansYet}
               action={
                 <Button
                   variant="outlined"
@@ -163,13 +162,11 @@ export function AnalyticsView() {
                   component={NextLink}
                   href="/passports"
                 >
-                  View passports
+                  {words.viewPassports}
                 </Button>
               }
             >
-              Scans appear here once a published passport’s QR code is scanned
-              or its page is opened. Each scan records the time, source,
-              country, browser, operating system and language.
+              {words.noScansBody}
             </EmptyState>
           ) : product ? (
             <ProductDetails data={data} product={product} />
@@ -190,6 +187,7 @@ function PeriodSelect({
   onChange: (period: Period) => void;
 }) {
   const id = useId();
+  const words = useMessages().insights.analytics;
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
       <Box
@@ -197,24 +195,24 @@ function PeriodSelect({
         htmlFor={id}
         sx={{ fontSize: 14, color: 'dpp.textBody' }}
       >
-        Period
+        {words.period}
       </Box>
       <Select
         native
         value={value}
         onChange={(event) => {
           const chosen = PERIODS.find(
-            (period) => period.value === event.target.value,
+            (period) => period === event.target.value,
           );
-          if (chosen) onChange(chosen.value);
+          if (chosen) onChange(chosen);
         }}
         input={<OutlinedInput />}
         inputProps={{ id }}
         sx={{ fontSize: 14, '& select.MuiNativeSelect-select': { pr: '32px' } }}
       >
         {PERIODS.map((period) => (
-          <option key={period.value} value={period.value}>
-            {period.label}
+          <option key={period} value={period}>
+            {words.lastDays(Number(period))}
           </option>
         ))}
       </Select>
@@ -230,52 +228,54 @@ function Figures({
   data: Analytics;
   product: AnalyticsProduct | null;
 }) {
+  const words = useMessages().insights.analytics;
+  const fmt = useFormats();
+  const locale = useLocale();
   const none: ReactNode = <span aria-hidden>—</span>;
   const last = data.lastScanAt;
   return (
     <Box
       component="section"
-      aria-label={product ? `Scan figures for ${product.name}` : 'Scan figures'}
+      aria-label={product ? words.figuresFor(product.name) : words.figures}
       sx={FIGURES_GRID}
     >
       <StatCard
-        label="Scans today"
-        value={formatNumber(data.scansToday)}
-        note={
-          last ? `QR and Direct · last scan ${formatAgo(new Date(last))}` : none
-        }
+        label={words.scansToday}
+        value={fmt.number(data.scansToday)}
+        note={last ? words.lastScan(fmt.ago(new Date(last))) : none}
       />
       <StatCard
-        label="Weekly scans"
-        value={formatNumber(data.scansThisWeek)}
-        note={last ? 'Always the last 7 days' : none}
+        label={words.weeklyScans}
+        value={fmt.number(data.scansThisWeek)}
+        note={last ? words.alwaysLastWeek : none}
       />
       <StatCard
-        label="Daily average"
-        value={formatNumber(data.dailyAverage)}
-        note={last ? averageNote(data) : none}
+        label={words.dailyAverage}
+        value={fmt.number(data.dailyAverage)}
+        note={last ? averageNote(data, locale) : none}
       />
       <StatCard
-        label="Countries reached"
-        value={formatNumber(data.countriesReached)}
-        note={last ? 'Approximate location' : none}
+        label={words.countriesReached}
+        value={fmt.number(data.countriesReached)}
+        note={last ? words.approximateLocation : none}
       />
     </Box>
   );
 }
 
 /** "Over the last 7 days · peak Saturday 334"; 30 and 90 days name the date. */
-function averageNote({ days, peak, daily }: Analytics): string {
-  const over = `Over the last ${days} days`;
+function averageNote({ days, peak, daily }: Analytics, locale: Locale): string {
+  const words = messagesFor(locale).insights.analytics;
+  const over = words.overLastDays(days);
   if (!peak) return over;
   const today = daily.at(-1)?.date;
   const when =
     peak.date === today
-      ? 'today'
+      ? words.peakToday
       : days === 7
-        ? weekdayOf(peak.date)
-        : dayMonthOf(peak.date);
-  return `${over} · peak ${when} ${formatNumber(peak.scans)}`;
+        ? weekdayOf(peak.date, locale)
+        : dayMonthOf(peak.date, locale);
+  return `${over} · ${words.peak(when, peak.scans)}`;
 }
 
 /**
@@ -284,6 +284,9 @@ function averageNote({ days, peak, daily }: Analytics): string {
  */
 function Details({ data, days }: { data: Analytics; days: Period }) {
   const mostViewedId = useId();
+  const t = useMessages().insights;
+  const words = t.analytics;
+  const fmt = useFormats();
   const leader = data.topProducts[0]?.views ?? 0;
   return (
     <>
@@ -297,7 +300,7 @@ function Details({ data, days }: { data: Analytics; days: Period }) {
       >
         <ScansChart
           daily={data.daily}
-          title={`Scans · last ${data.days} days`}
+          title={t.scansLastDays(data.days)}
           sx={{ flex: '2 1 520px' }}
         />
         <Card
@@ -317,10 +320,10 @@ function Details({ data, days }: { data: Analytics; days: Period }) {
             component="h2"
             sx={{ fontSize: 16, fontWeight: 600 }}
           >
-            Most viewed products
+            {t.mostViewed}
           </Typography>
           {data.topProducts.length === 0 ? (
-            <Quiet>No views in this period.</Quiet>
+            <Quiet>{words.noViewsInPeriod}</Quiet>
           ) : (
             <BarList
               rows={data.topProducts.map((product, index) => ({
@@ -335,7 +338,7 @@ function Details({ data, days }: { data: Analytics; days: Period }) {
                     {product.name}
                   </Link>
                 ),
-                value: formatNumber(product.views),
+                value: fmt.number(product.views),
                 fraction: leader ? product.views / leader : 0,
                 highlight: index === 0,
               }))}
@@ -352,17 +355,21 @@ function Details({ data, days }: { data: Analytics; days: Period }) {
         }}
       >
         <BreakdownCard
-          title="Countries"
+          title={words.countries}
           breakdown={data.countries}
-          others={(count) => (count === 1 ? '1 other' : `${count} others`)}
+          others={words.otherCountries}
+          // A country's value is its code: "IT" is "Italy" · "Italia".
+          labelOf={(item) =>
+            fmt.country({ code: item.value, name: item.label })
+          }
         />
-        <BreakdownCard title="Browsers" breakdown={data.browsers} />
+        <BreakdownCard title={words.browsers} breakdown={data.browsers} />
         <BreakdownCard
-          title="Operating systems"
+          title={words.operatingSystems}
           breakdown={data.operatingSystems}
         />
         <BreakdownCard
-          title="Browser languages"
+          title={words.browserLanguages}
           breakdown={data.languages}
           monoValues
         />
@@ -385,6 +392,8 @@ function ProductDetails({
   data: Analytics;
   product: AnalyticsProduct;
 }) {
+  const t = useMessages().insights;
+  const fmt = useFormats();
   return (
     <>
       <Box
@@ -397,14 +406,14 @@ function ProductDetails({
       >
         <ScansChart
           daily={data.daily}
-          title={`Scans · last ${data.days} days`}
+          title={t.scansLastDays(data.days)}
           subtitle={
             <>
               {product.name} ·{' '}
               <Box component="strong" sx={{ color: 'text.primary' }}>
-                {formatNumber(data.scans)}
+                {fmt.number(data.scans)}
               </Box>{' '}
-              {data.scans === 1 ? 'scan' : 'scans'}
+              {t.scanNoun(data.scans)}
             </>
           }
           sx={{ flex: '2 1 520px' }}
@@ -423,12 +432,20 @@ function ProductDetails({
 /** The period's scans split into QR codes and direct visits: a bar and two rows. */
 function ScansBySource({ daily }: { daily: Analytics['daily'] }) {
   const headingId = useId();
+  const t = useMessages().insights;
+  const words = t.analytics;
+  const fmt = useFormats();
   const qr = daily.reduce((sum, day) => sum + day.qr, 0);
   const direct = daily.reduce((sum, day) => sum + day.direct, 0);
   const total = qr + direct;
   const sources = [
-    { key: 'qr', label: 'QR code', count: qr, color: 'dpp.chartHighlight' },
-    { key: 'direct', label: 'Direct', count: direct, color: 'dpp.chartBar' },
+    { key: 'qr', label: words.qrCode, count: qr, color: 'dpp.chartHighlight' },
+    {
+      key: 'direct',
+      label: words.direct,
+      count: direct,
+      color: 'dpp.chartBar',
+    },
   ];
   return (
     <Card
@@ -448,10 +465,10 @@ function ScansBySource({ daily }: { daily: Analytics['daily'] }) {
         component="h2"
         sx={{ fontSize: 16, fontWeight: 600 }}
       >
-        Scans by source
+        {words.scansBySource}
       </Typography>
       {total === 0 ? (
-        <Quiet>No scans in this period.</Quiet>
+        <Quiet>{words.noScansInPeriod}</Quiet>
       ) : (
         <>
           <Box
@@ -459,7 +476,7 @@ function ScansBySource({ daily }: { daily: Analytics['daily'] }) {
             aria-label={sources
               .map(
                 (source) =>
-                  `${source.label} ${formatNumber(source.count)} ${source.count === 1 ? 'scan' : 'scans'}, ${shareOf(source.count, total).replace('%', ' percent')}`,
+                  `${source.label} ${fmt.number(source.count)} ${t.scanNoun(source.count)}, ${shareOf(source.count, total).replace('%', ` ${words.percent}`)}`,
               )
               .join('; ')}
             sx={{
@@ -518,7 +535,7 @@ function ScansBySource({ daily }: { daily: Analytics['daily'] }) {
                 </Box>
                 <span>
                   <Typography component="span" variant="mono">
-                    {formatNumber(source.count)}
+                    {fmt.number(source.count)}
                   </Typography>{' '}
                   · {shareOf(source.count, total)}
                 </span>
@@ -533,20 +550,24 @@ function ScansBySource({ daily }: { daily: Analytics['daily'] }) {
 
 /**
  * One field's share of the period's scans: the top 4, then the rest ("19
- * others") and the scans that didn't tell ("Unknown").
+ * others") and the scans that didn't tell ("Unknown"). Labels are the API's
+ * (browser and system names are data) unless `labelOf` words them.
  */
 function BreakdownCard({
   title,
   breakdown,
-  others = () => 'Other',
+  others,
+  labelOf = (item) => item.label,
   monoValues = false,
 }: {
   title: string;
   breakdown: Breakdown;
   others?: (count: number) => string;
+  labelOf?: (item: Breakdown['top'][number]) => string;
   monoValues?: boolean;
 }) {
   const headingId = useId();
+  const words = useMessages().insights.analytics;
   const { total } = breakdown;
   const row = (key: string, label: string, count: number, mono = false) => ({
     key,
@@ -556,15 +577,14 @@ function BreakdownCard({
     mono,
   });
   const rows: BarRow[] = breakdown.top.map((item) =>
-    row(item.value, item.label, item.count, monoValues),
+    row(item.value, labelOf(item), item.count, monoValues),
   );
   if (breakdown.others.count > 0) {
-    rows.push(
-      row('others', others(breakdown.others.values), breakdown.others.count),
-    );
+    const label = others ? others(breakdown.others.values) : words.other;
+    rows.push(row('others', label, breakdown.others.count));
   }
   if (breakdown.unknown > 0) {
-    rows.push(row('unknown', 'Unknown', breakdown.unknown));
+    rows.push(row('unknown', words.unknown, breakdown.unknown));
   }
 
   return (
@@ -581,7 +601,7 @@ function BreakdownCard({
         {title}
       </Typography>
       {total === 0 ? (
-        <Quiet>No scans in this period.</Quiet>
+        <Quiet>{words.noScansInPeriod}</Quiet>
       ) : (
         <BarList rows={rows} />
       )}
@@ -599,17 +619,22 @@ function Quiet({ children }: { children: ReactNode }) {
 
 /** The page before the URL is known: the heading and the figures loading. */
 export function AnalyticsPageSkeleton() {
+  const t = useMessages();
   return (
     <Stack sx={{ gap: 5 }}>
-      <PageHeader title="Analytics" subtitle={<Skeleton width={340} />} />
+      <PageHeader
+        title={t.common.analytics}
+        subtitle={<Skeleton width={340} />}
+      />
       <AnalyticsSkeleton />
     </Stack>
   );
 }
 
 function AnalyticsSkeleton() {
+  const words = useMessages().insights.analytics;
   return (
-    <Stack role="status" aria-label="Loading the analytics" sx={{ gap: 5 }}>
+    <Stack role="status" aria-label={words.loading} sx={{ gap: 5 }}>
       <Box sx={FIGURES_GRID}>
         {[0, 1, 2, 3].map((index) => (
           <Skeleton key={index} variant="rounded" height={124} />

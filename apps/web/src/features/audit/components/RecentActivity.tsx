@@ -10,7 +10,7 @@ import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useId } from 'react';
 import { initials } from '@/features/auth/session';
-import { formatDateTimeIn } from '@/lib/format/date';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import { type AuditLogEntry, useAuditLog } from '../api';
 import { activity, entityHref } from '../describe';
 
@@ -23,6 +23,8 @@ const LATEST = { page: 1, pageSize: 5 } as const;
  */
 export function RecentActivity() {
   const titleId = useId();
+  const t = useMessages();
+  const words = t.insights.audit;
   const log = useAuditLog(LATEST);
 
   return (
@@ -52,20 +54,20 @@ export function RecentActivity() {
           component="h2"
           sx={{ fontSize: 16, lineHeight: '24px', fontWeight: 600 }}
         >
-          Recent activity
+          {words.recentActivity}
         </Typography>
         <Link
           component={NextLink}
           href="/organization/audit-log"
-          aria-label="View all activity in the audit log"
+          aria-label={words.viewAllActivity}
           sx={{ fontSize: 13, fontWeight: 600, color: 'text.primary' }}
         >
-          View all
+          {t.insights.viewAll}
         </Link>
       </Box>
 
       {log.isPending ? (
-        <Box role="status" aria-label="Loading recent activity">
+        <Box role="status" aria-label={words.loadingRecent}>
           {[0, 1, 2, 3, 4].map((row) => (
             <Box
               key={row}
@@ -86,7 +88,7 @@ export function RecentActivity() {
         </Box>
       ) : log.isError ? (
         <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-          Couldn’t load the recent activity.{' '}
+          {words.recentFailed}{' '}
           <Button
             variant="text"
             color="inherit"
@@ -94,12 +96,12 @@ export function RecentActivity() {
             onClick={() => void log.refetch()}
             sx={{ minWidth: 0, p: 0, fontSize: 14, verticalAlign: 'baseline' }}
           >
-            Try again
+            {t.common.retry}
           </Button>
         </Typography>
       ) : log.data.data.length === 0 ? (
         <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-          No changes yet. Every change in the back office will show here.
+          {words.noRecent}
         </Typography>
       ) : (
         <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none' }}>
@@ -123,7 +125,9 @@ function ActivityRow({
   entry: AuditLogEntry;
   timeZone: string;
 }) {
-  const { lead, entity, after } = activity(entry);
+  const fmt = useFormats();
+  const locale = useLocale();
+  const { lead, entity, after } = activity(entry, locale);
   return (
     <Box
       component="li"
@@ -174,7 +178,7 @@ function ActivityRow({
           dateTime={entry.at}
           sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}
         >
-          {formatDateTimeIn(new Date(entry.at), timeZone)}
+          {fmt.dateTimeIn(new Date(entry.at), timeZone)}
         </Box>
       </Box>
     </Box>

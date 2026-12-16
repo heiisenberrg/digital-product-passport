@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { en } from '@/i18n/messages/insights';
 import type { ProductHistoryEntry } from './api';
 import { actionSummary, activity, entityHref, historyPhrase } from './describe';
 
@@ -147,5 +148,108 @@ describe('entityHref', () => {
     expect(
       entityHref(entry('USER_CREATED', { entity: user('Sofia Lindqvist') })),
     ).toBe('/users');
+  });
+});
+
+describe('in Italian', () => {
+  it('names the thing, then what happened to it, in the log', () => {
+    expect(actionSummary(entry('MATERIALS_UPDATED'), 'it')).toBe(
+      'Materiali aggiornati',
+    );
+    expect(actionSummary(entry('PRODUCT_DELETED'), 'it')).toBe(
+      'Prodotto eliminato: Arctic Trail Shell Jacket',
+    );
+    expect(
+      actionSummary(
+        entry('PASSPORT_PUBLISHED', { details: { version: 3 } }),
+        'it',
+      ),
+    ).toBe('Passaporto v3 pubblicato');
+    expect(
+      actionSummary(
+        entry('USER_CREATED', {
+          entity: user('Sofia Lindqvist'),
+          details: { role: 'ADMIN' },
+        }),
+        'it',
+      ),
+    ).toBe('Utente creato: Sofia Lindqvist · Amministratore');
+    expect(
+      actionSummary(
+        entry('USER_UPDATED', {
+          entity: user('Luca Ferrari'),
+          changes: [
+            { field: 'status', before: 'active', after: 'deactivated' },
+          ],
+        }),
+        'it',
+      ),
+    ).toBe('Utente disattivato: Luca Ferrari');
+  });
+
+  it('reads on from the person’s name with a whole verb', () => {
+    expect(historyPhrase(entry('MATERIALS_UPDATED'), 'it')).toBe(
+      'ha aggiornato i materiali',
+    );
+    expect(
+      historyPhrase(
+        entry('IMAGE_ADDED', { details: { image: 'cover' } }),
+        'it',
+      ),
+    ).toBe('ha aggiunto l’immagine di copertina');
+  });
+
+  it('puts the entity’s name where the Italian sentence needs it', () => {
+    expect(
+      activity(entry('PASSPORT_PUBLISHED', { details: { version: 1 } }), 'it'),
+    ).toEqual({ lead: 'ha pubblicato', entity: true, after: ' · versione 1' });
+    expect(
+      activity(
+        entry('USER_CREATED', {
+          entity: user('Sofia Lindqvist'),
+          details: { role: 'EDITOR' },
+        }),
+        'it',
+      ),
+    ).toEqual({ lead: 'ha aggiunto', entity: true, after: ' come Editor' });
+  });
+});
+
+describe('historyPhrase in English', () => {
+  // Before Italian, the history was the log's summary with a small first
+  // letter, but for the product's own creation, deletion and restoring. The
+  // word file now spells each out: this keeps them the same.
+  const OWN: Partial<Record<ProductHistoryEntry['action'], string>> = {
+    PRODUCT_CREATED: 'created the product',
+    PRODUCT_DELETED: 'deleted the product',
+    PRODUCT_RESTORED: 'restored the product',
+  };
+  const lowerFirst = (text: string) =>
+    text.charAt(0).toLowerCase() + text.slice(1);
+
+  it('is still the summary, read on from a name, for every change', () => {
+    const actions = Object.keys(
+      en.audit.activity,
+    ) as ProductHistoryEntry['action'][];
+    const userChanges: ProductHistoryEntry['changes'][] = [
+      [{ field: 'role', before: 'Editor', after: 'Administrator' }],
+      [{ field: 'password', before: null, after: 'new password set' }],
+      [{ field: 'status', before: 'active', after: 'deactivated' }],
+      [{ field: 'status', before: 'deactivated', after: 'active' }],
+      [],
+    ];
+    for (const action of actions) {
+      for (const image of ['cover', 'gallery'] as const) {
+        for (const changes of userChanges) {
+          const one = entry(action, {
+            details: { name: 'GRS', version: 2, image, role: 'EDITOR' },
+            changes,
+          });
+          expect(historyPhrase(one)).toBe(
+            OWN[action] ?? lowerFirst(actionSummary(one)),
+          );
+        }
+      }
+    }
   });
 });

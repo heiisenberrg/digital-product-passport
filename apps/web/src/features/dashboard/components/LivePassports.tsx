@@ -2,6 +2,7 @@
 
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
+import { useMessages } from '@/i18n/I18nProvider';
 import { sidebar } from '@/theme/tokens';
 import { useDashboard } from '../api';
 import { liveShare } from '../figures';
@@ -13,6 +14,7 @@ import { liveShare } from '../figures';
  */
 export function LivePassports() {
   const { data, isError } = useDashboard();
+  const words = useMessages().insights.dashboard;
   if (isError) return null;
   const live = data?.passports.live ?? 0;
   const total = data?.products.total ?? 0;
@@ -30,14 +32,14 @@ export function LivePassports() {
       }}
     >
       <Box component="span" sx={{ fontSize: 12, color: sidebar.muted }}>
-        Live passports
+        {words.livePassports}
       </Box>
       <Box
         component="span"
         sx={{ fontSize: 14, fontWeight: 600, color: '#FFFFFF' }}
       >
         {data ? (
-          `${live} of ${total} ${total === 1 ? 'product' : 'products'} published`
+          words.livePublished(live, total)
         ) : (
           <Skeleton width={150} sx={{ bgcolor: 'rgba(255, 255, 255, 0.12)' }} />
         )}

@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import { useId, useRef, useState } from 'react';
 import { Highlight } from '@/components/search/Highlight';
 import { usePassports } from '@/features/passports/api';
+import { useMessages } from '@/i18n/I18nProvider';
 import { useDebouncedValue } from '@/lib/search/useDebouncedValue';
 
 /** How many products the list offers at a time; typing narrows it. */
@@ -39,6 +40,7 @@ export function ProductPicker({
   onChange: (productId: string | undefined) => void;
 }) {
   const id = useId();
+  const t = useMessages();
   // Choosing a product swaps the field for the chip, and × swaps it back:
   // the focus moves to whichever replaces the control it was on.
   const moveFocus = useRef<'chip' | 'field' | null>(null);
@@ -61,7 +63,7 @@ export function ProductPicker({
           id={id}
           sx={{ fontSize: 14, color: 'dpp.textBody' }}
         >
-          Product
+          {t.common.product}
         </Box>
         <Box
           role="group"
@@ -86,7 +88,7 @@ export function ProductPicker({
           </Typography>
           <IconButton
             ref={focusOn('chip')}
-            aria-label="Show all products"
+            aria-label={t.insights.analytics.showAll}
             onClick={() => change(undefined)}
             sx={{ width: 36, height: 36 }}
           >
@@ -111,6 +113,8 @@ function ProductSearch({
   onChoose: (productId: string) => void;
   inputRef: (node: HTMLInputElement | null) => void;
 }) {
+  const t = useMessages();
+  const words = t.insights.analytics;
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const q = useDebouncedValue(text.trim());
@@ -132,7 +136,7 @@ function ProductSearch({
         htmlFor={id}
         sx={{ fontSize: 14, color: 'dpp.textBody' }}
       >
-        Product
+        {t.common.product}
       </Box>
       <Autocomplete<Option>
         id={id}
@@ -153,10 +157,8 @@ function ProductSearch({
         getOptionLabel={(option) => option.name}
         isOptionEqualToValue={(option, value) => option.id === value.id}
         loading={open && !passports.data}
-        loadingText="Loading products…"
-        noOptionsText={
-          q ? `No published products match “${q}”` : 'No published products'
-        }
+        loadingText={words.loadingProducts}
+        noOptionsText={q ? words.noMatch(q) : words.noPublished}
         renderOption={({ key, ...props }, option) => (
           <Box component="li" key={key} {...props}>
             <Box
@@ -172,7 +174,7 @@ function ProductSearch({
                 {option.withdrawn && (
                   <Box component="span" sx={{ color: 'text.secondary' }}>
                     {' '}
-                    (withdrawn)
+                    {words.withdrawn}
                   </Box>
                 )}
               </Typography>
@@ -191,7 +193,7 @@ function ProductSearch({
           <TextField
             {...params}
             inputRef={inputRef}
-            placeholder="All products"
+            placeholder={words.allProducts}
           />
         )}
       />

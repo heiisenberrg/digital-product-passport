@@ -27,8 +27,8 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useOrganization } from '@/features/organization/api';
 import { OrganizationTabs } from '@/features/organization/components/OrganizationTabs';
 import { useUsers } from '@/features/users/api';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
-import { formatDateTimeIn, formatTimeZone } from '@/lib/format/date';
 import {
   oneOf,
   type Params,
@@ -39,6 +39,7 @@ import {
 import { useUrlState } from '@/lib/search/useUrlState';
 import {
   ACTION_TYPES,
+  type ActionType,
   type AuditLogEntry,
   type AuditLogFilters,
   useAuditLog,
@@ -49,7 +50,6 @@ import { ChangeList } from './ChangeList';
 const MONO = 'var(--font-mono), monospace';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const BACKWARDS = 'Choose an end date on or after the start date.';
 
 /** ?user=&type=&from=&to=&page=&rows= → the log's filters. */
 function readFilters(params: Params): AuditLogFilters {
@@ -58,10 +58,7 @@ function readFilters(params: Params): AuditLogFilters {
   const to = params.get('to');
   return {
     userId: user && UUID.test(user) ? user : undefined,
-    type: oneOf(
-      params.get('type'),
-      ACTION_TYPES.map((type) => type.value),
-    ),
+    type: oneOf(params.get('type'), ACTION_TYPES),
     from: from && DAY.test(from) ? from : undefined,
     to: to && DAY.test(to) ? to : undefined,
     page: pageFrom(params),
@@ -97,6 +94,9 @@ export function AuditLogView() {
     filters.userId || filters.type || filters.from || filters.to,
   );
   const headingId = useId();
+  const t = useMessages();
+  const words = t.insights.audit;
+  const fmt = useFormats();
 
   const change = (next: Partial<AuditLogFilters>) =>
     setFilters({ ...filters, ...next, page: 1 });
@@ -104,10 +104,10 @@ export function AuditLogView() {
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Organization"
+        title={t.common.organization}
         subtitle={
           organization.data ? (
-            `${organization.data.name} · visible to administrators only`
+            words.subtitle(organization.data.name)
           ) : (
             <Skeleton width={280} />
           )
@@ -125,11 +125,11 @@ export function AuditLogView() {
             component="h2"
             sx={{ fontSize: 17, fontWeight: 600 }}
           >
-            Audit log
+            {t.common.auditLog}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            Every change in the back office.
-            {timeZone && ` Times in ${formatTimeZone(timeZone)}.`}
+            {words.intro}
+            {timeZone && ` ${t.insights.timesIn(fmt.timeZone(timeZone))}.`}
           </Typography>
         </Stack>
         <Filters filters={filters} backwards={backwards} onChange={change} />
@@ -144,21 +144,21 @@ export function AuditLogView() {
               size="small"
               onClick={() => void log.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the audit log.
+          {words.loadFailed}
           {log.error instanceof ApiError &&
             log.error.body.requestId &&
-            ` Reference ${log.error.body.requestId}.`}
+            ` ${t.insights.reference} ${log.error.body.requestId}.`}
         </Alert>
       ) : !log.data || !timeZone ? (
         <AuditLogSkeleton />
       ) : log.data.meta.total === 0 ? (
         <EmptyState
           icon={HistoryOutlined}
-          title={filtered ? 'No changes match' : 'No changes yet'}
+          title={filtered ? words.noMatch : words.noChanges}
           action={
             filtered && (
               <Button
@@ -168,14 +168,12 @@ export function AuditLogView() {
                   setFilters({ page: 1, pageSize: filters.pageSize })
                 }
               >
-                Clear filters
+                {words.clearFilters}
               </Button>
             )
           }
         >
-          {filtered
-            ? 'Nothing was changed by this person, of this kind or on these days.'
-            : 'Every change made in the back office will be listed here.'}
+          {filtered ? words.noMatchBody : words.noChangesBody}
         </EmptyState>
       ) : (
         <Stack
@@ -208,6 +206,16 @@ function Filters({
   onChange: (next: Partial<AuditLogFilters>) => void;
 }) {
   const users = useUsers();
+  const t = useMessages();
+  const words = t.insights.audit;
+  // The kinds of change, in the glossary's words.
+  const typeLabels: Record<ActionType, string> = {
+    products: t.common.products,
+    passports: t.common.passports,
+    users: t.common.users,
+    categories: t.common.categories,
+    organization: t.common.organization,
+  };
   const uid = useId();
   const ids = {
     user: `${uid}-user`,
@@ -224,7 +232,7 @@ function Filters({
         alignItems: 'flex-start',
       }}
     >
-      <Field id={ids.user} label="User">
+      <Field id={ids.user} label={words.user}>
         <Select
           native
           value={filters.userId ?? ''}
@@ -235,39 +243,37 @@ function Filters({
           inputProps={{ id: ids.user }}
           sx={{ ...SELECT, width: 200 }}
         >
-          <option value="">All users</option>
+          <option value="">{words.allUsers}</option>
           {/* A link to someone not listed (yet) still says who is filtered. */}
           {filters.userId &&
             users.data &&
             !users.data.some((user) => user.id === filters.userId) && (
-              <option value={filters.userId}>Another user</option>
+              <option value={filters.userId}>{words.anotherUser}</option>
             )}
           {(users.data ?? []).map((user) => (
             <option key={user.id} value={user.id}>
-              {user.isActive ? user.name : `${user.name} (deactivated)`}
+              {user.isActive ? user.name : words.deactivatedUser(user.name)}
             </option>
           ))}
         </Select>
       </Field>
-      <Field id={ids.type} label="Action type">
+      <Field id={ids.type} label={words.actionType}>
         <Select
           native
           value={filters.type ?? ''}
           onChange={(event) =>
             onChange({
-              type: ACTION_TYPES.find(
-                (type) => type.value === event.target.value,
-              )?.value,
+              type: ACTION_TYPES.find((type) => type === event.target.value),
             })
           }
           input={<OutlinedInput />}
           inputProps={{ id: ids.type }}
           sx={{ ...SELECT, width: 200 }}
         >
-          <option value="">All actions</option>
+          <option value="">{words.allActions}</option>
           {ACTION_TYPES.map((type) => (
-            <option key={type.value} value={type.value}>
-              {type.label}
+            <option key={type} value={type}>
+              {typeLabels[type]}
             </option>
           ))}
         </Select>
@@ -283,7 +289,7 @@ function Filters({
         }}
       >
         <Box id={ids.range} component="span" sx={LABEL}>
-          Date range
+          {words.dateRange}
         </Box>
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
           <OutlinedInput
@@ -292,7 +298,7 @@ function Filters({
             onChange={(event) =>
               onChange({ from: event.target.value || undefined })
             }
-            inputProps={{ 'aria-label': 'From' }}
+            inputProps={{ 'aria-label': words.from }}
             sx={{ flex: '0 1 170px', minWidth: 0 }}
           />
           <span aria-hidden="true">–</span>
@@ -304,7 +310,7 @@ function Filters({
             }
             error={backwards}
             inputProps={{
-              'aria-label': 'To',
+              'aria-label': words.to,
               'aria-invalid': backwards || undefined,
               'aria-describedby': backwards ? ids.error : undefined,
             }}
@@ -317,7 +323,7 @@ function Filters({
             role="alert"
             sx={{ fontSize: 13, color: 'error.main' }}
           >
-            {BACKWARDS}
+            {words.backwards}
           </Typography>
         )}
       </Box>
@@ -354,6 +360,7 @@ function LogTable({
   entries: AuditLogEntry[];
   timeZone: string;
 }) {
+  const words = useMessages().insights.audit;
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) =>
     setOpen((current) => {
@@ -371,14 +378,14 @@ function LogTable({
           <TableRow>
             <TableCell sx={{ width: '5%' }}>
               <Box component="span" sx={visuallyHidden}>
-                Changes
+                {words.changes}
               </Box>
             </TableCell>
-            <TableCell sx={{ width: '18%' }}>Time</TableCell>
-            <TableCell sx={{ width: '14%' }}>User</TableCell>
-            <TableCell sx={{ width: '29%' }}>Action</TableCell>
-            <TableCell sx={{ width: '20%' }}>What it changed</TableCell>
-            <TableCell sx={{ width: '14%' }}>IP address</TableCell>
+            <TableCell sx={{ width: '18%' }}>{words.time}</TableCell>
+            <TableCell sx={{ width: '14%' }}>{words.user}</TableCell>
+            <TableCell sx={{ width: '29%' }}>{words.action}</TableCell>
+            <TableCell sx={{ width: '20%' }}>{words.whatChanged}</TableCell>
+            <TableCell sx={{ width: '14%' }}>{words.ipAddress}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -409,7 +416,10 @@ function LogRow({
   onToggle: () => void;
 }) {
   const detailsId = useId();
-  const summary = actionSummary(entry);
+  const words = useMessages().insights.audit;
+  const fmt = useFormats();
+  const locale = useLocale();
+  const summary = actionSummary(entry, locale);
   const expandable = entry.changes.length > 0 || entry.requestId !== null;
   const open = expandable && expanded;
   const cell = open ? { borderBottom: 0 } : undefined;
@@ -419,7 +429,7 @@ function LogRow({
         <TableCell sx={{ ...cell, py: 1.5 }}>
           {expandable && (
             <IconButton
-              aria-label={`Show changes: ${summary}`}
+              aria-label={words.showChangesOf(summary)}
               aria-expanded={open}
               aria-controls={open ? detailsId : undefined}
               onClick={onToggle}
@@ -441,7 +451,7 @@ function LogRow({
             dateTime={entry.at}
             sx={{ fontFamily: MONO, fontSize: 13, whiteSpace: 'nowrap' }}
           >
-            {formatDateTimeIn(new Date(entry.at), timeZone)}
+            {fmt.dateTimeIn(new Date(entry.at), timeZone)}
           </Box>
         </TableCell>
         <TableCell sx={cell}>{entry.actor.name}</TableCell>
@@ -459,7 +469,7 @@ function LogRow({
               component="span"
               sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}
             >
-              Deleted since
+              {words.deletedSince}
             </Box>
           )}
         </TableCell>
@@ -472,7 +482,7 @@ function LogRow({
             <Box component="span" sx={{ color: 'text.secondary' }}>
               <span aria-hidden="true">—</span>
               <Box component="span" sx={visuallyHidden}>
-                Not recorded
+                {words.notRecorded}
               </Box>
             </Box>
           )}
@@ -507,11 +517,12 @@ function LogRow({
 
 /** Placeholder rows while the log loads. */
 export function AuditLogSkeleton() {
+  const words = useMessages().insights.audit;
   return (
     <Card
       role="status"
       aria-busy="true"
-      aria-label="Loading the audit log"
+      aria-label={words.loading}
       sx={{ p: 4, display: 'grid', gap: 3 }}
     >
       {[0, 1, 2, 3, 4, 5].map((row) => (

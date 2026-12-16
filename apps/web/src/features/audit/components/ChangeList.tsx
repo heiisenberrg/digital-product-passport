@@ -3,6 +3,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Fragment } from 'react';
 import { ChangeMark } from '@/components/feedback/ChangeMark';
+import { useMessages } from '@/i18n/I18nProvider';
 import type { AuditChange } from '../api';
 
 const MONO = 'var(--font-mono), monospace';
@@ -22,13 +23,14 @@ export function ChangeList({
   /** "Changed fields" above the list, as the audit log shows it. */
   heading?: boolean;
 }) {
+  const t = useMessages().insights;
   return (
     <Stack sx={{ gap: 2.5 }}>
       {heading && changes.length > 0 && (
         <Typography
           sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}
         >
-          Changed fields
+          {t.audit.changedFields}
         </Typography>
       )}
       {changes.length > 0 ? (
@@ -53,6 +55,7 @@ export function ChangeList({
                   overflowWrap: 'anywhere',
                 }}
               >
+                {/* The field's name is the API's, as it logged it. */}
                 {change.field}
               </Box>
               <Box component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
@@ -63,12 +66,12 @@ export function ChangeList({
         </Box>
       ) : (
         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-          No fields to show: the action says it all.
+          {t.audit.noFields}
         </Typography>
       )}
       {requestId && (
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-          Reference{' '}
+          {t.reference}{' '}
           <Box component="span" sx={{ fontFamily: MONO, fontSize: 12 }}>
             {requestId}
           </Box>
@@ -79,6 +82,7 @@ export function ChangeList({
 }
 
 function Values({ change }: { change: AuditChange }) {
+  const words = useMessages().insights.audit;
   const { before, after } = change;
   if (before === null) {
     return <ChangeMark change="added">{after}</ChangeMark>;
@@ -88,7 +92,7 @@ function Values({ change }: { change: AuditChange }) {
       <ChangeMark change="removed">{before}</ChangeMark> →{' '}
       {after === null ? (
         <Box component="span" sx={{ color: 'text.secondary' }}>
-          removed
+          {words.removed}
         </Box>
       ) : (
         <ChangeMark change="added">{after}</ChangeMark>

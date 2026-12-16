@@ -7,15 +7,14 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { type ReactNode, useId } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
-import { formatDay } from '@/lib/format/date';
-import { formatNumber } from '@/lib/format/number';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import type { Analytics } from '../api';
 import {
   AXIS_STEPS,
   axisLabels,
   axisTop,
   dayMonthOf,
-  weekdayOf,
+  shortWeekdayOf,
 } from '../chart';
 
 type Day = Analytics['daily'][number];
@@ -40,12 +39,19 @@ export function ScansChart({
   sx?: SxProps<Theme>;
 }) {
   const headingId = useId();
+  const t = useMessages().insights;
+  const words = t.analytics;
+  const fmt = useFormats();
+  const locale = useLocale();
   const top = axisTop(Math.max(0, ...daily.map((day) => day.qr + day.direct)));
   const ticks = Array.from(
     { length: AXIS_STEPS + 1 },
     (_, index) => (top / AXIS_STEPS) * (AXIS_STEPS - index),
   );
-  const labels = axisLabels(daily.map((day) => day.date));
+  const labels = axisLabels(
+    daily.map((day) => day.date),
+    locale,
+  );
   const everyDay = daily.length <= 7;
   // A week's bars sit closer on a phone, so their labels fit under them.
   const gap = everyDay
@@ -100,8 +106,8 @@ export function ScansChart({
           aria-hidden="true"
           sx={{ display: 'flex', gap: 4, fontSize: 12, color: 'dpp.textBody' }}
         >
-          <Swatch color="dpp.chartHighlight" label="QR scans" />
-          <Swatch color="dpp.chartBar" label="Direct visits" />
+          <Swatch color="dpp.chartHighlight" label={words.qrScans} />
+          <Swatch color="dpp.chartBar" label={words.directVisits} />
         </Box>
       </Box>
 
@@ -127,7 +133,7 @@ export function ScansChart({
           }}
         >
           {ticks.map((tick) => (
-            <span key={tick}>{formatNumber(tick)}</span>
+            <span key={tick}>{fmt.number(tick)}</span>
           ))}
         </Box>
         <Box
@@ -149,7 +155,11 @@ export function ScansChart({
           {daily.map((day) => (
             <Tooltip
               key={day.date}
-              title={`${weekdayOf(day.date).slice(0, 3)} ${dayMonthOf(day.date)}: ${formatNumber(day.qr)} QR · ${formatNumber(day.direct)} direct`}
+              title={words.dayTooltip(
+                `${shortWeekdayOf(day.date, locale)} ${dayMonthOf(day.date, locale)}`,
+                day.qr,
+                day.direct,
+              )}
               placement="top"
             >
               <Box
@@ -201,7 +211,8 @@ export function ScansChart({
                 display: 'flex',
                 justifyContent: 'center',
                 whiteSpace: 'nowrap',
-                ...(label === 'Today' && {
+                // The last label is today's.
+                ...(index === labels.length - 1 && {
                   fontWeight: 600,
                   color: 'dpp.chartHighlightText',
                 }),
@@ -214,18 +225,18 @@ export function ScansChart({
       </Box>
 
       <Box component="table" sx={visuallyHidden}>
-        <caption>{title}, per day</caption>
+        <caption>{words.perDay(title)}</caption>
         <thead>
           <tr>
-            <th scope="col">Day</th>
-            <th scope="col">QR scans</th>
-            <th scope="col">Direct visits</th>
+            <th scope="col">{t.day}</th>
+            <th scope="col">{words.qrScans}</th>
+            <th scope="col">{words.directVisits}</th>
           </tr>
         </thead>
         <tbody>
           {daily.map((day) => (
             <tr key={day.date}>
-              <th scope="row">{formatDay(day.date)}</th>
+              <th scope="row">{fmt.day(day.date)}</th>
               <td>{day.qr}</td>
               <td>{day.direct}</td>
             </tr>

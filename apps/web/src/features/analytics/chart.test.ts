@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { axisLabels, axisTop, dayMonthOf, shareOf, weekdayOf } from './chart';
+import {
+  axisLabels,
+  axisTop,
+  dayMonthOf,
+  shareOf,
+  shortWeekdayOf,
+  weekdayOf,
+} from './chart';
 
 /** The `count` days ending 13 Dec 2026, oldest first. */
 function daysTo13Dec(count: number): string[] {
@@ -71,5 +78,39 @@ describe('shareOf', () => {
     expect(shareOf(1, 400)).toBe('<1%');
     expect(shareOf(0, 10)).toBe('0%');
     expect(shareOf(0, 0)).toBe('0%');
+  });
+});
+
+describe('in Italian', () => {
+  it('names a week’s days, today last', () => {
+    expect(axisLabels(daysTo13Dec(7), 'it')).toEqual([
+      'lun 7',
+      'mar 8',
+      'mer 9',
+      'gio 10',
+      'ven 11',
+      'sab 12',
+      'Oggi',
+    ]);
+  });
+
+  it('writes a month’s dates the Italian way', () => {
+    expect(axisLabels(daysTo13Dec(30), 'it')).toEqual([
+      '14 nov',
+      '19 nov',
+      '24 nov',
+      '29 nov',
+      '3 dic',
+      '8 dic',
+      'Oggi',
+    ]);
+    expect(dayMonthOf('2026-09-01', 'it')).toBe('1 set');
+  });
+
+  it('names weekdays in full or short', () => {
+    expect(weekdayOf('2026-12-12', 'it')).toBe('sabato');
+    expect(shortWeekdayOf('2026-12-12', 'it')).toBe('sab');
+    // English as before.
+    expect(shortWeekdayOf('2026-12-12')).toBe('Sat');
   });
 });

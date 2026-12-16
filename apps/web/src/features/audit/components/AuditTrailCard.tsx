@@ -8,7 +8,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId, useState } from 'react';
 import type { Product } from '@/features/products/api';
-import { formatDateTimeIn } from '@/lib/format/date';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import { useProductHistory } from '../api';
 import { historyPhrase } from '../describe';
 import { ProductHistoryDrawer } from './ProductHistoryDrawer';
@@ -23,6 +23,10 @@ export function AuditTrailCard({
   product: Pick<Product, 'id' | 'name' | 'updatedAt'>;
 }) {
   const titleId = useId();
+  const t = useMessages();
+  const words = t.insights.audit;
+  const fmt = useFormats();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const history = useProductHistory(product);
   const latest = history.data?.data.slice(0, 2) ?? [];
@@ -46,7 +50,7 @@ export function AuditTrailCard({
           component="h2"
           sx={{ fontSize: 15, fontWeight: 600, lineHeight: '22px' }}
         >
-          Audit trail
+          {words.auditTrail}
         </Typography>
         {history.data && history.data.data.length > 0 && (
           <Button
@@ -65,17 +69,13 @@ export function AuditTrailCard({
               textUnderlineOffset: '3px',
             }}
           >
-            View all
+            {t.insights.viewAll}
           </Button>
         )}
       </Box>
 
       {history.isPending ? (
-        <Stack
-          role="status"
-          aria-label="Loading the audit trail"
-          sx={{ gap: 3 }}
-        >
+        <Stack role="status" aria-label={words.loadingTrail} sx={{ gap: 3 }}>
           {[0, 1].map((row) => (
             <Stack key={row} sx={{ gap: 1 }}>
               <Skeleton variant="rounded" height={14} width="85%" />
@@ -85,7 +85,7 @@ export function AuditTrailCard({
         </Stack>
       ) : history.isError ? (
         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-          Couldn’t load the audit trail.{' '}
+          {words.trailFailed}{' '}
           <Button
             variant="text"
             color="inherit"
@@ -93,12 +93,12 @@ export function AuditTrailCard({
             onClick={() => void history.refetch()}
             sx={{ minWidth: 0, p: 0, fontSize: 13, verticalAlign: 'baseline' }}
           >
-            Try again
+            {t.common.retry}
           </Button>
         </Typography>
       ) : latest.length === 0 ? (
         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-          No changes recorded yet.
+          {words.noneRecorded}
         </Typography>
       ) : (
         <Box
@@ -121,13 +121,13 @@ export function AuditTrailCard({
               <Box component="strong" sx={{ fontWeight: 600 }}>
                 {entry.actor.name}
               </Box>{' '}
-              {historyPhrase(entry)}
+              {historyPhrase(entry, locale)}
               <Box
                 component="time"
                 dateTime={entry.at}
                 sx={{ display: 'block', color: 'text.secondary', mt: 0.5 }}
               >
-                {formatDateTimeIn(new Date(entry.at), history.data.timeZone)}
+                {fmt.dateTimeIn(new Date(entry.at), history.data.timeZone)}
               </Box>
             </Box>
           ))}

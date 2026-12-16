@@ -19,10 +19,10 @@ import { BarList } from '@/features/analytics/components/BarList';
 import { StatCard } from '@/features/analytics/components/StatCard';
 import { NewProductButton } from '@/features/products/components/NewProductButton';
 import { ProductQuickSearch } from '@/features/products/components/ProductQuickSearch';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
-import { formatNumber } from '@/lib/format/number';
 import { type Dashboard, useDashboard } from '../api';
-import { liveShare, weekChange } from '../figures';
+import { liveShare } from '../figures';
 import { DashboardHeader } from './DashboardHeader';
 import { NeedsAttention } from './NeedsAttention';
 import { WeekChart } from './WeekChart';
@@ -49,6 +49,8 @@ const ROW = {
 export function DashboardView() {
   const dashboard = useDashboard();
   const isAdmin = useCurrentUser().data?.role === 'ADMIN';
+  const t = useMessages();
+  const words = t.insights.dashboard;
   const data = dashboard.data;
   const firstRun = data?.products.total === 0;
 
@@ -60,7 +62,7 @@ export function DashboardView() {
           !firstRun && (
             <>
               <ProductQuickSearch />
-              <NewProductButton label="New product" />
+              <NewProductButton label={words.newProduct} />
             </>
           )
         }
@@ -75,13 +77,13 @@ export function DashboardView() {
               color="inherit"
               onClick={() => dashboard.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the dashboard.
+          {words.loadFailed}
           {dashboard.error instanceof ApiError &&
-            ` Reference ${dashboard.error.body.requestId}.`}
+            ` ${t.insights.reference} ${dashboard.error.body.requestId}.`}
         </Alert>
       ) : !data ? (
         <DashboardSkeleton />
@@ -90,12 +92,10 @@ export function DashboardView() {
           <FirstRunFigures />
           <EmptyState
             icon={Inventory2Outlined}
-            title="Create your first product"
-            action={<NewProductButton label="Create your first product" />}
+            title={words.firstProduct}
+            action={<NewProductButton label={words.firstProduct} />}
           >
-            Add its details, materials, sustainability data, certifications and
-            documents. When you publish it, DPP Studio creates its passport,
-            public link and QR code.
+            {words.firstProductBody}
           </EmptyState>
         </>
       ) : (
@@ -126,60 +126,63 @@ function Strong({ children }: { children: string }) {
 
 function Figures({ data }: { data: Dashboard }) {
   const { products, passports, views } = data;
-  const change = weekChange(views.thisWeek, views.previousWeek);
+  const t = useMessages();
+  const words = t.insights.dashboard;
+  const fmt = useFormats();
+  const change = fmt.weekChange(views.thisWeek, views.previousWeek);
   return (
-    <Box component="section" aria-label="Key figures" sx={FIGURES_GRID}>
+    <Box component="section" aria-label={words.keyFigures} sx={FIGURES_GRID}>
       <StatCard
-        label="Total products"
+        label={words.totalProducts}
         icon={Inventory2Outlined}
-        value={formatNumber(products.total)}
+        value={fmt.number(products.total)}
         note={
           products.addedThisMonth > 0 ? (
             <>
-              <Strong>{`+${formatNumber(products.addedThisMonth)}`}</Strong>{' '}
-              added this month
+              <Strong>{`+${fmt.number(products.addedThisMonth)}`}</Strong>{' '}
+              {words.addedThisMonth}
             </>
           ) : (
-            'None added this month'
+            words.noneAddedThisMonth
           )
         }
       />
       <StatCard
-        label="Published passports"
+        label={words.publishedPassports}
         icon={BadgeOutlined}
-        value={formatNumber(passports.live)}
+        value={fmt.number(passports.live)}
         note={
           passports.live > 0
-            ? `${liveShare(passports.live, products.total)}% of catalogue live`
-            : 'Publish a product to create one'
+            ? words.catalogueLive(liveShare(passports.live, products.total))
+            : words.publishToCreate
         }
       />
       <StatCard
-        label="QR codes generated"
+        label={words.qrCodes}
         icon={QrCode2Outlined}
-        value={formatNumber(passports.created)}
+        value={fmt.number(passports.created)}
         note={
           passports.created === 0
-            ? 'Created on publish'
+            ? words.createdOnPublish
             : passports.withdrawn === 0
-              ? 'None withdrawn'
-              : `${formatNumber(passports.withdrawn)} withdrawn`
+              ? words.noneWithdrawn
+              : words.withdrawn(passports.withdrawn)
         }
       />
       <StatCard
-        label="Total passport views"
+        label={words.totalViews}
         icon={VisibilityOutlined}
-        value={formatNumber(views.total)}
+        value={fmt.number(views.total)}
         note={
           views.total === 0 ? (
-            'No scans yet'
+            t.insights.noScansYet
           ) : change ? (
             <>
-              <Strong>{change}</Strong> vs previous week
+              <Strong>{change}</Strong> {words.vsPreviousWeek}
             </>
           ) : (
             <>
-              <Strong>{formatNumber(views.thisWeek)}</Strong> this week
+              <Strong>{fmt.number(views.thisWeek)}</Strong> {words.thisWeek}
             </>
           )
         }
@@ -190,20 +193,26 @@ function Figures({ data }: { data: Dashboard }) {
 
 /** Before the first product: zeros, and what each figure waits for. */
 function FirstRunFigures() {
+  const t = useMessages();
+  const words = t.insights.dashboard;
   return (
-    <Box component="section" aria-label="Key figures" sx={FIGURES_GRID}>
-      <StatCard label="Total products" value="0" note="No products yet" />
+    <Box component="section" aria-label={words.keyFigures} sx={FIGURES_GRID}>
       <StatCard
-        label="Published passports"
+        label={words.totalProducts}
         value="0"
-        note="Publish a product to create one"
+        note={words.noProductsYet}
       />
       <StatCard
-        label="QR codes generated"
+        label={words.publishedPassports}
         value="0"
-        note="Created on publish"
+        note={words.publishToCreate}
       />
-      <StatCard label="Total passport views" value="0" note="No scans yet" />
+      <StatCard label={words.qrCodes} value="0" note={words.createdOnPublish} />
+      <StatCard
+        label={words.totalViews}
+        value="0"
+        note={t.insights.noScansYet}
+      />
     </Box>
   );
 }
@@ -211,6 +220,8 @@ function FirstRunFigures() {
 /** Views ever, the leader's bar in the accent colour and the rest relative to it. */
 function MostViewed({ products }: { products: Dashboard['topProducts'] }) {
   const titleId = useId();
+  const t = useMessages();
+  const fmt = useFormats();
   const leader = products[0]?.views ?? 0;
   return (
     <Card
@@ -231,12 +242,11 @@ function MostViewed({ products }: { products: Dashboard['topProducts'] }) {
         component="h2"
         sx={{ fontSize: 16, lineHeight: '24px', fontWeight: 600 }}
       >
-        Most viewed products
+        {t.insights.mostViewed}
       </Typography>
       {products.length === 0 ? (
         <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-          No views yet. Once a published passport is scanned or opened, its
-          product appears here.
+          {t.insights.dashboard.noViewsYet}
         </Typography>
       ) : (
         <BarList
@@ -244,7 +254,7 @@ function MostViewed({ products }: { products: Dashboard['topProducts'] }) {
           rows={products.map((product, index) => ({
             key: product.id,
             label: `${index + 1} · ${product.name}`,
-            value: formatNumber(product.views),
+            value: fmt.number(product.views),
             fraction: leader > 0 ? product.views / leader : 0,
             highlight: index === 0,
           }))}

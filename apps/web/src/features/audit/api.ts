@@ -12,15 +12,18 @@ export type AuditChange = components['schemas']['AuditChange'];
 export type ProductHistory = components['schemas']['ProductHistory'];
 export type ProductHistoryEntry = components['schemas']['ProductHistoryEntry'];
 
-/** The audit log's "Action type" filter (the API's AuditLogQuery.type). */
+/**
+ * The audit log's "Action type" filter (the API's AuditLogQuery.type). The
+ * view names each with the glossary's word: "Products" · "Prodotti".
+ */
 export const ACTION_TYPES = [
-  { value: 'products', label: 'Products' },
-  { value: 'passports', label: 'Passports' },
-  { value: 'users', label: 'Users' },
-  { value: 'categories', label: 'Categories' },
-  { value: 'organization', label: 'Organization' },
+  'products',
+  'passports',
+  'users',
+  'categories',
+  'organization',
 ] as const;
-export type ActionType = (typeof ACTION_TYPES)[number]['value'];
+export type ActionType = (typeof ACTION_TYPES)[number];
 
 export interface AuditLogFilters {
   userId?: string;

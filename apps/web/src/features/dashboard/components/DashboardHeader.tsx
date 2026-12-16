@@ -4,7 +4,7 @@ import Skeleton from '@mui/material/Skeleton';
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useCurrentUser } from '@/features/auth/session';
-import { formatLongDate } from '@/lib/format/date';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 
 /**
  * "Dashboard" with "Nordvik Outdoor · Sunday, 13 December 2026" under it.
@@ -13,12 +13,14 @@ import { formatLongDate } from '@/lib/format/date';
  */
 export function DashboardHeader({ actions }: { actions?: ReactNode }) {
   const { data: user } = useCurrentUser();
+  const t = useMessages();
+  const fmt = useFormats();
   return (
     <PageHeader
-      title="Dashboard"
+      title={t.common.dashboard}
       subtitle={
         user ? (
-          `${user.organization.name} · ${formatLongDate(new Date())}`
+          `${user.organization.name} · ${fmt.longDate(new Date())}`
         ) : (
           <Skeleton width={260} />
         )

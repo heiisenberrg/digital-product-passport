@@ -5,9 +5,8 @@ import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useId } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
-import { weekdayOf } from '@/features/analytics/chart';
-import { formatDay } from '@/lib/format/date';
-import { formatNumber } from '@/lib/format/number';
+import { shortWeekdayOf } from '@/features/analytics/chart';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import type { Dashboard } from '../api';
 import { weekBars } from '../figures';
 
@@ -27,6 +26,9 @@ export function WeekChart({
   today: number;
 }) {
   const titleId = useId();
+  const t = useMessages();
+  const fmt = useFormats();
+  const locale = useLocale();
   const bars = weekBars(week);
   const total = bars.reduce((sum, bar) => sum + bar.scans, 0);
 
@@ -61,13 +63,14 @@ export function WeekChart({
             component="h2"
             sx={{ fontSize: 16, lineHeight: '24px', fontWeight: 600 }}
           >
-            Scans · last 7 days
+            {t.insights.scansLastDays(7)}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
             <Box component="strong" sx={{ color: 'text.primary' }}>
-              {formatNumber(total)}
+              {fmt.number(total)}
             </Box>{' '}
-            {total === 1 ? 'scan' : 'scans'} · {formatNumber(today)} today
+            {t.insights.scanNoun(total)} ·{' '}
+            {t.insights.dashboard.todayCount(today)}
           </Typography>
         </Box>
         <Link
@@ -83,7 +86,7 @@ export function WeekChart({
             alignItems: 'center',
           }}
         >
-          View analytics →
+          {t.insights.dashboard.viewAnalytics}
         </Link>
       </Box>
 
@@ -125,7 +128,7 @@ export function WeekChart({
                       : 'text.secondary',
                 }}
               >
-                {formatNumber(bar.scans)}
+                {fmt.number(bar.scans)}
               </Typography>
               <Box
                 sx={{
@@ -153,24 +156,26 @@ export function WeekChart({
                 color: bar.today ? 'dpp.chartHighlightText' : 'text.secondary',
               }}
             >
-              {bar.today ? 'Today' : weekdayOf(bar.date).slice(0, 3)}
+              {bar.today ? t.insights.today : shortWeekdayOf(bar.date, locale)}
             </Typography>
           ))}
         </Box>
       </Box>
 
       <Box component="table" sx={visuallyHidden}>
-        <caption>Scans per day, last 7 days</caption>
+        <caption>{t.insights.dashboard.scansPerDay}</caption>
         <thead>
           <tr>
-            <th scope="col">Day</th>
-            <th scope="col">Scans</th>
+            <th scope="col">{t.insights.day}</th>
+            <th scope="col">{t.common.scans}</th>
           </tr>
         </thead>
         <tbody>
           {bars.map((bar) => (
             <tr key={bar.date}>
-              <th scope="row">{bar.today ? 'Today' : formatDay(bar.date)}</th>
+              <th scope="row">
+                {bar.today ? t.insights.today : fmt.day(bar.date)}
+              </th>
               <td>{bar.scans}</td>
             </tr>
           ))}

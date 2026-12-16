@@ -8,8 +8,7 @@ import type { SvgIconProps } from '@mui/material/SvgIcon';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { type ComponentType, Fragment, type ReactNode, useId } from 'react';
-import { formatDay } from '@/lib/format/date';
-import { countOf } from '@/lib/format/number';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import type { Dashboard } from '../api';
 
 /** How many items a note names before "and 2 more". */
@@ -52,6 +51,8 @@ export function NeedsAttention({
   attention: Dashboard['attention'];
 }) {
   const titleId = useId();
+  const words = useMessages().insights.dashboard;
+  const fmt = useFormats();
   const {
     expiredCertifications: expired,
     draftsMissingSustainability: drafts,
@@ -76,27 +77,20 @@ export function NeedsAttention({
         component="h2"
         sx={{ fontSize: 16, lineHeight: '24px', fontWeight: 600 }}
       >
-        Needs attention
+        {words.needsAttention}
       </Typography>
 
       {expired.length > 0 && (
-        <Note
-          tone="error"
-          title={
-            expired.length === 1
-              ? 'Certificate expired'
-              : `${expired.length} certificates expired`
-          }
-        >
+        <Note tone="error" title={words.certificatesExpired(expired.length)}>
           {named(expired).map((certification) => (
             <Box key={certification.id}>
-              {certification.name} on{' '}
+              {words.certificationOn(certification.name)}{' '}
               <ProductLink
                 href={`/products/${certification.product.id}/certifications`}
               >
                 {certification.product.name}
               </ProductLink>{' '}
-              expired on {formatDay(certification.expiryDate)}.
+              {words.expiredOn(fmt.day(certification.expiryDate))}
             </Box>
           ))}
           <More count={expired.length} />
@@ -104,10 +98,7 @@ export function NeedsAttention({
       )}
 
       {drafts.length > 0 && (
-        <Note
-          tone="warning"
-          title={`${countOf(drafts.length, 'draft')} missing sustainability data`}
-        >
+        <Note tone="warning" title={words.draftsMissing(drafts.length)}>
           {named(drafts).map((draft, index, shown) => (
             <Fragment key={draft.id}>
               <ProductLink href={`/products/${draft.id}/sustainability`}>
@@ -125,9 +116,8 @@ export function NeedsAttention({
       )}
 
       {expired.length === 0 && drafts.length === 0 && (
-        <Note tone="neutral" title="Nothing needs attention">
-          No certificate has expired, and every draft has its sustainability
-          data.
+        <Note tone="neutral" title={words.allClear}>
+          {words.allClearBody}
         </Note>
       )}
     </Card>
@@ -140,8 +130,9 @@ function named<T>(items: T[]): T[] {
 
 /** "and 2 more." after the items named, when there are more. */
 function More({ count, inline = false }: { count: number; inline?: boolean }) {
+  const words = useMessages().insights.dashboard;
   if (count <= NAMED) return null;
-  const text = `and ${count - NAMED} more.`;
+  const text = words.andMore(count - NAMED);
   return inline ? <> {text}</> : <Box>{text}</Box>;
 }
 

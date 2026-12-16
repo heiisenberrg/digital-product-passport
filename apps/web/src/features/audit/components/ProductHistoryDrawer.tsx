@@ -12,12 +12,8 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId, useState } from 'react';
 import type { Product } from '@/features/products/api';
-import {
-  dayIn,
-  formatDay,
-  formatTimeIn,
-  formatTimeZone,
-} from '@/lib/format/date';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
+import { dayIn } from '@/lib/format/date';
 import { type ProductHistoryEntry, useProductHistory } from '../api';
 import { historyPhrase } from '../describe';
 import { ChangeList } from './ChangeList';
@@ -41,6 +37,9 @@ export function ProductHistoryDrawer({
   product,
 }: ProductHistoryDrawerProps) {
   const titleId = useId();
+  const t = useMessages();
+  const words = t.insights.audit;
+  const fmt = useFormats();
   const history = useProductHistory(product);
   const timeZone = history.data?.timeZone;
 
@@ -82,7 +81,7 @@ export function ProductHistoryDrawer({
             component="h2"
             sx={{ fontSize: 20, lineHeight: '28px', fontWeight: 600 }}
           >
-            History
+            {words.historyTitle}
           </Typography>
           <Typography
             sx={{
@@ -92,11 +91,11 @@ export function ProductHistoryDrawer({
             }}
           >
             {product.name}
-            {timeZone && ` · times in ${formatTimeZone(timeZone)}`}
+            {timeZone && ` · ${words.historyTimes(fmt.timeZone(timeZone))}`}
           </Typography>
         </Stack>
         <IconButton
-          aria-label="Close"
+          aria-label={t.common.close}
           onClick={onClose}
           sx={{ width: 44, height: 44, flex: 'none' }}
         >
@@ -109,7 +108,7 @@ export function ProductHistoryDrawer({
           <Stack
             role="status"
             aria-busy="true"
-            aria-label="Loading the history"
+            aria-label={words.loadingHistory}
             sx={{ gap: 5 }}
           >
             {[0, 1, 2, 3].map((row) => (
@@ -128,15 +127,15 @@ export function ProductHistoryDrawer({
                 size="small"
                 onClick={() => void history.refetch()}
               >
-                Try again
+                {t.common.retry}
               </Button>
             }
           >
-            Couldn’t load the history.
+            {words.historyFailed}
           </Alert>
         ) : history.data.data.length === 0 ? (
           <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-            No changes recorded yet.
+            {words.noneRecorded}
           </Typography>
         ) : (
           <Stack sx={{ gap: 5 }}>
@@ -151,8 +150,10 @@ export function ProductHistoryDrawer({
             ))}
             {history.data.meta.total > history.data.data.length && (
               <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                The latest {history.data.data.length} of{' '}
-                {history.data.meta.total} changes.
+                {words.latestOf(
+                  history.data.data.length,
+                  history.data.meta.total,
+                )}
               </Typography>
             )}
           </Stack>
@@ -186,6 +187,8 @@ function DayGroup({
   timeZone: string;
 }) {
   const headingId = useId();
+  const words = useMessages().insights.audit;
+  const fmt = useFormats();
   return (
     <Box component="section" aria-labelledby={headingId}>
       <Typography
@@ -200,7 +203,7 @@ function DayGroup({
           mb: 1,
         }}
       >
-        {today ? `Today · ${formatDay(day)}` : formatDay(day)}
+        {today ? words.todayOn(fmt.day(day)) : fmt.day(day)}
       </Typography>
       <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none' }}>
         {entries.map((entry) => (
@@ -218,6 +221,9 @@ function HistoryItem({
   entry: ProductHistoryEntry;
   timeZone: string;
 }) {
+  const words = useMessages().insights.audit;
+  const fmt = useFormats();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const changesId = useId();
   const expandable = entry.changes.length > 0 || entry.requestId !== null;
@@ -252,14 +258,14 @@ function HistoryItem({
         <Box component="strong" sx={{ fontWeight: 600 }}>
           {entry.actor.name}
         </Box>{' '}
-        {historyPhrase(entry)}
+        {historyPhrase(entry, locale)}
       </Typography>
       <Box
         component="time"
         dateTime={entry.at}
         sx={{ fontFamily: MONO, fontSize: 12, color: 'text.secondary' }}
       >
-        {formatTimeIn(new Date(entry.at), timeZone)}
+        {fmt.timeIn(new Date(entry.at), timeZone)}
       </Box>
       {expandable && (
         <Box>
@@ -279,7 +285,7 @@ function HistoryItem({
             }
             sx={{ minHeight: 32, px: 1.5, ml: -1.5, fontSize: 12 }}
           >
-            {open ? 'Hide changes' : 'Show changes'}
+            {open ? words.hideChanges : words.showChanges}
           </Button>
         </Box>
       )}
