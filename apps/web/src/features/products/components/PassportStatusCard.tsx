@@ -20,7 +20,8 @@ import { QrCodeDialog, QrCodeImage } from './QrCodeDialog';
  * The rail's "Product passport" card. Before the first publish: a placeholder
  * where the QR code will be, and what publishing will create. After it: the
  * QR code, the version, when it was first published, and the passport ID
- * with its link.
+ * with its link. Once unpublished: the code greyed, the last version, the
+ * passport ID it keeps, and what publishing again does.
  */
 export function PassportStatusCard({ product }: { product?: Product }) {
   const titleId = useId();
@@ -50,7 +51,9 @@ export function PassportStatusCard({ product }: { product?: Product }) {
           <StatusPill tone="neutral">Active</StatusPill>
         )}
       </Box>
-      {product && passport ? (
+      {product && passport?.status === 'WITHDRAWN' ? (
+        <Withdrawn product={product} passport={passport} />
+      ) : product && passport ? (
         <Published product={product} passport={passport} />
       ) : (
         <NotPublished created={Boolean(product)} />
@@ -154,6 +157,73 @@ function Published({
           product={{ ...product, passport }}
         />
       )}
+    </>
+  );
+}
+
+function Withdrawn({
+  product,
+  passport,
+}: {
+  product: Product;
+  passport: PassportBrief;
+}) {
+  return (
+    <>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        {/* Greyed: the code now leads to "no longer available". */}
+        <Box
+          sx={{
+            flex: 'none',
+            p: '6px',
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: '8px',
+            bgcolor: 'common.white',
+            opacity: 0.55,
+          }}
+        >
+          <QrCodeImage productId={product.id} size={104} />
+        </Box>
+        <Box
+          component="dl"
+          sx={{
+            m: 0,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2.5,
+            fontSize: 13,
+            '& dt': { fontSize: 12, color: 'text.secondary' },
+            '& dd': { m: 0, mt: '2px' },
+          }}
+        >
+          <div>
+            <dt>Status</dt>
+            <dd>
+              <StatusPill tone="withdrawn">Withdrawn</StatusPill>
+            </dd>
+          </div>
+          <div>
+            <dt>Last version</dt>
+            <dd>v{passport.version}</dd>
+          </div>
+        </Box>
+      </Box>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+          Passport ID · kept
+        </Typography>
+        <Typography
+          variant="mono"
+          sx={{ fontSize: 12, wordBreak: 'break-all' }}
+        >
+          {passport.publicId}
+        </Typography>
+      </Box>
+      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+        Publishing again makes this passport active as v{passport.version + 1}.
+      </Typography>
     </>
   );
 }

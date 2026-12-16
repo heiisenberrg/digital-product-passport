@@ -153,6 +153,32 @@ export function usePublish(id: string) {
   });
 }
 
+/**
+ * Administrators only. Takes the passport offline (withdrawn as unpublished)
+ * and makes the product a draft again. Settles once the product has been
+ * fetched again, so the header shows the new state.
+ */
+export function useUnpublish(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST('/products/{id}/unpublish', {
+          params: { path: { id } },
+        }),
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: productListKey });
+      void queryClient.invalidateQueries({ queryKey: passportsRoot });
+      void queryClient.invalidateQueries({ queryKey: dashboardRoot });
+      return queryClient.invalidateQueries({
+        queryKey: productKey(id),
+        exact: true,
+      });
+    },
+  });
+}
+
 /** Saves a new draft. The Categories page's counts change with it. */
 export function useCreateProduct() {
   const queryClient = useQueryClient();
@@ -200,6 +226,29 @@ export function useDeleteProduct() {
       void queryClient.invalidateQueries({ queryKey: categoriesKey });
       // Its passport, if it had one, is now withdrawn; and it leaves the
       // most viewed products.
+      void queryClient.invalidateQueries({ queryKey: passportsRoot });
+      void queryClient.invalidateQueries({ queryKey: analyticsRoot });
+      void queryClient.invalidateQueries({ queryKey: dashboardRoot });
+      return queryClient.invalidateQueries({ queryKey: productListKey });
+    },
+  });
+}
+
+/**
+ * Administrators only. Brings a deleted product back; a passport its delete
+ * withdrew is active again. Settles once the lists have been fetched again.
+ */
+export function useRestoreProduct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.POST('/products/{id}/restore', { params: { path: { id } } }),
+      ),
+    onSuccess: (product) =>
+      queryClient.setQueryData(productKey(product.id), product),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: categoriesKey });
       void queryClient.invalidateQueries({ queryKey: passportsRoot });
       void queryClient.invalidateQueries({ queryKey: analyticsRoot });
       void queryClient.invalidateQueries({ queryKey: dashboardRoot });

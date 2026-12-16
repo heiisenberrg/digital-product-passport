@@ -485,7 +485,13 @@ export const theme = createTheme({
     },
     MuiMenuItem: {
       styleOverrides: {
-        root: { minHeight: 44, padding: '0 14px', fontSize: 14 },
+        root: ({ theme }) => ({
+          minHeight: 44,
+          padding: '0 14px',
+          fontSize: 14,
+          // MUI drops the height to auto from 600px up; menus keep 44px targets.
+          [theme.breakpoints.up('sm')]: { minHeight: 44 },
+        }),
       },
     },
     MuiTooltip: {

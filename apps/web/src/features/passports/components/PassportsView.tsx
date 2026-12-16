@@ -3,6 +3,7 @@
 import ContactPageOutlined from '@mui/icons-material/ContactPageOutlined';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
+import RestoreOutlined from '@mui/icons-material/RestoreOutlined';
 import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -28,6 +29,7 @@ import { StatusPill } from '@/components/feedback/StatusPill';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Highlight } from '@/components/search/Highlight';
 import { SearchField } from '@/components/search/SearchField';
+import { useCurrentUser } from '@/features/auth/session';
 import {
   PassportLinkField,
   QrCodeDialog,
@@ -35,6 +37,8 @@ import {
   qrCodeSrc,
   type QrSubject,
 } from '@/features/products/components/QrCodeDialog';
+import { RestoreProductDialog } from '@/features/products/components/RestoreProductDialog';
+import { UnpublishDialog } from '@/features/products/components/UnpublishDialog';
 import { ApiError } from '@/lib/api/client';
 import { formatShortDate } from '@/lib/format/date';
 import { countOf, formatNumber } from '@/lib/format/number';
@@ -63,8 +67,9 @@ const STATUS_NAMES: Record<PassportStatus, string> = {
  * The Passports page: the organization's published passports, a page at a
  * time, with withdrawn ones (and why), and the selected one's QR code and
  * link beside the table. The first passport is selected until another is
- * chosen. The search, status tab and page live in the address bar. Reads the
- * URL: render inside <Suspense>.
+ * chosen. The search, status tab and page live in the address bar.
+ * Administrators also restore a deleted product from its row and unpublish the
+ * selected passport. Reads the URL: render inside <Suspense>.
  */
 export function PassportsView() {
   const [state, setState] = useUrlState(readPassportList, writePassportList);
@@ -85,8 +90,19 @@ export function PassportsView() {
     open: boolean;
     subject: QrSubject;
   } | null>(null);
+  const [acting, setActing] = useState<{
+    key: number;
+    open: boolean;
+    kind: 'restore' | 'unpublish';
+    item: PassportListItem;
+  } | null>(null);
   const opened = useRef(0);
   const panelId = useId();
+  const isAdmin = useCurrentUser().data?.role === 'ADMIN';
+  const act = (kind: 'restore' | 'unpublish', item: PassportListItem) =>
+    setActing({ key: ++opened.current, open: true, kind, item });
+  const closeAct = () =>
+    setActing((current) => current && { ...current, open: false });
 
   const list = passports.data;
   const counts = list?.counts;
@@ -264,6 +280,9 @@ export function PassportsView() {
                             panelId={panelId}
                             onSelect={() => setSelectedId(item.publicId)}
                             onShowQr={() => showQr(item)}
+                            onRestore={
+                              isAdmin ? () => act('restore', item) : undefined
+                            }
                           />
                         ))}
                       </TableBody>
@@ -276,7 +295,15 @@ export function PassportsView() {
                     sx={{ px: 4, py: 3, borderTop: 1, borderColor: 'divider' }}
                   />
                 </Card>
-                <SelectedPassport id={panelId} item={selected} />
+                <SelectedPassport
+                  id={panelId}
+                  item={selected}
+                  onUnpublish={
+                    isAdmin && selected.status === 'ACTIVE'
+                      ? () => act('unpublish', selected)
+                      : undefined
+                  }
+                />
               </Box>
             )}
           </Box>
@@ -291,6 +318,32 @@ export function PassportsView() {
             setShowingQr((current) => current && { ...current, open: false })
           }
           product={showingQr.subject}
+        />
+      )}
+      {acting?.kind === 'restore' && (
+        <RestoreProductDialog
+          key={acting.key}
+          open={acting.open}
+          onClose={closeAct}
+          product={{
+            id: acting.item.product.id,
+            name: acting.item.product.name,
+            // Deleted while published; unpublished first, it stays a draft.
+            status:
+              acting.item.withdrawal?.reason === 'UNPUBLISHED'
+                ? 'DRAFT'
+                : 'PUBLISHED',
+            passport: acting.item,
+          }}
+        />
+      )}
+      {acting?.kind === 'unpublish' && (
+        <UnpublishDialog
+          key={acting.key}
+          open={acting.open}
+          onClose={closeAct}
+          product={acting.item.product}
+          passport={acting.item}
         />
       )}
     </Stack>
@@ -357,7 +410,7 @@ function NoPassports({
       {state.q
         ? status && `Among the ${status} passports.`
         : state.status === 'WITHDRAWN'
-          ? 'A passport is withdrawn when its product is deleted.'
+          ? 'A passport is withdrawn when its product is deleted or unpublished.'
           : 'A passport is active while its product is published.'}
     </EmptyState>
   );
@@ -386,6 +439,7 @@ function PassportRow({
   panelId,
   onSelect,
   onShowQr,
+  onRestore,
 }: {
   item: PassportListItem;
   /** The search, highlighted where it matches. */
@@ -394,9 +448,13 @@ function PassportRow({
   panelId: string;
   onSelect: () => void;
   onShowQr: () => void;
+  /** For administrators, on a deleted product's passport. */
+  onRestore?: () => void;
 }) {
   const { name, sku } = item.product;
   const withdrawn = item.status === 'WITHDRAWN';
+  const deleted = item.product.deletedAt !== null;
+  const unpublished = !deleted && item.withdrawal?.reason === 'UNPUBLISHED';
   return (
     // Clicking anywhere in the row selects it; the name is the keyboard's way.
     <TableRow
@@ -511,19 +569,50 @@ function PassportRow({
           >
             <DownloadOutlined sx={{ fontSize: 20 }} />
           </IconButton>
+          {deleted && onRestore && (
+            <Button
+              variant="outlined"
+              color="inherit"
+              size="small"
+              startIcon={<RestoreOutlined />}
+              aria-label={`Restore product ${name}`}
+              onClick={onRestore}
+              sx={{ ml: 1.5, px: 2.5 }}
+            >
+              Restore product
+            </Button>
+          )}
+          {unpublished && (
+            <Button
+              component={NextLink}
+              href={`/products/${item.product.id}/edit`}
+              variant="outlined"
+              color="inherit"
+              size="small"
+              aria-label={`Open editor for ${name}`}
+              sx={{ ml: 1.5, px: 2.5 }}
+            >
+              Open editor
+            </Button>
+          )}
         </Box>
       </TableCell>
     </TableRow>
   );
 }
 
-/** Beside the table: the selected passport's code, link and downloads. */
+/**
+ * Beside the table: the selected passport's code, link and downloads, and
+ * Unpublish for administrators while it is active.
+ */
 function SelectedPassport({
   id,
   item,
+  onUnpublish,
 }: {
   id: string;
   item: PassportListItem;
+  onUnpublish?: () => void;
 }) {
   const headingId = useId();
   const productId = item.product.id;
@@ -596,6 +685,11 @@ function SelectedPassport({
           Download SVG
         </Button>
       </Box>
+      {onUnpublish && (
+        <Button variant="outlined" color="inherit" onClick={onUnpublish}>
+          Unpublish
+        </Button>
+      )}
     </Card>
   );
 }

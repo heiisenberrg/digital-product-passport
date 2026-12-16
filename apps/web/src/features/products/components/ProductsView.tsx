@@ -57,6 +57,7 @@ import {
 } from '../list-params';
 import { DeleteProductDialog } from './DeleteProductDialog';
 import { NewProductButton } from './NewProductButton';
+import { ProductListNav } from './ProductListNav';
 import {
   NO_FILTERS,
   ProductSearchCard,
@@ -133,6 +134,9 @@ export function ProductsView() {
           counts && counts.all > 0 && <NewProductButton label="New product" />
         }
       />
+      {isAdmin && counts && counts.deleted > 0 && (
+        <ProductListNav current="active" deleted={counts.deleted} />
+      )}
 
       {products.isError ? (
         <Alert
@@ -290,7 +294,7 @@ export function ProductsView() {
                           </Stack>
                         </TableCell>
                         <TableCell>
-                          {product.passport ? (
+                          {product.passport?.status === 'ACTIVE' ? (
                             <QrThumb
                               product={{
                                 ...product,
@@ -302,7 +306,7 @@ export function ProductsView() {
                             <Typography
                               sx={{ fontSize: 12, color: 'text.secondary' }}
                             >
-                              On publish
+                              {product.passport ? 'Withdrawn' : 'On publish'}
                             </Typography>
                           )}
                         </TableCell>
@@ -465,16 +469,39 @@ function placeOf(product: ProductSummary): string {
     : category;
 }
 
-/** "v2 · 14 Sep" once published (the live version and when); "Edited 14 Sep" on a draft. */
+/**
+ * "v2 · 14 Sep" once published (the live version and when); "Edited 14 Sep"
+ * on a draft; "Passport withdrawn" once unpublished.
+ */
 function StatusLine({ product }: { product: ProductSummary }) {
   const { passport } = product;
-  return passport ? (
+  if (!passport) {
+    return <>Edited {formatDayMonth(new Date(product.updatedAt))}</>;
+  }
+  if (passport.status === 'WITHDRAWN') return <>Passport withdrawn</>;
+  return (
     <>
       v{passport.version} · {formatDayMonth(new Date(passport.publishedAt))}
     </>
-  ) : (
-    <>Edited {formatDayMonth(new Date(product.updatedAt))}</>
   );
+}
+
+/** The passport while it is public: an unpublished one's link says it's gone. */
+function livePassport(product: ProductSummary) {
+  return product.passport?.status === 'ACTIVE' ? product.passport : null;
+}
+
+/** Why a draft's passport actions are off: the tooltip, and a few words. */
+function whyNot(product: ProductSummary): { tip: string; short: string } {
+  return product.passport
+    ? {
+        tip: 'The passport is withdrawn. Publish again to make it public.',
+        short: 'passport withdrawn',
+      }
+    : {
+        tip: 'Available after publishing',
+        short: 'available after publishing',
+      };
 }
 
 /** "Published" or "Draft", as a status chip. */
@@ -639,15 +666,20 @@ function QrThumb({
   );
 }
 
-/** A draft's action that needs a passport: disabled, with the reason. */
-function NotYet({ label, children }: { label: string; children: ReactNode }) {
+/** A draft's action that needs a public passport: disabled, with the reason. */
+function NotYet({
+  label,
+  reason,
+  children,
+}: {
+  label: string;
+  reason: { tip: string; short: string };
+  children: ReactNode;
+}) {
   return (
-    <Tooltip title="Available after publishing">
+    <Tooltip title={reason.tip}>
       <span>
-        <IconButton
-          disabled
-          aria-label={`${label} (available after publishing)`}
-        >
+        <IconButton disabled aria-label={`${label} (${reason.short})`}>
           {children}
         </IconButton>
       </span>
@@ -656,7 +688,7 @@ function NotYet({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function RowActions({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
-  const { passport } = product;
+  const passport = livePassport(product);
   return (
     <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
       <IconButton
@@ -666,10 +698,10 @@ function RowActions({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
       >
         <EditOutlined sx={{ fontSize: 20 }} />
       </IconButton>
-      {product.passport ? (
+      {passport ? (
         <IconButton
           component="a"
-          href={product.passport.url}
+          href={passport.url}
           target="_blank"
           rel="noopener"
           aria-label={`Open the passport of ${product.name} (opens in a new tab)`}
@@ -677,7 +709,7 @@ function RowActions({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
           <OpenInNewOutlined sx={{ fontSize: 20 }} />
         </IconButton>
       ) : (
-        <NotYet label="Open passport">
+        <NotYet label="Open passport" reason={whyNot(product)}>
           <OpenInNewOutlined sx={{ fontSize: 20 }} />
         </NotYet>
       )}
@@ -689,7 +721,7 @@ function RowActions({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
           <DownloadOutlined sx={{ fontSize: 20 }} />
         </IconButton>
       ) : (
-        <NotYet label="Download QR code">
+        <NotYet label="Download QR code" reason={whyNot(product)}>
           <DownloadOutlined sx={{ fontSize: 20 }} />
         </NotYet>
       )}
@@ -715,7 +747,8 @@ function ProductCard({
   onShowQr,
 }: ActionProps & { query: string }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const { passport } = product;
+  const passport = livePassport(product);
+  const off = product.passport ? 'passport withdrawn' : 'after publishing';
   const menuId = `actions-${product.id}`;
   return (
     <Card
@@ -762,10 +795,10 @@ function ProductCard({
         <MenuItem component={NextLink} href={`/products/${product.id}/edit`}>
           Edit
         </MenuItem>
-        {product.passport ? (
+        {passport ? (
           <MenuItem
             component="a"
-            href={product.passport.url}
+            href={passport.url}
             target="_blank"
             rel="noopener"
             onClick={() => setAnchor(null)}
@@ -773,7 +806,7 @@ function ProductCard({
             Open passport
           </MenuItem>
         ) : (
-          <MenuItem disabled>Open passport · after publishing</MenuItem>
+          <MenuItem disabled>Open passport · {off}</MenuItem>
         )}
         {passport ? (
           <MenuItem
@@ -785,7 +818,7 @@ function ProductCard({
             Download QR code
           </MenuItem>
         ) : (
-          <MenuItem disabled>Download QR code · after publishing</MenuItem>
+          <MenuItem disabled>Download QR code · {off}</MenuItem>
         )}
         {isAdmin && (
           <MenuItem

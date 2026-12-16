@@ -239,7 +239,11 @@ docker-compose.yml      the full stack, or only the database
   product or passport ID, users by name or email; status, category and country filters;
   sortable columns; pages of 25, 50 or 100; the address bar keeps it all. The dashboard's
   quick search opens a product from the header, and Analytics narrows to one product
-- [ ] Soft delete with restore and unpublish (deleting is already soft in core)
+- [x] Soft delete with restore and unpublish: administrators see the deleted products under
+  Products › Deleted and restore one (its passport is active again, same ID, QR code and
+  version; refused while another product has its SKU and serial number), and unpublish a
+  passport from the editor's More actions or the Passports page (its link then says it's no
+  longer available; publishing again brings it back as the next version)
 - [ ] Passport version history and diff
 - [ ] Audit logs
 - [ ] Redis caching

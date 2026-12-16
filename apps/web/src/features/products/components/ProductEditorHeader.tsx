@@ -1,22 +1,29 @@
 'use client';
 
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
+import MoreHorizOutlined from '@mui/icons-material/MoreHorizOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
 import Box from '@mui/material/Box';
 import Breadcrumbs from '@mui/material/Breadcrumbs';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useId, useState } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
+import { useCurrentUser } from '@/features/auth/session';
 import type { PassportBrief, Product, PublishReadiness } from '../api';
 import { thingsNeeded } from '../readiness';
 import { type EditorSection, SECTIONS } from '../sections';
+import { DeleteProductDialog } from './DeleteProductDialog';
 import { PublishDialog, type PublishStep } from './PublishDialog';
 import { QrCodeDialog } from './QrCodeDialog';
+import { UnpublishDialog } from './UnpublishDialog';
 
 export type { EditorSection } from '../sections';
 
@@ -84,7 +91,11 @@ export function ProductEditorHeader(props: ProductEditorHeaderProps) {
               </span>
             ) : (
               <>
-                {props.product.passport ? (
+                {props.product.passport?.status === 'WITHDRAWN' ? (
+                  <StatusPill tone="withdrawn">
+                    Draft · passport withdrawn
+                  </StatusPill>
+                ) : props.product.passport ? (
                   <StatusPill tone="neutral">
                     Published · v{props.product.passport.version}
                   </StatusPill>
@@ -180,6 +191,8 @@ const TAB = {
  * "3 things needed to publish" (when it can't be yet), Open passport, and
  * Publish v{next}, which always names the version it will create. Publish
  * stays enabled while something is missing: it opens the list of what is.
+ * Administrators also get More actions on a published product: Unpublish and
+ * Delete product.
  */
 function EditorActions({
   product,
@@ -200,6 +213,20 @@ function EditorActions({
   } | null>(null);
   const blocked = readiness !== undefined && !readiness.ready;
   const nextVersion = (product.passport?.version ?? 0) + 1;
+  // An unpublished product keeps its passport, withdrawn: its link is gone.
+  const live = product.passport?.status === 'ACTIVE' ? product.passport : null;
+  const isAdmin = useCurrentUser().data?.role === 'ADMIN';
+  const router = useRouter();
+  // Kept here, not in the menu: the menu goes once the product is unpublished,
+  // and its dialog must still close in its own time.
+  const [more, setMore] = useState<{
+    key: number;
+    open: boolean;
+    kind: MoreDialog;
+    passport: PassportBrief;
+  } | null>(null);
+  const closeMore = () =>
+    setMore((current) => current && { ...current, open: false });
 
   return (
     <Box
@@ -223,11 +250,11 @@ function EditorActions({
           {thingsNeeded(readiness.missing)}
         </Link>
       )}
-      {product.passport ? (
+      {live ? (
         <Button
           variant="outlined"
           color="inherit"
-          href={product.passport.url}
+          href={live.url}
           target="_blank"
           rel="noopener"
           startIcon={<OpenInNewOutlined />}
@@ -235,7 +262,13 @@ function EditorActions({
           Open passport
         </Button>
       ) : (
-        <Tooltip title="Available after the first publish">
+        <Tooltip
+          title={
+            product.passport
+              ? 'The passport is withdrawn. Publish again to make it public.'
+              : 'Available after the first publish'
+          }
+        >
           <span>
             <Button
               variant="outlined"
@@ -259,6 +292,36 @@ function EditorActions({
       >
         Publish v{nextVersion}
       </Button>
+      {isAdmin && live && (
+        <MoreActions
+          onChoose={(kind) =>
+            setMore((current) => ({
+              key: (current?.key ?? 0) + 1,
+              open: true,
+              kind,
+              passport: live,
+            }))
+          }
+        />
+      )}
+      {more?.kind === 'unpublish' && (
+        <UnpublishDialog
+          key={`unpublish-${more.key}`}
+          open={more.open}
+          onClose={closeMore}
+          product={product}
+          passport={more.passport}
+        />
+      )}
+      {more?.kind === 'delete' && (
+        <DeleteProductDialog
+          key={`delete-${more.key}`}
+          open={more.open}
+          onClose={closeMore}
+          product={product}
+          onDeleted={() => router.replace('/products')}
+        />
+      )}
       {dialog && (
         <PublishDialog
           key={`publish-${dialog.key}`}
@@ -290,5 +353,56 @@ function EditorActions({
         />
       )}
     </Box>
+  );
+}
+
+type MoreDialog = 'unpublish' | 'delete';
+
+/** "…": Unpublish and Delete product, for administrators. */
+function MoreActions({ onChoose }: { onChoose: (kind: MoreDialog) => void }) {
+  const menuId = useId();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const choose = (kind: MoreDialog) => {
+    setAnchor(null);
+    onChoose(kind);
+  };
+
+  return (
+    <>
+      <Button
+        variant="outlined"
+        color="inherit"
+        aria-label="More actions"
+        aria-haspopup="menu"
+        aria-expanded={anchor ? 'true' : 'false'}
+        aria-controls={anchor ? menuId : undefined}
+        onClick={(event) => setAnchor(event.currentTarget)}
+        sx={{ minWidth: 44, width: 44, px: 0 }}
+      >
+        <MoreHorizOutlined />
+      </Button>
+      <Menu
+        id={menuId}
+        anchorEl={anchor}
+        open={Boolean(anchor)}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{
+          paper: { sx: { width: 220, mt: 2 } },
+          list: { 'aria-label': 'More actions' },
+        }}
+      >
+        <MenuItem
+          onClick={() => choose('unpublish')}
+          sx={{ color: 'error.main' }}
+        >
+          Unpublish
+        </MenuItem>
+        <MenuItem onClick={() => choose('delete')} sx={{ color: 'error.main' }}>
+          Delete product
+        </MenuItem>
+      </Menu>
+    </>
   );
 }

@@ -65,6 +65,7 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **One schema per contract** (Zod → validation, OpenAPI, web types) | Request validation, Swagger and the web app's types can't drift apart | Schemas are written with OpenAPI in mind |
 | **Swappable edges**: file storage (`@nestjs/storage`, local disk now), `GeoLocator` (a mock now) | The brief allows a mock country; S3 and a GeoIP database plug in without touching use cases | |
 | **Soft delete** (`deleted_at`) for products and categories | A deleted product's passport stays reachable as "withdrawn", with its scan history | Unique rules are partial indexes over live rows |
+| **Withdrawn, with a reason**: a passport is withdrawn because its product was deleted (`PRODUCT_DELETED`) or an administrator unpublished it (`UNPUBLISHED`) | Restoring a product reactivates only what its delete withdrew, so a passport unpublished on purpose stays offline; the back office can say "Product deleted" or "Unpublished" and offer Restore or Open editor | Restoring is refused while a live product has the same SKU and serial number: the partial unique index would be broken |
 | **Search in Postgres**: a generated, weighted `tsvector` (name, SKU and serial number above the description) with a GIN index, plus `pg_trgm` for parts of words and codes | No search service to run or keep in sync: "jackets" finds "Jacket" (English stemming), "fjell" finds "Fjellvind" (prefix), "JKT-20" finds a SKU (trigram `ILIKE`). Exact matches rank first, then those that start with the search, then the rest by text rank | No typo tolerance or synonyms; a dedicated engine (OpenSearch, Meilisearch) is the step up if the catalogue outgrows it |
 | **A list's search, filters, order and page live in the URL** (`?q=&status=&page=&rows=`) | A search can be shared, bookmarked and come back to with Back; typing replaces the history entry instead of adding one per word | Those pages read the request, so they render behind a Suspense boundary |
 | **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
@@ -170,9 +171,8 @@ erDiagram
 
 ## 6. Possible future improvements
 
-- The planned bonus phases still to come: restore and unpublish; version history and diff;
-  audit logs; Redis caching; drag-and-drop uploads; PDF export; full automated suites with
-  CI.
+- The planned bonus phases still to come: version history and diff; audit logs; Redis
+  caching; drag-and-drop uploads; PDF export; full automated suites with CI.
 - A real GeoIP database instead of the mock; IP truncation and a retention period for scans.
 - The EU ESPR data model and GS1 Digital Link URIs in the QR codes.
 - The public page in the visitor's language.
