@@ -1,5 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import {
+  type Browser,
+  expect,
+  test,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import {
   liveProduct,
   noHorizontalScroll,
@@ -87,27 +93,71 @@ async function checkAccessibility(
     .toEqual([]);
 }
 
+/** axe on every page, in one colour scheme. `label` names the run in the report. */
+async function everyPageIsAccessible(
+  page: Page,
+  testInfo: TestInfo,
+  scheme: 'light' | 'dark',
+  label: string,
+) {
+  await page.emulateMedia({ colorScheme: scheme });
+  for (const shown of await pagesToCheck(page)) {
+    await test.step(shown.name, async () => {
+      await page.goto(shown.path);
+      await settle(page);
+      await checkAccessibility(page, testInfo, `${shown.name} (${label})`);
+    });
+  }
+}
+
+/** Every page at one width: nothing wider than the window, nothing escaping. */
+async function everyPageFits(
+  page: Page,
+  testInfo: TestInfo,
+  width: number,
+  label: string,
+) {
+  await page.setViewportSize({ width, height: 900 });
+  for (const shown of await pagesToCheck(page)) {
+    await test.step(shown.name, async () => {
+      await page.goto(shown.path);
+      await settle(page);
+      await noHorizontalScroll(page);
+      await scrollingBoxesHoldTheirContent(page);
+      await testInfo.attach(`${shown.name} at ${label}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+    });
+  }
+}
+
+/** The sign-in page, signed out: a context without the saved session. */
+async function signInIsAccessible(
+  browser: Browser,
+  testInfo: TestInfo,
+  baseURL: string,
+  locale: 'en' | 'it',
+) {
+  const context = await browser.newContext({ storageState: undefined });
+  if (locale === 'it') {
+    await context.addCookies([{ name: 'locale', value: 'it', url: baseURL }]);
+  }
+  const page = await context.newPage();
+  await page.goto('/login');
+  await settle(page);
+  await checkAccessibility(page, testInfo, `sign-in (${locale})`);
+  await context.close();
+}
+
 test.describe('accessibility', () => {
-  test('the sign-in page', async ({ browser }, testInfo) => {
-    // Signed out: a context without the saved session.
-    const context = await browser.newContext({ storageState: undefined });
-    const page = await context.newPage();
-    await page.goto('/login');
-    await settle(page);
-    await checkAccessibility(page, testInfo, 'sign-in');
-    await context.close();
+  test('the sign-in page', async ({ browser, baseURL }, testInfo) => {
+    await signInIsAccessible(browser, testInfo, baseURL!, 'en');
   });
 
   for (const scheme of ['light', 'dark'] as const) {
     test(`every page, ${scheme}`, async ({ page }, testInfo) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const shown of await pagesToCheck(page)) {
-        await test.step(shown.name, async () => {
-          await page.goto(shown.path);
-          await settle(page);
-          await checkAccessibility(page, testInfo, `${shown.name} (${scheme})`);
-        });
-      }
+      await everyPageIsAccessible(page, testInfo, scheme, scheme);
     });
   }
 });
@@ -115,19 +165,31 @@ test.describe('accessibility', () => {
 test.describe('layout', () => {
   for (const width of [375, 768, 1280]) {
     test(`every page fits ${width} px`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 900 });
-      for (const shown of await pagesToCheck(page)) {
-        await test.step(shown.name, async () => {
-          await page.goto(shown.path);
-          await settle(page);
-          await noHorizontalScroll(page);
-          await scrollingBoxesHoldTheirContent(page);
-          await testInfo.attach(`${shown.name} at ${width} px`, {
-            body: await page.screenshot({ fullPage: true }),
-            contentType: 'image/png',
-          });
-        });
-      }
+      await everyPageFits(page, testInfo, width, `${width} px`);
+    });
+  }
+});
+
+// Italian words are longer: the same checks with the interface in Italian.
+test.describe('in Italian', () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: 'locale', value: 'it', url: baseURL! }]);
+  });
+
+  test('the sign-in page is accessible', async ({
+    browser,
+    baseURL,
+  }, testInfo) => {
+    await signInIsAccessible(browser, testInfo, baseURL!, 'it');
+  });
+
+  test('every page is accessible', async ({ page }, testInfo) => {
+    await everyPageIsAccessible(page, testInfo, 'light', 'light, Italian');
+  });
+
+  for (const width of [375, 1280]) {
+    test(`every page fits ${width} px`, async ({ page }, testInfo) => {
+      await everyPageFits(page, testInfo, width, `${width} px, Italian`);
     });
   }
 });
