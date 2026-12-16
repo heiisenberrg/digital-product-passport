@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
+import { DURATION, KEYFRAMES, play } from '@/components/motion/motion';
 
 export interface BarRow {
   key: string;
@@ -24,9 +25,12 @@ export interface BarRow {
 export function BarList({
   rows,
   ranked = false,
+  grow = false,
 }: {
   rows: BarRow[];
   ranked?: boolean;
+  /** The bars fill from the left once, as the list appears (the dashboard). */
+  grow?: boolean;
 }) {
   return (
     <Box
@@ -86,6 +90,8 @@ export function BarList({
                 width: `${Math.min(1, Math.max(0, row.fraction)) * 100}%`,
                 borderRadius: '3px',
                 bgcolor: row.highlight ? 'dpp.chartHighlight' : 'dpp.chartBar',
+                transformOrigin: 'left',
+                ...(grow && play(KEYFRAMES.growX, DURATION.fill)),
               }}
             />
           </Box>

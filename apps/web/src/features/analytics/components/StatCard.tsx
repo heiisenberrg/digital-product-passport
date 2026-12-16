@@ -15,7 +15,8 @@ export function StatCard({
   icon: Icon,
 }: {
   label: string;
-  value: string;
+  /** The number, or the dashboard's <CountUp>. */
+  value: ReactNode;
   note: ReactNode;
   icon?: ComponentType<SvgIconProps>;
 }) {

@@ -4,6 +4,7 @@ import CheckOutlined from '@mui/icons-material/CheckOutlined';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { LogoMark } from '@/components/brand/LogoMark';
+import { DURATION, KEYFRAMES, loop, play } from '@/components/motion/motion';
 import { useMessages } from '@/i18n/I18nProvider';
 import { sidebar } from '@/theme/tokens';
 
@@ -38,7 +39,22 @@ export function SignInHero() {
         py: 12,
         [STACKED]: { gap: 5, py: 8 },
         color: sidebar.text,
-        background: `radial-gradient(circle at 18% 88%, rgba(47, 50, 129, 0.9), rgba(47, 50, 129, 0) 55%), ${sidebar.bg}`,
+        background: sidebar.bg,
+        // The purple glow is a layer of its own, a fifth larger than the
+        // panel so it can drift slowly without an edge showing. Its centre
+        // and radius are the old ones (18% 88%, 55%) rescaled to that layer.
+        position: 'relative',
+        isolation: 'isolate',
+        overflow: 'hidden',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          inset: '-10%',
+          zIndex: -1,
+          background:
+            'radial-gradient(circle at 23% 82%, rgba(47, 50, 129, 0.9), rgba(47, 50, 129, 0) 49%)',
+          ...loop(KEYFRAMES.drift, 16000),
+        },
       }}
     >
       <Box
@@ -134,6 +150,7 @@ function PassportIllustration() {
           p: 4.5,
           display: 'flex',
           gap: 4,
+          ...loop(KEYFRAMES.float, 8000),
         }}
       >
         <Box
@@ -183,6 +200,8 @@ function PassportIllustration() {
                   height: '100%',
                   borderRadius: '3px',
                   bgcolor: '#A3A3A3',
+                  transformOrigin: 'left',
+                  ...play(KEYFRAMES.growX, DURATION.fill, 300),
                 }}
               />
             </Box>
@@ -191,11 +210,34 @@ function PassportIllustration() {
             </Typography>
           </Box>
         </Box>
-        <DecorativeQr />
+        <Box sx={SCANNED}>
+          <DecorativeQr />
+        </Box>
       </Box>
     </Box>
   );
 }
+
+/**
+ * The QR code, with a band of light sweeping down it every few seconds as if
+ * a phone were reading it. The band's last 3% is the bright line.
+ */
+const SCANNED = {
+  position: 'relative',
+  display: 'flex',
+  flex: 'none',
+  alignSelf: 'flex-start',
+  overflow: 'hidden',
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    inset: 0,
+    background:
+      'linear-gradient(to bottom, rgba(74, 79, 192, 0) 55%, rgba(74, 79, 192, 0.18) 97%, rgba(74, 79, 192, 0.9) 97%)',
+    opacity: 0,
+    ...loop(KEYFRAMES.scan, 6000),
+  },
+} as const;
 
 /** Looks like a QR code (finder squares and a fixed pattern); encodes nothing. */
 function DecorativeQr() {

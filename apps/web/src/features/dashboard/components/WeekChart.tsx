@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useId } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
+import { DURATION, KEYFRAMES, play, STAGGER } from '@/components/motion/motion';
 import { shortWeekdayOf } from '@/features/analytics/chart';
 import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import type { Dashboard } from '../api';
@@ -102,7 +103,7 @@ export function WeekChart({
             borderColor: 'divider',
           }}
         >
-          {bars.map((bar) => (
+          {bars.map((bar, index) => (
             <Box
               key={bar.date}
               sx={{
@@ -137,6 +138,9 @@ export function WeekChart({
                   height: Math.round(bar.fraction * TALLEST),
                   borderRadius: '6px 6px 2px 2px',
                   bgcolor: bar.today ? 'dpp.chartHighlight' : 'dpp.chartBar',
+                  // The bars rise one after another, oldest day first.
+                  transformOrigin: 'bottom',
+                  ...play(KEYFRAMES.growY, DURATION.bar, index * STAGGER),
                 }}
               />
             </Box>

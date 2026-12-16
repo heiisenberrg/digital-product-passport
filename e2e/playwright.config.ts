@@ -32,6 +32,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     locale: 'en-GB',
     timezoneId: 'Europe/Oslo',
+    // No motion: pages are in their final state at once, for steady
+    // assertions, axe checks and screenshots.
+    reducedMotion: 'reduce',
   },
   projects: [
     { name: 'sign-in', testMatch: /sign-in\.setup\.ts/ },

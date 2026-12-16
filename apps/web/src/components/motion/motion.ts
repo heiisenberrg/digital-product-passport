@@ -29,11 +29,18 @@ export const DURATION = {
   count: 600,
   /** A bar filling to its value. */
   fill: 600,
-  /** A tick drawing itself. */
+  /** A tick or a QR code drawing itself. */
   draw: 450,
   /** The ring around the verified tick. */
   pulse: 600,
+  /** One bar of the week chart rising. */
+  bar: 360,
+  /** The "Published" seal landing. */
+  stamp: 450,
 } as const;
+
+/** Between one week-chart bar and the next, in ms: 7 bars end by 600. */
+export const STAGGER = 40;
 
 type Frames = Record<string, Record<string, string | number>>;
 
@@ -59,6 +66,37 @@ export const KEYFRAMES = {
     from: { opacity: 0.5, transform: 'scale(1)' },
     to: { opacity: 0, transform: 'scale(1.9)' },
   }),
+  /** A bar filling from its left end. */
+  growX: keyframes('grow-x', { from: { transform: 'scaleX(0)' } }),
+  /** A bar rising from its foot. */
+  growY: keyframes('grow-y', { from: { transform: 'scaleY(0)' } }),
+  /** Uncovered from the top down, like a print coming out. */
+  drawIn: keyframes('draw-in', {
+    from: { clipPath: 'inset(0 0 100% 0)' },
+    to: { clipPath: 'inset(0 0 0 0)' },
+  }),
+  /** Lands big and faint, presses in a little, settles. */
+  stamp: keyframes('stamp', {
+    from: { opacity: 0, transform: 'scale(1.8)' },
+    '70%': { opacity: 1, transform: 'scale(0.96)' },
+  }),
+  /** A slow bob, up and back. */
+  float: keyframes('float', {
+    '0%, 100%': { transform: 'translateY(0)' },
+    '50%': { transform: 'translateY(-6px)' },
+  }),
+  /** A band of light down a QR code, then a long rest. */
+  scan: keyframes('scan', {
+    '0%': { opacity: 0, transform: 'translateY(-100%)' },
+    '8%': { opacity: 1 },
+    '40%': { opacity: 1, transform: 'translateY(0)' },
+    '50%, 100%': { opacity: 0, transform: 'translateY(0)' },
+  }),
+  /** A glow wandering a little way and back. */
+  drift: keyframes('drift', {
+    '0%, 100%': { transform: 'translate(0, 0) scale(1)' },
+    '50%': { transform: 'translate(4%, -3%) scale(1.04)' },
+  }),
 };
 
 /**
@@ -70,6 +108,16 @@ export function play(frames: Keyframes, durationMs: number, delayMs = 0) {
     ...frames.rule,
     [MOTION_OK]: {
       animation: `${frames.name} ${durationMs}ms ${EASE_OUT} ${delayMs}ms both`,
+    },
+  };
+}
+
+/** Repeats `keyframes` for good, softly: the sign-in hero only. */
+export function loop(frames: Keyframes, durationMs: number) {
+  return {
+    ...frames.rule,
+    [MOTION_OK]: {
+      animation: `${frames.name} ${durationMs}ms ease-in-out infinite`,
     },
   };
 }

@@ -13,6 +13,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
+import { CountUp } from '@/components/motion/CountUp';
 import { RecentActivity } from '@/features/audit/components/RecentActivity';
 import { useCurrentUser } from '@/features/auth/session';
 import { BarList } from '@/features/analytics/components/BarList';
@@ -135,7 +136,7 @@ function Figures({ data }: { data: Dashboard }) {
       <StatCard
         label={words.totalProducts}
         icon={Inventory2Outlined}
-        value={fmt.number(products.total)}
+        value={<CountUp value={products.total} />}
         note={
           products.addedThisMonth > 0 ? (
             <>
@@ -150,7 +151,7 @@ function Figures({ data }: { data: Dashboard }) {
       <StatCard
         label={words.publishedPassports}
         icon={BadgeOutlined}
-        value={fmt.number(passports.live)}
+        value={<CountUp value={passports.live} />}
         note={
           passports.live > 0
             ? words.catalogueLive(liveShare(passports.live, products.total))
@@ -160,7 +161,7 @@ function Figures({ data }: { data: Dashboard }) {
       <StatCard
         label={words.qrCodes}
         icon={QrCode2Outlined}
-        value={fmt.number(passports.created)}
+        value={<CountUp value={passports.created} />}
         note={
           passports.created === 0
             ? words.createdOnPublish
@@ -172,7 +173,7 @@ function Figures({ data }: { data: Dashboard }) {
       <StatCard
         label={words.totalViews}
         icon={VisibilityOutlined}
-        value={fmt.number(views.total)}
+        value={<CountUp value={views.total} />}
         note={
           views.total === 0 ? (
             t.insights.noScansYet
@@ -251,6 +252,7 @@ function MostViewed({ products }: { products: Dashboard['topProducts'] }) {
       ) : (
         <BarList
           ranked
+          grow
           rows={products.map((product, index) => ({
             key: product.id,
             label: `${index + 1} · ${product.name}`,

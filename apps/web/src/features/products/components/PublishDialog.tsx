@@ -13,6 +13,8 @@ import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { CopyButton } from '@/components/feedback/CopyButton';
 import { useToast } from '@/components/feedback/Toaster';
+import { DrawIn } from '@/components/motion/DrawIn';
+import { Stamp } from '@/components/motion/Stamp';
 import { useLocale, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import {
@@ -131,7 +133,9 @@ export function PublishDialog({
               bgcolor: 'common.white',
             }}
           >
-            <QrCodeImage productId={product.id} size={160} />
+            <DrawIn>
+              <QrCodeImage productId={product.id} size={160} />
+            </DrawIn>
           </Box>
           <Box
             sx={{
@@ -142,6 +146,8 @@ export function PublishDialog({
               gap: '14px',
             }}
           >
+            {/* The seal that stamps down on the success step. */}
+            <Stamp>{t.common.status.published}</Stamp>
             <Box>
               <Typography
                 id={`${openId}-label`}
