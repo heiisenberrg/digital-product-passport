@@ -18,8 +18,31 @@ import { CheckCard } from './CheckCard';
 
 const BANNER_TEXT: Record<OverallState, string> = {
   up: 'All systems up',
+  'cache-down': 'Cache down · pages come from the database',
   'db-down': 'Database down',
   'api-down': 'API unreachable',
+};
+
+const ERROR_TONE = {
+  bgcolor: 'dpp.errorTint',
+  borderColor: 'dpp.errorBorder',
+  color: 'dpp.errorStrong',
+};
+
+const BANNER_TONE: Record<OverallState, object> = {
+  up: {
+    bgcolor: 'background.paper',
+    borderColor: 'divider',
+    color: 'text.primary',
+  },
+  // Still working, a little slower: a warning, not an outage.
+  'cache-down': {
+    bgcolor: 'dpp.warnBg',
+    borderColor: 'dpp.draftBg',
+    color: 'dpp.warnText',
+  },
+  'db-down': ERROR_TONE,
+  'api-down': ERROR_TONE,
 };
 
 /** 24-hour "10:41:07" in the viewer's own time zone. */
@@ -121,17 +144,7 @@ export function StatusBoard({ server }: { server: ProbeResult }) {
           borderRadius: 2.5,
           border: 1,
           fontSize: 15,
-          ...(state === 'up'
-            ? {
-                bgcolor: 'background.paper',
-                borderColor: 'divider',
-                color: 'text.primary',
-              }
-            : {
-                bgcolor: 'dpp.errorTint',
-                borderColor: 'dpp.errorBorder',
-                color: 'dpp.errorStrong',
-              }),
+          ...BANNER_TONE[state],
         }}
       >
         <Box

@@ -2,7 +2,8 @@ import type { components } from '@/lib/api/schema';
 
 type HealthStatus = components['schemas']['HealthStatus'];
 
-export type ServiceState = 'up' | 'down' | 'not-checked';
+/** off: the API runs without it (the cache, without REDIS_URL). */
+export type ServiceState = 'up' | 'down' | 'off' | 'not-checked';
 
 export interface ServiceCheck {
   state: ServiceState;
@@ -13,19 +14,22 @@ export interface ServiceCheck {
 export interface ProbeResult {
   api: ServiceCheck;
   database: ServiceCheck;
+  /** Redis: optional, so its being down is a warning, not an outage. */
+  cache: ServiceCheck;
   /** What went wrong, in words for the page; null when everything is up. */
   message: string | null;
   /** ISO timestamp of when the check finished. */
   checkedAt: string;
 }
 
-export type OverallState = 'up' | 'db-down' | 'api-down';
+export type OverallState = 'up' | 'cache-down' | 'db-down' | 'api-down';
 
 export const PROBE_TIMEOUT_MS = 3_000;
 
 /** Tab title per overall state; the layout's template adds " · DPP Studio". */
 export const STATUS_TITLE: Record<OverallState, string> = {
   up: 'System status',
+  'cache-down': 'System status · cache down',
   'db-down': 'System status · database down',
   'api-down': 'System status · API unreachable',
 };
@@ -74,12 +78,16 @@ export async function probeHealth(
     database: databaseUp
       ? { state: 'up', ms: body.databaseLatencyMs }
       : { state: 'down', ms: null },
+    cache: cacheCheck(body),
     message: databaseUp ? null : MESSAGES.databaseDown,
     checkedAt: new Date().toISOString(),
   };
 }
 
-/** One state for the banner: an API failure anywhere wins, then a database failure. */
+/**
+ * One state for the banner: an API failure anywhere wins, then a database
+ * failure, then the cache (the app works without it, a little slower).
+ */
 export function overallState(results: (ProbeResult | null)[]): OverallState {
   const known = results.filter(
     (result): result is ProbeResult => result !== null,
@@ -87,6 +95,8 @@ export function overallState(results: (ProbeResult | null)[]): OverallState {
   if (known.some((result) => result.api.state === 'down')) return 'api-down';
   if (known.some((result) => result.database.state === 'down'))
     return 'db-down';
+  if (known.some((result) => result.cache.state === 'down'))
+    return 'cache-down';
   return 'up';
 }
 
@@ -94,9 +104,24 @@ function apiDown(message: string): ProbeResult {
   return {
     api: { state: 'down', ms: null },
     database: { state: 'not-checked', ms: null },
+    cache: { state: 'not-checked', ms: null },
     message,
     checkedAt: new Date().toISOString(),
   };
+}
+
+function cacheCheck(body: HealthStatus): ServiceCheck {
+  // An API from before the cache says nothing about it.
+  switch (body.cache as HealthStatus['cache'] | undefined) {
+    case 'up':
+      return { state: 'up', ms: body.cacheLatencyMs };
+    case 'down':
+      return { state: 'down', ms: null };
+    case 'off':
+      return { state: 'off', ms: null };
+    default:
+      return { state: 'not-checked', ms: null };
+  }
 }
 
 async function readHealth(response: Response): Promise<HealthStatus | null> {

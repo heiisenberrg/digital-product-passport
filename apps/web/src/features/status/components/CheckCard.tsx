@@ -20,12 +20,13 @@ interface CheckCardProps {
 
 const PENDING: ServiceCheck = { state: 'not-checked', ms: null };
 
-/** One check (from the server, or from the browser) as a two-row table. */
+/** One check (from the server, or from the browser) as a table, a row per service. */
 export function CheckCard({ title, description, result }: CheckCardProps) {
   const headingId = useId();
   const rows: [string, ServiceCheck][] = [
     ['API', result?.api ?? PENDING],
     ['Database', result?.database ?? PENDING],
+    ['Cache', result?.cache ?? PENDING],
   ];
 
   return (

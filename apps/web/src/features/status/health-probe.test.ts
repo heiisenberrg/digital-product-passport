@@ -37,6 +37,38 @@ describe('probeHealth', () => {
     expect(result.message).toBeNull();
   });
 
+  it.each([
+    [
+      { cache: 'up', cacheLatencyMs: 2 },
+      { state: 'up', ms: 2 },
+    ],
+    [
+      { cache: 'off', cacheLatencyMs: null },
+      { state: 'off', ms: null },
+    ],
+    [
+      { cache: 'down', cacheLatencyMs: null },
+      { state: 'down', ms: null },
+    ],
+    // An API from before the cache doesn't mention it.
+    [{}, { state: 'not-checked', ms: null }],
+  ] as const)('%#: reads the cache from the body', async (cache, expected) => {
+    const result = await probeHealth(
+      'http://api/health',
+      respond(200, {
+        status: 'ok',
+        database: 'up',
+        databaseLatencyMs: 8,
+        ...cache,
+      }),
+      clock(),
+    );
+
+    expect(result.cache).toEqual(expected);
+    // The app works without the cache: no error message for it.
+    expect(result.message).toBeNull();
+  });
+
   it('reports the database down when the API says so (503)', async () => {
     const result = await probeHealth(
       'http://api/health',
@@ -90,14 +122,18 @@ describe('overallState', () => {
   const up: ProbeResult = {
     api: { state: 'up', ms: 1 },
     database: { state: 'up', ms: 1 },
+    cache: { state: 'up', ms: 1 },
     message: null,
     checkedAt: '',
   };
   const dbDown: ProbeResult = { ...up, database: { state: 'down', ms: null } };
+  const cacheDown: ProbeResult = { ...up, cache: { state: 'down', ms: null } };
+  const cacheOff: ProbeResult = { ...up, cache: { state: 'off', ms: null } };
   const apiDown: ProbeResult = {
     ...up,
     api: { state: 'down', ms: null },
     database: { state: 'not-checked', ms: null },
+    cache: { state: 'not-checked', ms: null },
   };
 
   it.each([
@@ -105,6 +141,9 @@ describe('overallState', () => {
     [[up, null], 'up'],
     [[up, dbDown], 'db-down'],
     [[dbDown, apiDown], 'api-down'],
+    [[up, cacheOff], 'up'],
+    [[cacheDown, up], 'cache-down'],
+    [[cacheDown, dbDown], 'db-down'],
   ] as const)('%#: combines both checks', (results, expected) => {
     expect(overallState([...results])).toBe(expected);
   });

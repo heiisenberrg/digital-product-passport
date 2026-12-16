@@ -894,7 +894,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Check that the API and its database are up */
+        /**
+         * Check that the API and its database are up
+         * @description Also says whether the cache (Redis) answers. The cache is optional: when it is down the API serves from the database, still 200.
+         */
         get: operations["Health_check"];
         put?: never;
         post?: never;
@@ -2262,6 +2265,9 @@ export interface components {
             /** @enum {string} */
             database: "up" | "down";
             databaseLatencyMs: number | null;
+            /** @enum {string} */
+            cache: "up" | "down" | "off";
+            cacheLatencyMs: number | null;
         };
     };
     responses: never;

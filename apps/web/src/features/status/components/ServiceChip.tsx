@@ -4,6 +4,7 @@ import type { ServiceState } from '../health-probe';
 const LABELS: Record<ServiceState, string> = {
   up: 'Up',
   down: 'Down',
+  off: 'Off',
   'not-checked': 'Not checked',
 };
 
@@ -34,7 +35,7 @@ export function ServiceChip({ state }: { state: ServiceState }) {
           bgcolor: 'dpp.errorTint',
           color: 'dpp.errorStrong',
         }),
-        ...(state === 'not-checked' && {
+        ...((state === 'not-checked' || state === 'off') && {
           color: 'text.secondary',
           border: 1,
           borderColor: 'dpp.borderStrong',
@@ -42,7 +43,7 @@ export function ServiceChip({ state }: { state: ServiceState }) {
         }),
       }}
     >
-      {state !== 'not-checked' && (
+      {(state === 'up' || state === 'down') && (
         <Box
           component="span"
           aria-hidden
