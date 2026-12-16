@@ -1,0 +1,19 @@
+{
+  "name": "e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --config ../apps/web/.prettierrc --write \"**/*.ts\"",
+    "format:check": "prettier --config ../apps/web/.prettierrc --check \"**/*.ts\""
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^24.0.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5"
+  }
+}

@@ -121,8 +121,11 @@ Run from the repository root.
 | `pnpm build` | Builds both apps |
 | `pnpm lint` | oxlint (API, type-aware) and ESLint (web) |
 | `pnpm typecheck` | TypeScript in both apps |
-| `pnpm test` | Unit tests of both apps (Vitest) |
-| `pnpm --filter api test:e2e` | The API's end-to-end tests: the real app on a real database (see *Tests*) |
+| `pnpm test` | Unit tests of both apps and the web app's component tests (Vitest) |
+| `pnpm test:int` | The API's integration tests: the real app on a real database (see *Tests*) |
+| `pnpm --filter api test:cov` | Both of the API's suites with coverage; fails below 80 % |
+| `pnpm test:e2e` | Playwright: the running stack in a browser, with axe (see *Tests*) |
+| `pnpm format:check` | Prettier, as CI runs it (`pnpm --filter <app> format` fixes) |
 | `pnpm db:migrate` | Applies new migrations (`prisma migrate dev`), regenerates the client |
 | `pnpm db:seed` | Runs the seed (safe to repeat) |
 | `pnpm db:reset` | Drops the database, re-applies every migration, runs the seed |
@@ -164,11 +167,31 @@ cache, rate limits counted in memory). Inside Docker the API uses the stack's ow
 - **Unit** (`pnpm test`): the business rules (materials total, publish readiness, snapshot
   and hash, user-agent parsing, dates and time zones, dashboard and analytics figures) and
   the web app's helpers.
-- **End to end** (`pnpm --filter api test:e2e`): every endpoint through HTTP against a real
+- **Components** (`pnpm test`, in the web app): Testing Library on happy-dom, for the parts
+  with behaviour: sign-in and its errors, the upload area, the PDF button and its retry
+  toast, the public passport's states.
+- **Integration** (`pnpm test:int`): every endpoint through HTTP against a real
   PostgreSQL. They use their own database, `<your database>_test`, created and migrated
   automatically, so your data is never touched. Needs `docker compose up -d postgres redis`:
   the cache tests use database 15 of that Redis (or `REDIS_TEST_URL`); the others run
-  without Redis.
+  without Redis. `pnpm --filter api test:cov` runs them with the unit tests and measures
+  coverage (about 97 % of statements); it fails below 80 %.
+- **End to end** (`pnpm test:e2e`): Playwright drives the running stack (`docker compose up`,
+  or the apps built and started) in Chromium:
+  - a journey: sign in, create a product, fill its tabs, upload a cover, preview, publish,
+    open the public passport and its PDF, scan its QR code, find the scan in Analytics;
+  - axe (WCAG 2.2 AA) on every page, light and dark: no serious or critical violation;
+  - every page at 375, 768 and 1280 px: nothing scrolls sideways, a screenshot of each in
+    the report (`pnpm --filter e2e report`).
+
+  It signs in as the seeded administrator: set `E2E_ADMIN_PASSWORD` to `SEED_ADMIN_PASSWORD`,
+  and `E2E_BASE_URL` if the web app isn't on `http://localhost:3000`. The first time,
+  `pnpm --filter e2e exec playwright install chromium`. It adds a product each run.
+- **CI** (`.github/workflows/ci.yml`, on every pull request and push to `main`): lint,
+  types, formatting and unit tests; the integration tests with the coverage gate and a check
+  that `docs/openapi.json` and the web app's API types match the code; the end-to-end
+  suite on a freshly seeded database; and both Docker images built. Postgres and Redis run
+  as services; the report and coverage are kept as artifacts.
 
 ---
 
@@ -189,7 +212,7 @@ apps/
       cache/            Redis: the cache, its invalidation, shared rate limits
       users/ organization/ catalog/ files/ health/
       common/ config/   errors (problem+json), validation, OpenAPI, dates, env schema
-    test/               end-to-end tests
+    test/               integration tests (the real app over HTTP)
     Dockerfile
   web/                  Next.js 16 app (App Router, React 19, MUI 9, TanStack Query)
     src/
@@ -198,7 +221,10 @@ apps/
       components/       app shell, shared UI
       lib/api/          typed API client (generated from docs/openapi.json)
       theme/            design tokens, light and dark
+      test/             component-test helpers: providers, fixtures
     Dockerfile
+e2e/                    Playwright: the journey, axe and layouts (pnpm test:e2e)
+.github/workflows/      CI
 docs/
   ARCHITECTURE.md       the architecture document
   openapi.json          the API contract, exported from the code
@@ -282,7 +308,11 @@ docker-compose.yml      the full stack, or only the database
   and the version it was made from. It's made from the published version each time it's
   asked for, so it always matches the passport's link. The button says when the PDF is being
   prepared, and offers Try again if it fails
-- [ ] Automated test suites and CI
+- [x] Automated test suites and CI: component tests for the web app, a Playwright journey
+  through the whole stack, axe on every page in light and dark, layouts at 375, 768 and
+  1280 px, and an 80 % coverage gate on the API (it is at about 97 %). GitHub Actions runs
+  all of it, plus lint, types, an OpenAPI drift check and both Docker images, on every pull
+  request
 
 ---
 

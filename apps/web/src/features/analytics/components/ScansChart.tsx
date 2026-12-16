@@ -203,7 +203,7 @@ export function ScansChart({
                 whiteSpace: 'nowrap',
                 ...(label === 'Today' && {
                   fontWeight: 600,
-                  color: 'dpp.chartHighlight',
+                  color: 'dpp.chartHighlightText',
                 }),
               }}
             >

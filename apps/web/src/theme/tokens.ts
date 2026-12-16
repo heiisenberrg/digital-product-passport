@@ -25,6 +25,10 @@ export interface DppTokens {
   /** Chart bars and the highlighted "today" bar. `--cCAC8C7` / `--cD12D23` */
   chartBar: string;
   chartHighlight: string;
+  /** The highlight as small text ("Today" under a chart): 4.5:1 on a card. */
+  chartHighlightText: string;
+  /** A link drawn in the brand colour, as text: 4.5:1 on a card. */
+  link: string;
   /** Blue avatar tint and its text. `--cE8ECF5` / `--c2D4A7C` */
   blueTint: string;
   blueTintText: string;
@@ -57,6 +61,8 @@ export const lightTokens: DppTokens = {
   progressTrack: '#F4F3F3',
   chartBar: '#CAC8C7',
   chartHighlight: '#D12D23',
+  chartHighlightText: '#D12D23',
+  link: '#2F3281',
   blueTint: '#E8ECF5',
   blueTintText: '#2D4A7C',
   errorTint: '#FDF0EE',
@@ -84,6 +90,10 @@ export const darkTokens: DppTokens = {
   progressTrack: '#2A262A',
   chartBar: '#5A5459',
   chartHighlight: '#E5463C',
+  // The bars' red is 4.46:1 on a card, just short for 12 px text.
+  chartHighlightText: '#EA5A51',
+  // primary.main (#4A4FC0) is a button colour: 2.7:1 as text on a card.
+  link: '#9EA1F5',
   blueTint: '#1E2640',
   blueTintText: '#AFC0E8',
   errorTint: '#3A1714',

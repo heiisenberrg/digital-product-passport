@@ -75,6 +75,7 @@ export function WeekChart({
           href="/analytics"
           underline="hover"
           sx={{
+            color: 'dpp.link',
             fontSize: 14,
             fontWeight: 500,
             minHeight: 44,
@@ -118,7 +119,7 @@ export function WeekChart({
                   fontSize: 12,
                   fontWeight: bar.today || bar.peak ? 600 : 400,
                   color: bar.today
-                    ? 'dpp.chartHighlight'
+                    ? 'dpp.chartHighlightText'
                     : bar.peak
                       ? 'text.primary'
                       : 'text.secondary',
@@ -149,7 +150,7 @@ export function WeekChart({
                 textAlign: 'center',
                 fontSize: 12,
                 fontWeight: bar.today ? 600 : 400,
-                color: bar.today ? 'dpp.chartHighlight' : 'text.secondary',
+                color: bar.today ? 'dpp.chartHighlightText' : 'text.secondary',
               }}
             >
               {bar.today ? 'Today' : weekdayOf(bar.date).slice(0, 3)}

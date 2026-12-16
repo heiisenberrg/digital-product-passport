@@ -93,6 +93,13 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **IBM Plex fonts committed in the repo, with their licence (OFL)** | The PDF reads the font files from disk. The `@ibm/plex-*` npm packages run an IBM telemetry script on install; the three WOFF files (240 KB) have the full glyph sets, ₂ included, and `next.config.ts` traces them into the standalone build | Updating the fonts is a manual copy |
 | **react-pdf's quirks worked around in `PassportPdf.tsx`** | In 4.9 a line height on the page, or on a fixed element, stops the header and footer from being drawn, so each block sets its own. A newline inside a text pulls in a Helvetica fallback, so an ID or a link wrapped in the passport box is a text per line. Hyphenation is off | To recheck at each react-pdf upgrade; tests check the page count, A4 and that only the embedded fonts are used |
 | **The PDF button fetches the file, then saves it** | A plain link shows nothing while the PDF is made, and an error page if it fails. Fetched as a blob, the button can say "Preparing PDF…", a toast can offer Try again, and the file keeps the name the server gives it (`{SKU}-passport.pdf`) | The PDF is held in the browser's memory for a moment |
+| **Integration tests on a real PostgreSQL and Redis, not mocks** | The API's rules live partly in the database (constraints, the audit log's append-only trigger, full-text search, time-zone bucketing): only the real thing tests them. Each run migrates its own `_test` database; the files run one after another | About 30 s a run, and the tests need Docker |
+| **One coverage figure for the unit and integration suites, gated at 80 %** | Vitest's projects run both suites in one process, so a rule covered only over HTTP still counts. Generated code, the start-up file and the tests themselves are left out | Coverage says what ran, not what was checked: it's a floor, not a goal |
+| **Component tests on happy-dom** | Testing Library tests the parts with behaviour the way a person uses them (roles, names, focus). jsdom 31 needs Node 24.15 or later; happy-dom runs on any Node 20+ | happy-dom is less complete than jsdom; a component that needs layout is left to Playwright |
+| **Playwright in its own workspace package, against the running stack** | It tests what ships: the built web app and API, on a seeded database, through the real proxy, cookies and file uploads. One sign-in is saved and reused (sign-in is rate limited) | Needs the stack up; it adds a product to the database each run |
+| **axe on every page, in light and dark** | WCAG 2.2 AA is checked where it breaks: dark mode found two contrast failures (a link, the charts' "Today"), fixed with two tokens, `dpp.link` and `dpp.chartHighlightText` | axe finds about a third of accessibility errors; keyboard and screen-reader passes stay manual |
+| **Layout checked by width, not by pixels** | At 375, 768 and 1280 px every page must not scroll sideways, and a screenshot of each goes into the report. Pixel baselines differ by operating system and font rendering | A visual change that doesn't overflow isn't caught |
+| **CI on GitHub Actions: four jobs in parallel, actions pinned to commits** | Checks, API integration and coverage, end to end, and images run side by side (about as long as the slowest). A pinned commit can't be moved under us; the OpenAPI check fails when the contract and the web app's types fall out of step | Pins need updating by hand (or by Dependabot) |
 | **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
 
 ## 3. Database design
@@ -209,7 +216,7 @@ erDiagram
 
 ## 6. Possible future improvements
 
-- The planned bonus phase still to come: full automated suites with CI.
+- Visual regression tests with pixel baselines, rendered in one fixed environment (Playwright's container).
 - A real GeoIP database instead of the mock; IP truncation and a retention period for scans.
 - The EU ESPR data model and GS1 Digital Link URIs in the QR codes.
 - The public page in the visitor's language.

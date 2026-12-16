@@ -13,6 +13,10 @@ next-env.d.ts
 
 # tests
 coverage/
+# Playwright: its saved sign-in, results and report
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/
 
 # env files (.env.example stays committed)
 .env

@@ -6,5 +6,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'node',
+    // jest-dom's matchers and Testing Library's cleanup, for component tests.
+    setupFiles: ['./src/test/setup.ts'],
   },
 });
