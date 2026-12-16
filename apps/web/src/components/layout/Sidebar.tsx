@@ -18,6 +18,7 @@ import {
   useSignOut,
 } from '@/features/auth/session';
 import { sidebar } from '@/theme/tokens';
+import { LanguageSwitch } from './LanguageSwitch';
 import { isActive, type NavGroup, visibleNavGroups } from './nav';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -30,8 +31,8 @@ interface SidebarProps {
 }
 
 /**
- * Brand, navigation, theme, how many passports are live, and who is signed
- * in with a way out. Dark in both
+ * Brand, navigation, theme, language, how many passports are live, and who
+ * is signed in with a way out. Dark in both
  * themes, so its colours are fixed rather than tokens. Editors don't see the
  * Administration group.
  */
@@ -116,6 +117,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         sx={{ mt: 'auto', display: 'flex', flexDirection: 'column', gap: 3 }}
       >
         <ThemeToggle />
+        <LanguageSwitch variant="sidebar" />
         <LivePassports />
         <UserRow />
       </Box>

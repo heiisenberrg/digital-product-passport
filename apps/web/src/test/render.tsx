@@ -4,14 +4,20 @@ import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { ToastProvider } from '@/components/feedback/Toaster';
-import { theme } from '@/theme/theme';
+import { I18nProvider } from '@/i18n/I18nProvider';
+import type { Locale } from '@/i18n/locale';
+import { italianTheme, theme } from '@/theme/theme';
 
 /**
  * Renders a component inside the app's providers (AppProviders) in light
- * mode, with a fresh query client that never retries, so a failed call
- * shows its error at once. Returns Testing Library's queries and a user.
+ * mode and in `locale` (English unless given), with a fresh query client
+ * that never retries, so a failed call shows its error at once. Returns
+ * Testing Library's queries and a user.
  */
-export function renderWithProviders(ui: ReactElement) {
+export function renderWithProviders(
+  ui: ReactElement,
+  { locale = 'en' }: { locale?: Locale } = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -21,11 +27,16 @@ export function renderWithProviders(ui: ReactElement) {
   // A wrapper rather than a wrapped element: `rerender` keeps the providers.
   function Providers({ children }: { children: ReactNode }) {
     return (
-      <ThemeProvider theme={theme} defaultMode="light">
-        <QueryClientProvider client={queryClient}>
-          <ToastProvider>{children}</ToastProvider>
-        </QueryClientProvider>
-      </ThemeProvider>
+      <I18nProvider initialLocale={locale}>
+        <ThemeProvider
+          theme={locale === 'it' ? italianTheme : theme}
+          defaultMode="light"
+        >
+          <QueryClientProvider client={queryClient}>
+            <ToastProvider>{children}</ToastProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      </I18nProvider>
     );
   }
   return {

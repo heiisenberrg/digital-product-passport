@@ -1,6 +1,11 @@
 'use client';
 
-import { createTheme, type Shadows } from '@mui/material/styles';
+import { itIT } from '@mui/material/locale';
+import {
+  createTheme,
+  type Shadows,
+  type ThemeOptions,
+} from '@mui/material/styles';
 import { dangerFill, darkTokens, lightTokens, overlay } from './tokens';
 
 const sans = 'var(--font-sans), "IBM Plex Sans", system-ui, sans-serif';
@@ -15,7 +20,7 @@ const mono = 'var(--font-mono), "IBM Plex Mono", ui-monospace, monospace';
  * - The design is flat: no shadows, elevation comes from 1px borders.
  * - Controls are 44px tall (WCAG 2.2 target size); buttons never upper-case.
  */
-export const theme = createTheme({
+const options: ThemeOptions = {
   cssVariables: { colorSchemeSelector: 'class' },
   colorSchemes: {
     light: {
@@ -498,4 +503,9 @@ export const theme = createTheme({
       defaultProps: { arrow: true },
     },
   },
-});
+};
+
+export const theme = createTheme(options);
+
+/** The same theme with MUI's own words (pagination, "Close") in Italian. */
+export const italianTheme = createTheme(options, itIT);
