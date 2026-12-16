@@ -270,7 +270,12 @@ docker-compose.yml      the full stack, or only the database
   stale at once, on every API instance. The sign-in and tracking limits are counted in Redis
   too, so they hold across instances. Redis is optional: without it, or while it is down,
   everything comes from the database and System status shows the cache as Off or Down
-- [ ] Drag-and-drop uploads
+- [x] Drag-and-drop uploads: images, PDFs, certificates and the logo are dropped on their
+  zone or chosen with a button, and each file shows its progress and can be cancelled while
+  it uploads. Files are checked in the browser with the API's rules (type, size, no SVG)
+  before a byte is sent, and the API still checks their bytes. The gallery is reordered by
+  dragging, or with the keyboard (Space to pick up, arrows to move), each step announced to
+  screen readers
 - [ ] PDF export
 - [ ] Automated test suites and CI
 

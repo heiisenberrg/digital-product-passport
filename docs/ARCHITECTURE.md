@@ -82,6 +82,11 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **Rate limits counted in Redis** (a `@nestjs/throttler` storage: one Lua script, a fixed window with blocking) | API instances share one count, so 5 sign-in attempts a minute means 5, not 5 per instance; the script makes the count and the block one atomic step | When Redis fails, each instance counts in memory until it is back |
 | **`@nestjs/cache-manager` with Keyv's Redis store**, one node-redis client shared with the throttler, no in-memory layer in front | The first-party package; a memory layer would keep entries another instance has already made stale | `@nestjs/resilience` isn't used: command timeouts and the offline check already fail fast, and a breaker would add little in front of one client |
 | **A cached passport keeps its "Verified" result** | The hash is checked when the entry is built, not on every view | A snapshot altered in SQL still shows as verified for up to an hour, or until the organization's next change. On a passport's first read its organization is known only after the database read, so the revision is read after it: a change committed in that instant can stay unseen for up to an hour |
+| **Uploads sent with `XMLHttpRequest`, behind the same openapi-fetch client** | `fetch` can't report upload progress; the XHR transport stands in as the client's `fetch` for one call, so the typed request, the session refresh on a 401 and the error shape stay as they are. The refresh is one shared single-flight call, since a refresh token works once | Two transports to keep in step; an answer's body is read whole, fine for the small JSON the upload endpoints send |
+| **react-dropzone for the drop zones, dnd-kit for the gallery order** | Both are headless, so zones and cards keep the design's MUI look; dnd-kit sorts with the keyboard and announces each step in our own words. Dropzone's click and key handling is off: a real button opens the file picker | Two small libraries; `@dnd-kit/react`, the next major, is skipped while it is before 1.0 |
+| **One upload at a time, each one cancellable** | Progress is easy to follow, the API checks the gallery limit (12) at each file, and a cancelled file never half-lands: the request is aborted and nothing is saved | Several images take a little longer than in parallel |
+| **Files checked in the browser with the API's rules, and again by the API** | A wrong type or a file too large is refused at once, before a byte is sent; the API still sniffs each file's bytes, so a renamed file is refused all the same, in the same words | The limits live in two places (`apps/web/src/lib/files/file-rules.ts` and the API's `files/uploads.ts`) |
+| **A request the client abandoned is logged, not answered** | A cancelled upload makes the stream fail; the error filter sees the closed socket and writes one info line instead of an error with a stack | An error that happens after the client left is logged as info too |
 | **Dates in the organization's time zone** | "Today" and "this week" start at the company's local midnight; Postgres does the bucketing | Each analytics query passes the zone |
 
 ## 3. Database design
@@ -196,8 +201,7 @@ erDiagram
 
 ## 6. Possible future improvements
 
-- The planned bonus phases still to come: drag-and-drop uploads; PDF export; full automated
-  suites with CI.
+- The planned bonus phases still to come: PDF export; full automated suites with CI.
 - A real GeoIP database instead of the mock; IP truncation and a retention period for scans.
 - The EU ESPR data model and GS1 Digital Link URIs in the QR codes.
 - The public page in the visitor's language.

@@ -21,7 +21,9 @@ import {
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
+import { DropZone } from '@/components/upload/DropZone';
 import { ApiError } from '@/lib/api/client';
+import { fileError, isCancelled, PDF_RULE } from '@/lib/files/file-rules';
 import { formatFileSize } from '@/lib/format/number';
 import {
   type Certification,
@@ -29,11 +31,9 @@ import {
   useSaveCertification,
 } from '../api';
 
-/** The API's limits (certifications.schemas.ts, files/uploads.ts). */
+/** The API's limits (certifications.schemas.ts). */
 const TEXT_MAX = 200;
-const PDF_MAX_BYTES = 20 * 1024 * 1024;
 const EXPIRY_BEFORE_ISSUE = 'The expiry date must be after the issue date.';
-const FILE_HINT = 'PDF up to 20 MB';
 
 type Field = 'name' | 'issuingAuthority' | 'issueDate' | 'expiryDate' | 'file';
 type Values = Omit<CertificationInput, 'file'>;
@@ -66,7 +66,9 @@ export function CertificationDialog({
   const toast = useToast();
   const save = useSaveCertification(productId);
   const uid = useId();
-  const fileInput = useRef<HTMLInputElement>(null);
+  /** Ends the upload when Cancel is pressed beside its progress. */
+  const uploadControl = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState(0);
   const [values, setValues] = useState<Values>({
     name: certification?.name ?? '',
     issuingAuthority: certification?.issuingAuthority ?? '',
@@ -111,11 +113,11 @@ export function CertificationDialog({
         ? 'Enter the issue date.'
         : serverErrors.issueDate,
     expiryDate: datesWrong ? EXPIRY_BEFORE_ISSUE : serverErrors.expiryDate,
+    // A refused file is shown by the drop area itself.
     file:
-      refused?.reason ??
-      (tried && !certification && !file
+      tried && !certification && !file
         ? 'Choose the certificate PDF.'
-        : serverErrors.file),
+        : serverErrors.file,
   };
 
   const focusFirstError = () =>
@@ -133,13 +135,13 @@ export function CertificationDialog({
       setServerErrors((current) => without(current, field));
     };
 
-  const choose = (event: ChangeEvent<HTMLInputElement>) => {
-    const chosen = event.target.files?.[0];
-    // Cleared, so choosing the same file again still counts as a change.
-    event.target.value = '';
+  const choose = (files: File[]) => {
+    const [chosen, ...others] = files;
     if (!chosen) return;
     setServerErrors((current) => without(current, 'file'));
-    const reason = pdfError(chosen);
+    const reason =
+      fileError(chosen, PDF_RULE) ??
+      (others.length > 0 ? 'Drop one PDF: the certificate is one file.' : null);
     setRefused(reason ? { file: chosen, reason } : null);
     if (!reason) setFile(chosen);
   };
@@ -156,9 +158,15 @@ export function CertificationDialog({
       focusFirstError();
       return;
     }
+    const control = new AbortController();
+    uploadControl.current = control;
+    setProgress(0);
     save.mutate(
       {
         certificationId: certification?.id,
+        progress: file
+          ? { signal: control.signal, onProgress: setProgress }
+          : undefined,
         input: {
           name: values.name.trim(),
           issuingAuthority: values.issuingAuthority.trim(),
@@ -175,6 +183,8 @@ export function CertificationDialog({
           onClose();
         },
         onError: (error) => {
+          // Cancelled beside the progress: nothing was saved, nothing to say.
+          if (isCancelled(error)) return;
           const found = fieldErrors(error);
           setServerErrors(found);
           if (Object.keys(found).length > 0) focusFirstError();
@@ -184,27 +194,13 @@ export function CertificationDialog({
     );
   };
 
-  const shown = refused?.file ?? file;
-  const fileName = shown?.name ?? certification?.file.name;
-  const fileMeta = refused
-    ? refusedMeta(refused.file)
-    : shown
-      ? `PDF · ${formatFileSize(shown.size)}`
-      : certification
-        ? `PDF · ${formatFileSize(certification.file.sizeBytes)}`
-        : null;
-  const chooseButton = (
-    <Button
-      id={ids.file}
-      variant="outlined"
-      color="inherit"
-      onClick={() => fileInput.current?.click()}
-      disabled={save.isPending}
-      aria-describedby={describedBy(ids.file, errors.file, FILE_HINT)}
-    >
-      Choose PDF
-    </Button>
-  );
+  const fileName = file?.name ?? certification?.file.name;
+  const fileMeta = file
+    ? `PDF · ${formatFileSize(file.size)}`
+    : certification
+      ? `PDF · ${formatFileSize(certification.file.sizeBytes)}`
+      : null;
+  const uploading = save.isPending && file !== null;
 
   return (
     <AppDialog
@@ -333,26 +329,16 @@ export function CertificationDialog({
             <FormLabel id={fileLabelId} component="span">
               Certificate PDF
             </FormLabel>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="application/pdf,.pdf"
-              hidden
-              onChange={choose}
-            />
-            {fileName ? (
+            {fileName && (
               <Box
                 sx={{
                   display: 'flex',
-                  flexWrap: 'wrap',
                   alignItems: 'center',
                   gap: 3,
                   px: 3,
                   py: 2.5,
                   borderRadius: '8px',
                   bgcolor: 'dpp.deactivatedBg',
-                  border: refused ? '2px solid' : 'none',
-                  borderColor: 'error.main',
                 }}
               >
                 <InsertDriveFileOutlined
@@ -371,25 +357,40 @@ export function CertificationDialog({
                   </Typography>
                   <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                     {fileMeta}
+                    {file && certification ? ' · replaces the current PDF' : ''}
                   </Typography>
                 </Stack>
-                {chooseButton}
-              </Box>
-            ) : (
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 3,
-                }}
-              >
-                {chooseButton}
-                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                  No file chosen
-                </Typography>
               </Box>
             )}
+            <DropZone
+              rule={PDF_RULE}
+              prompt={
+                fileName
+                  ? 'Drag another PDF here or'
+                  : 'Drag the certificate PDF here or'
+              }
+              choose="choose a file"
+              purpose="for the certificate"
+              onFiles={choose}
+              uploads={
+                uploading
+                  ? [
+                      {
+                        id: 0,
+                        name: file.name,
+                        size: file.size,
+                        progress,
+                        state: 'uploading',
+                      },
+                    ]
+                  : []
+              }
+              onCancel={() => uploadControl.current?.abort()}
+              rejections={refused ? [refused.reason] : []}
+              disabled={save.isPending && !uploading}
+              chooseId={ids.file}
+              describedBy={describedBy(ids.file, errors.file)}
+            />
             {errors.file && (
               <FormHelperText
                 id={`${ids.file}-error`}
@@ -400,9 +401,6 @@ export function CertificationDialog({
                 {errors.file}
               </FormHelperText>
             )}
-            <FormHelperText id={`${ids.file}-hint`} error={false}>
-              {FILE_HINT}
-            </FormHelperText>
           </FormControl>
         </Stack>
       </DialogContent>
@@ -414,27 +412,6 @@ function without(errors: Errors, field: Field): Errors {
   const rest = { ...errors };
   delete rest[field];
   return rest;
-}
-
-/** Why a chosen file can't be the certificate, in the design's words, or null. */
-function pdfError(file: File): string | null {
-  const isPdf =
-    file.type === 'application/pdf' ||
-    (file.type === '' && /\.pdf$/i.test(file.name));
-  if (!isPdf) return `${file.name}: only PDF files are accepted.`;
-  if (file.size > PDF_MAX_BYTES) {
-    return `${file.name} is ${formatFileSize(file.size)}; PDFs can be up to 20 MB.`;
-  }
-  return null;
-}
-
-/** "PDF · 24.6 MB · too large", or "DOCX file · not accepted". */
-function refusedMeta(file: File): string {
-  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-    return `PDF · ${formatFileSize(file.size)} · too large`;
-  }
-  const extension = /\.([a-z0-9]+)$/i.exec(file.name)?.[1];
-  return `${extension ? `${extension.toUpperCase()} file` : 'This file'} · not accepted`;
 }
 
 /** The API's reasons by field: 400 and 422 list them; 413 and 415 are about the file. */

@@ -10,7 +10,12 @@ import { categoriesKey } from '@/features/categories/api';
 import { analyticsRoot } from '@/features/analytics/api';
 import { dashboardRoot } from '@/features/dashboard/api';
 import { passportsRoot } from '@/features/passports/api';
-import { api, unwrap } from '@/lib/api/client';
+import {
+  api,
+  type UploadProgress,
+  unwrap,
+  uploadOptions,
+} from '@/lib/api/client';
 import type { components, operations } from '@/lib/api/schema';
 
 export type ProductSummary = components['schemas']['ProductSummary'];
@@ -361,7 +366,15 @@ function useImagesChanged(id: string) {
 export function useUploadImage(id: string) {
   const changed = useImagesChanged(id);
   return useMutation({
-    mutationFn: async ({ file, kind }: { file: File; kind: ImageKind }) => {
+    mutationFn: async ({
+      file,
+      kind,
+      progress,
+    }: {
+      file: File;
+      kind: ImageKind;
+      progress?: UploadProgress;
+    }) => {
       const form = new FormData();
       form.append('kind', kind);
       form.append('file', file);
@@ -371,6 +384,7 @@ export function useUploadImage(id: string) {
           // The schema types the multipart fields; they travel as FormData.
           body: form as unknown as { file: string; kind: ImageKind },
           bodySerializer: (body) => body as unknown as FormData,
+          ...uploadOptions(progress),
         }),
       );
     },
@@ -487,9 +501,11 @@ export function useSaveCertification(id: string) {
     mutationFn: async ({
       certificationId,
       input,
+      progress,
     }: {
       certificationId?: string;
       input: CertificationInput;
+      progress?: UploadProgress;
     }) => {
       const form = new FormData();
       form.append('name', input.name);
@@ -505,17 +521,20 @@ export function useSaveCertification(id: string) {
         issueDate: string;
       };
       const bodySerializer = (value: unknown) => value as FormData;
+      const options = uploadOptions(progress);
       return unwrap(
         certificationId
           ? await api.PATCH('/products/{id}/certifications/{certificationId}', {
               params: { path: { id, certificationId } },
               body,
               bodySerializer,
+              ...options,
             })
           : await api.POST('/products/{id}/certifications', {
               params: { path: { id } },
               body,
               bodySerializer,
+              ...options,
             }),
       );
     },
@@ -590,7 +609,15 @@ function useDocumentsChanged(id: string) {
 export function useUploadDocument(id: string) {
   const changed = useDocumentsChanged(id);
   return useMutation({
-    mutationFn: async ({ kind, file }: { kind: DocumentKind; file: File }) => {
+    mutationFn: async ({
+      kind,
+      file,
+      progress,
+    }: {
+      kind: DocumentKind;
+      file: File;
+      progress?: UploadProgress;
+    }) => {
       const form = new FormData();
       form.append('kind', kind);
       form.append('file', file);
@@ -600,6 +627,7 @@ export function useUploadDocument(id: string) {
           // The schema types the multipart fields; they travel as FormData.
           body: form as unknown as { file: string; kind: DocumentKind },
           bodySerializer: (body) => body as unknown as FormData,
+          ...uploadOptions(progress),
         }),
       );
     },

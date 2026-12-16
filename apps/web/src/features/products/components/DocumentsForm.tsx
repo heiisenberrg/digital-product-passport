@@ -9,19 +9,15 @@ import OutlinedInput from '@mui/material/OutlinedInput';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import {
-  type ChangeEvent,
-  type FormEvent,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
-import { ApiError } from '@/lib/api/client';
+import { DropZone } from '@/components/upload/DropZone';
+import { useUploadQueue } from '@/components/upload/useUploadQueue';
+import { fileError, PDF_RULE, refusalOf } from '@/lib/files/file-rules';
 import { formatFileSize } from '@/lib/format/number';
 import {
   DOCUMENT_KINDS,
@@ -35,9 +31,8 @@ import {
   useUploadDocument,
 } from '../api';
 
-/** The API's limits (documents.schemas.ts, files/uploads.ts). */
+/** The API's limit (documents.schemas.ts). */
 const TITLE_MAX = 120;
-const PDF_MAX_BYTES = 20 * 1024 * 1024;
 
 const HINT = { fontSize: 13, color: 'text.secondary' } as const;
 
@@ -98,15 +93,16 @@ function DocumentsForm({
   const upload = useUploadDocument(product.id);
   const remove = useRemoveDocument(product.id);
   const save = useSaveDocumentTitles(product.id);
+  const queue = useUploadQueue();
   const uid = useId();
-  const fileInput = useRef<HTMLInputElement>(null);
-  /** The slot the file picker was opened for. */
-  const picking = useRef<DocumentKind | null>(null);
   /** Titles as edited, by document id. */
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
-  /** Why the last chosen file wasn't added. */
-  const [rejected, setRejected] = useState<string | null>(null);
+  /** Why the file last chosen for each slot wasn't added. */
+  const [rejected, setRejected] = useState<
+    Partial<Record<DocumentKind, string[]>>
+  >({});
+  /** The slot whose file is uploading. */
   const [uploading, setUploading] = useState<DocumentKind | null>(null);
   const [announcement, setAnnouncement] = useState('');
 
@@ -123,47 +119,42 @@ function DocumentsForm({
   const ids = {
     title: (kind: DocumentKind) => `${uid}-${kind}-title`,
     heading: (kind: DocumentKind) => `${uid}-${kind}-heading`,
-    // Two ids, not one: after a removal the Replace button lingers until the
-    // list catches up, and focus must wait for the Choose button.
     choose: (kind: DocumentKind) => `${uid}-${kind}-choose`,
-    replace: (kind: DocumentKind) => `${uid}-${kind}-replace`,
+    remove: (kind: DocumentKind) => `${uid}-${kind}-remove`,
   };
   const titleError = (doc: ProductDocument) =>
     tried && !titleOf(doc).trim() ? 'Enter a title.' : undefined;
   const focus = useFocusAfterRender();
 
-  const pick = (kind: DocumentKind) => {
-    picking.current = kind;
-    fileInput.current?.click();
-  };
-
-  const onPick = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    // Cleared, so choosing the same file again still counts as a change.
-    event.target.value = '';
-    const kind = picking.current;
-    if (!file || !kind) return;
-    const reason = pdfError(file);
-    setRejected(reason);
+  const choose = async (kind: DocumentKind, files: File[]) => {
+    const [file, ...others] = files;
+    if (!file) return;
+    const reasons = others.map(
+      (other) => `${other.name}: a slot holds one PDF.`,
+    );
+    const reason = fileError(file, PDF_RULE);
+    if (reason) reasons.unshift(reason);
+    setRejected((now) => ({ ...now, [kind]: reasons }));
     if (reason) return;
+
     const replacing = byKind.has(kind);
     setUploading(kind);
-    upload.mutate(
-      { kind, file },
-      {
-        onSuccess: (saved) => {
-          const message = `${saved.title} ${replacing ? 'replaced' : 'added'}.`;
-          toast.success(message);
-          setAnnouncement(message);
-          focus(ids.replace(kind));
-        },
-        onError: (error) => {
-          setRejected(uploadError(file, error));
-          focus(replacing ? ids.replace(kind) : ids.choose(kind));
-        },
-        onSettled: () => setUploading(null),
-      },
+    const result = await queue.start([file], (chosen, progress) =>
+      upload.mutateAsync({ kind, file: chosen, progress }),
     );
+    setUploading(null);
+    const [failed] = result.failed;
+    const [saved] = result.uploaded;
+    if (failed) {
+      setRejected((now) => ({
+        ...now,
+        [kind]: [...reasons, refusalOf(file, PDF_RULE, failed.error)],
+      }));
+    } else if (saved) {
+      const message = `${saved.answer.title} ${replacing ? 'replaced' : 'added'}.`;
+      toast.success(message);
+      setAnnouncement(message);
+    }
   };
 
   const removeDocument = (doc: ProductDocument) => {
@@ -181,7 +172,7 @@ function DocumentsForm({
       },
       onError: (error) => {
         toast.error(error);
-        focus(ids.replace(doc.kind));
+        focus(ids.remove(doc.kind));
       },
     });
   };
@@ -214,27 +205,28 @@ function DocumentsForm({
       onSubmit={submit}
       sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}
     >
-      <input
-        ref={fileInput}
-        type="file"
-        accept="application/pdf,.pdf"
-        hidden
-        onChange={onPick}
-      />
       <Typography sx={{ fontSize: 14, color: 'dpp.textBody' }}>
         Optional. Visitors can download these from the passport. PDF only, up to
         20 MB each.
       </Typography>
 
-      {rejected && (
-        <Alert severity="error" onClose={() => setRejected(null)}>
-          {rejected}
-        </Alert>
-      )}
-
       {DOCUMENT_KINDS.map((kind) => {
         const doc = byKind.get(kind);
         const name = DOCUMENT_NAMES[kind].toLowerCase();
+        const zone = (
+          <DropZone
+            rule={PDF_RULE}
+            prompt={doc ? 'Drag a new PDF here or' : 'Drag a PDF here or'}
+            choose="choose a file"
+            purpose={doc ? `to replace the ${name}` : `for the ${name}`}
+            onFiles={(files) => void choose(kind, files)}
+            uploads={uploading === kind ? queue.rows : []}
+            onCancel={queue.cancel}
+            rejections={rejected[kind]}
+            disabled={busy && uploading !== kind}
+            chooseId={ids.choose(kind)}
+          />
+        );
         return (
           <Card
             key={kind}
@@ -312,16 +304,7 @@ function DocumentsForm({
                     </Typography>
                   </Stack>
                   <Button
-                    id={ids.replace(kind)}
-                    variant="outlined"
-                    color="inherit"
-                    disabled={busy}
-                    onClick={() => pick(kind)}
-                    aria-label={`Replace ${name} PDF`}
-                  >
-                    {uploading === kind ? 'Uploading…' : 'Replace'}
-                  </Button>
-                  <Button
+                    id={ids.remove(kind)}
                     variant="outlined"
                     color="error"
                     disabled={busy}
@@ -331,28 +314,10 @@ function DocumentsForm({
                     Remove
                   </Button>
                 </Box>
+                {zone}
               </>
             ) : (
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 3,
-                }}
-              >
-                <Button
-                  id={ids.choose(kind)}
-                  variant="outlined"
-                  color="inherit"
-                  disabled={busy}
-                  onClick={() => pick(kind)}
-                  aria-label={`Choose ${name} PDF`}
-                >
-                  {uploading === kind ? 'Uploading…' : 'Choose PDF'}
-                </Button>
-                <Typography sx={HINT}>No PDF yet</Typography>
-              </Box>
+              zone
             )}
           </Card>
         );
@@ -399,31 +364,4 @@ function DocumentsForm({
       </Box>
     </Box>
   );
-}
-
-const notPdf = (file: File) => `${file.name}: only PDF files are accepted.`;
-const tooLarge = (file: File) =>
-  `${file.name} is ${formatFileSize(file.size)}; PDFs can be up to 20 MB.`;
-
-/** Why a chosen file can't be uploaded, in the design's words, or null. */
-function pdfError(file: File): string | null {
-  const isPdf =
-    file.type === 'application/pdf' ||
-    (file.type === '' && /\.pdf$/i.test(file.name));
-  if (!isPdf) return notPdf(file);
-  if (file.size > PDF_MAX_BYTES) return tooLarge(file);
-  return null;
-}
-
-/**
- * Why the API refused a file. A 415 is a file that only looks like a PDF (the
- * API reads its bytes); a 413 is one the browser misjudged as small enough.
- */
-function uploadError(file: File, error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return `${file.name}: it couldn’t be uploaded.`;
-  }
-  if (error.status === 415) return notPdf(file);
-  if (error.status === 413) return tooLarge(file);
-  return `${file.name}: ${error.fieldError('file') ?? error.message}`;
 }

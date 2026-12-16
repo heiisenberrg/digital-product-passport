@@ -1,30 +1,21 @@
 'use client';
 
-import AddOutlined from '@mui/icons-material/AddOutlined';
-import CloseOutlined from '@mui/icons-material/CloseOutlined';
-import KeyboardArrowDownOutlined from '@mui/icons-material/KeyboardArrowDownOutlined';
-import KeyboardArrowUpOutlined from '@mui/icons-material/KeyboardArrowUpOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
-import IconButton from '@mui/material/IconButton';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import {
-  type ChangeEvent,
-  type FormEvent,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useToast } from '@/components/feedback/Toaster';
 import { FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
-import { ApiError } from '@/lib/api/client';
+import { DropZone } from '@/components/upload/DropZone';
+import { useUploadQueue } from '@/components/upload/useUploadQueue';
+import { fileError, IMAGE_RULE, refusalOf } from '@/lib/files/file-rules';
 import { formatFileSize } from '@/lib/format/number';
 import {
   fileSrc,
@@ -38,10 +29,9 @@ import {
   useUploadImage,
 } from '../api';
 import { NeededToPublish } from './NeededToPublish';
+import { SortableGallery } from './SortableGallery';
 
-/** The API's limits (files/uploads.ts, images.schemas.ts). */
-const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_BYTES = 5 * 1024 * 1024;
+/** The API's limits (images.schemas.ts). */
 const GALLERY_MAX = 12;
 const ALT_MAX = 200;
 
@@ -90,13 +80,6 @@ export function ImagesSection({ product }: { product: Product }) {
   return <ImagesForm product={product} images={images.data} />;
 }
 
-interface Uploading {
-  kind: ImageKind;
-  /** Files finished so far, of `total`. */
-  done: number;
-  total: number;
-}
-
 /**
  * Uploads and removals are saved at once (the file has to travel anyway);
  * alt text and the gallery order wait for "Save changes".
@@ -112,16 +95,18 @@ function ImagesForm({
   const upload = useUploadImage(product.id);
   const remove = useRemoveImage(product.id);
   const save = useSaveImageEdits(product.id);
+  const coverQueue = useUploadQueue();
+  const galleryQueue = useUploadQueue();
   const uid = useId();
-  const coverInput = useRef<HTMLInputElement>(null);
-  const galleryInput = useRef<HTMLInputElement>(null);
   /** Alt text as edited, by image id. */
   const [alt, setAlt] = useState<Record<string, string>>({});
   /** The gallery's ids as reordered here, or null when not moved. */
   const [order, setOrder] = useState<string[] | null>(null);
-  /** Why the files of the last choice weren't added. */
-  const [rejected, setRejected] = useState<string[]>([]);
-  const [uploading, setUploading] = useState<Uploading | null>(null);
+  /** Why the files last chosen for each area weren't added. */
+  const [rejected, setRejected] = useState<Record<ImageKind, string[]>>({
+    cover: [],
+    gallery: [],
+  });
   const [announcement, setAnnouncement] = useState('');
 
   const { cover } = images;
@@ -137,9 +122,10 @@ function ImagesForm({
     (image, index) => image.id !== images.gallery[index]?.id,
   );
   const dirty = editedAlt.length > 0 || moved;
-  const busy = uploading !== null || remove.isPending || save.isPending;
+  const uploading = coverQueue.active || galleryQueue.active;
+  const busy = uploading || remove.isPending || save.isPending;
   const room = GALLERY_MAX - images.gallery.length;
-  useLeaveWarning(dirty || uploading !== null);
+  useLeaveWarning(dirty || uploading);
 
   const ids = {
     coverTitle: `${uid}-cover-title`,
@@ -158,57 +144,42 @@ function ImagesForm({
     if (files.length === 0) return;
     const reasons: string[] = [];
     let accepted = files.filter((file) => {
-      const error = fileError(file);
+      const error = fileError(file, IMAGE_RULE);
       if (error) reasons.push(error);
       return !error;
     });
-    if (kind === 'gallery' && accepted.length > room) {
-      for (const file of accepted.slice(Math.max(room, 0))) {
-        reasons.push(
-          `${file.name}: the gallery is full (${GALLERY_MAX} images).`,
-        );
-      }
-      accepted = accepted.slice(0, Math.max(room, 0));
+    const limit = kind === 'cover' ? 1 : Math.max(room, 0);
+    for (const file of accepted.slice(limit)) {
+      reasons.push(
+        kind === 'cover'
+          ? `${file.name}: the cover is one image.`
+          : `${file.name}: the gallery is full (${GALLERY_MAX} images).`,
+      );
     }
-    // Copies: React keeps what it is given, and later failures add to the list.
-    setRejected([...reasons]);
+    accepted = accepted.slice(0, limit);
+    const show = () => setRejected((now) => ({ ...now, [kind]: [...reasons] }));
+    show();
 
-    // One at a time: the gallery's order is the order they were chosen in.
-    let added = 0;
-    for (const [index, file] of accepted.entries()) {
-      setUploading({ kind, done: index, total: accepted.length });
-      try {
-        await upload.mutateAsync({ file, kind });
-        added += 1;
-      } catch (error) {
-        // A 400 or 422 names the file's error; its detail is generic.
-        const reason =
-          error instanceof ApiError
-            ? (error.fieldError('file') ?? error.message)
-            : 'It couldn’t be uploaded.';
-        reasons.push(`${file.name}: ${reason}`);
-        setRejected([...reasons]);
-      }
+    const queue = kind === 'cover' ? coverQueue : galleryQueue;
+    const result = await queue.start(accepted, (file, progress) =>
+      upload.mutateAsync({ file, kind, progress }),
+    );
+    for (const { file, error } of result.failed) {
+      reasons.push(refusalOf(file, IMAGE_RULE, error));
     }
-    setUploading(null);
+    show();
+    const added = result.uploaded.length;
     if (added > 0) {
-      toast.success(
+      const message =
         kind === 'cover'
           ? 'Cover image saved.'
           : added === 1
             ? 'Image added.'
-            : `${added} images added.`,
-      );
+            : `${added} images added.`;
+      toast.success(message);
+      setAnnouncement(message);
     }
   };
-
-  const onPick =
-    (kind: ImageKind) => (event: ChangeEvent<HTMLInputElement>) => {
-      const files = Array.from(event.target.files ?? []);
-      // Cleared, so choosing the same file again still counts as a change.
-      event.target.value = '';
-      void choose(kind, files);
-    };
 
   const removeImage = (image: ProductImage, what: string, then: string) => {
     remove.mutate(image.id, {
@@ -282,37 +253,6 @@ function ImagesForm({
       onSubmit={submit}
       sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}
     >
-      <input
-        ref={coverInput}
-        type="file"
-        accept={ACCEPTED.join(',')}
-        hidden
-        onChange={onPick('cover')}
-      />
-      <input
-        ref={galleryInput}
-        type="file"
-        accept={ACCEPTED.join(',')}
-        multiple
-        hidden
-        onChange={onPick('gallery')}
-      />
-
-      {rejected.length > 0 && (
-        <Alert severity="error" onClose={() => setRejected([])}>
-          <Stack sx={{ gap: 0.5 }}>
-            <strong>
-              {rejected.length === 1
-                ? '1 file wasn’t added'
-                : `${rejected.length} files weren’t added`}
-            </strong>
-            {rejected.map((reason, index) => (
-              <span key={index}>{reason}</span>
-            ))}
-          </Stack>
-        </Alert>
-      )}
-
       <Card
         component="section"
         aria-labelledby={ids.coverTitle}
@@ -368,8 +308,7 @@ function ImagesForm({
               <NeededToPublish>Cover image</NeededToPublish>
             </Typography>
             <Typography sx={HINT}>
-              Shown in the passport header and the product list. JPEG, PNG or
-              WebP up to 5 MB.
+              Shown in the passport header and the product list.
             </Typography>
           </Stack>
           {cover && (
@@ -395,21 +334,24 @@ function ImagesForm({
               </Typography>
             </>
           )}
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 'auto' }}>
-            <Button
-              id={ids.coverChoose}
-              variant="outlined"
-              color="inherit"
-              disabled={busy}
-              onClick={() => coverInput.current?.click()}
-            >
-              {uploading?.kind === 'cover'
-                ? 'Uploading…'
-                : cover
-                  ? 'Replace'
-                  : 'Choose image'}
-            </Button>
-            {cover && (
+          <DropZone
+            rule={IMAGE_RULE}
+            prompt={
+              cover ? 'Drag a new image here or' : 'Drag an image here or'
+            }
+            choose="choose a file"
+            purpose={
+              cover ? 'to replace the cover image' : 'for the cover image'
+            }
+            onFiles={(files) => void choose('cover', files)}
+            uploads={coverQueue.rows}
+            onCancel={coverQueue.cancel}
+            rejections={rejected.cover}
+            disabled={busy && !coverQueue.active}
+            chooseId={ids.coverChoose}
+          />
+          {cover && (
+            <Box>
               <Button
                 variant="outlined"
                 color="error"
@@ -422,8 +364,8 @@ function ImagesForm({
               >
                 Remove
               </Button>
-            )}
-          </Box>
+            </Box>
+          )}
         </Stack>
       </Card>
 
@@ -432,153 +374,60 @@ function ImagesForm({
         aria-labelledby={ids.galleryTitle}
         sx={{ p: 6, display: 'flex', flexDirection: 'column', gap: 4 }}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 3,
-          }}
-        >
-          <Stack sx={{ gap: 1 }}>
-            <Typography id={ids.galleryTitle} variant="h3" component="h2">
-              Gallery
-            </Typography>
-            <Typography sx={HINT}>
-              Optional. JPEG, PNG or WebP up to 5 MB each.
-            </Typography>
-          </Stack>
-          <Button
-            id={ids.galleryChoose}
-            variant="outlined"
-            color="inherit"
-            startIcon={<AddOutlined />}
-            disabled={busy || room <= 0}
-            onClick={() => galleryInput.current?.click()}
-          >
-            {uploading?.kind === 'gallery'
-              ? `Uploading ${uploading.done + 1} of ${uploading.total}…`
-              : 'Choose images'}
-          </Button>
-        </Box>
+        <Stack sx={{ gap: 1 }}>
+          <Typography id={ids.galleryTitle} variant="h3" component="h2">
+            Gallery
+          </Typography>
+          <Typography sx={HINT}>
+            Optional.{' '}
+            {gallery.length > 1
+              ? 'Drag an image to change the order, or use Move up and Move down.'
+              : 'Up to 12 images.'}
+          </Typography>
+        </Stack>
+
+        {room > 0 ? (
+          <DropZone
+            rule={IMAGE_RULE}
+            multiple={room > 1}
+            prompt={
+              room > 1
+                ? `Drag up to ${room} images here or`
+                : 'Drag an image here or'
+            }
+            choose={room > 1 ? 'choose files' : 'choose a file'}
+            purpose="for the gallery"
+            hint={`${IMAGE_RULE.hint} each`}
+            onFiles={(files) => void choose('gallery', files)}
+            uploads={galleryQueue.rows}
+            onCancel={galleryQueue.cancel}
+            rejections={rejected.gallery}
+            disabled={busy && !galleryQueue.active}
+            chooseId={ids.galleryChoose}
+          />
+        ) : (
+          <Typography id={ids.galleryChoose} tabIndex={-1} sx={HINT}>
+            The gallery is full ({GALLERY_MAX} images). Remove one to add
+            another.
+          </Typography>
+        )}
 
         {gallery.length > 0 ? (
-          <Box
-            component="ol"
-            sx={{
-              listStyle: 'none',
-              m: 0,
-              p: 0,
-              display: 'grid',
-              // Two across on phones: one column of squares runs very long.
-              gridTemplateColumns: {
-                xs: 'repeat(2, minmax(0, 1fr))',
-                sm: 'repeat(auto-fill, minmax(170px, 1fr))',
-              },
-              gap: 3,
-            }}
-          >
-            {gallery.map((image, index) => {
-              const altId = ids.card(image.id, 'alt');
-              const position = index + 1;
-              return (
-                <Card
-                  key={image.id}
-                  component="li"
-                  variant="outlined"
-                  sx={{
-                    overflow: 'hidden',
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}
-                >
-                  <Box
-                    component="img"
-                    src={fileSrc(image.file.url)}
-                    alt={altOf(image)}
-                    sx={{
-                      width: '100%',
-                      aspectRatio: '1 / 1',
-                      objectFit: 'cover',
-                      bgcolor: 'dpp.neutral',
-                      display: 'block',
-                    }}
-                  />
-                  <Stack sx={{ p: 2.5, gap: 2 }}>
-                    <Box
-                      component="label"
-                      htmlFor={altId}
-                      sx={{ fontSize: 12, color: 'text.secondary' }}
-                    >
-                      Alt text
-                      <Box component="span" sx={visuallyHidden}>
-                        {` for image ${position}`}
-                      </Box>
-                    </Box>
-                    <OutlinedInput
-                      id={altId}
-                      size="small"
-                      value={altOf(image)}
-                      onChange={(event) =>
-                        setAlt((edits) => ({
-                          ...edits,
-                          [image.id]: event.target.value,
-                        }))
-                      }
-                      inputProps={{ maxLength: ALT_MAX }}
-                      sx={{ fontSize: 13 }}
-                    />
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        gap: 0.5,
-                      }}
-                    >
-                      <IconButton
-                        id={ids.card(image.id, 'up')}
-                        size="small"
-                        aria-label={`Move image ${position} up`}
-                        disabled={index === 0}
-                        onClick={() => move(index, -1)}
-                      >
-                        <KeyboardArrowUpOutlined fontSize="small" />
-                      </IconButton>
-                      <IconButton
-                        id={ids.card(image.id, 'down')}
-                        size="small"
-                        aria-label={`Move image ${position} down`}
-                        disabled={index === gallery.length - 1}
-                        onClick={() => move(index, 1)}
-                      >
-                        <KeyboardArrowDownOutlined fontSize="small" />
-                      </IconButton>
-                      <IconButton
-                        id={ids.card(image.id, 'remove')}
-                        size="small"
-                        aria-label={`Remove image ${position}`}
-                        disabled={busy}
-                        onClick={() => removeFromGallery(index)}
-                        sx={{ color: 'error.main' }}
-                      >
-                        <CloseOutlined fontSize="small" />
-                      </IconButton>
-                    </Box>
-                  </Stack>
-                </Card>
-              );
-            })}
-          </Box>
+          <SortableGallery
+            images={gallery}
+            altOf={altOf}
+            onAltChange={(imageId, text) =>
+              setAlt((edits) => ({ ...edits, [imageId]: text }))
+            }
+            onReorder={setOrder}
+            onMove={move}
+            onRemove={removeFromGallery}
+            busy={busy}
+            controlId={ids.card}
+          />
         ) : (
           <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
             No gallery images yet.
-          </Typography>
-        )}
-        {room <= 0 && (
-          <Typography sx={HINT}>
-            The gallery is full ({GALLERY_MAX} images). Remove one to add
-            another.
           </Typography>
         )}
       </Card>
@@ -612,7 +461,7 @@ function ImagesForm({
             type="submit"
             color="inverse"
             loading={save.isPending}
-            disabled={!dirty || uploading !== null}
+            disabled={!dirty || uploading}
           >
             Save changes
           </Button>
@@ -636,21 +485,4 @@ function inOrder(
   const kept = order.flatMap((id) => byId.get(id) ?? []);
   const added = gallery.filter((image) => !order.includes(image.id));
   return [...kept, ...added];
-}
-
-/** Why a chosen file can't be uploaded, in the design's words, or null. */
-function fileError(file: File): string | null {
-  if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
-    return `${file.name}: SVG isn’t accepted.`;
-  }
-  const accepted =
-    ACCEPTED.includes(file.type) ||
-    (file.type === '' && /\.(jpe?g|png|webp)$/i.test(file.name));
-  if (!accepted) {
-    return `${file.name}: only JPEG, PNG or WebP images are accepted.`;
-  }
-  if (file.size > MAX_BYTES) {
-    return `${file.name} is ${formatFileSize(file.size)}; images can be up to 5 MB.`;
-  }
-  return null;
 }

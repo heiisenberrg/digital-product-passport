@@ -2,7 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { currentUserKey } from '@/features/auth/session';
-import { api, unwrap } from '@/lib/api/client';
+import {
+  api,
+  type UploadProgress,
+  unwrap,
+  uploadOptions,
+} from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 
 export type Organization = components['schemas']['Organization'];
@@ -41,7 +46,13 @@ export function useUpdateOrganization() {
 export function useUploadLogo() {
   const changed = useOrganizationChanged();
   return useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async ({
+      file,
+      progress,
+    }: {
+      file: File;
+      progress?: UploadProgress;
+    }) => {
       const form = new FormData();
       form.append('file', file);
       return unwrap(
@@ -49,6 +60,7 @@ export function useUploadLogo() {
           // The schema types the multipart field; it travels as FormData.
           body: form as unknown as { file: string },
           bodySerializer: (body) => body as unknown as FormData,
+          ...uploadOptions(progress),
         }),
       );
     },

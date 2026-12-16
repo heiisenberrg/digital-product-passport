@@ -1,33 +1,27 @@
 'use client';
 
-import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
-import FormHelperText from '@mui/material/FormHelperText';
 import FormLabel from '@mui/material/FormLabel';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import Select from '@mui/material/Select';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import {
-  type ChangeEvent,
-  type FormEvent,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, useId, useMemo, useState } from 'react';
 import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { DropZone } from '@/components/upload/DropZone';
+import { useUploadQueue } from '@/components/upload/useUploadQueue';
 import { fileSrc } from '@/features/products/api';
 import { ApiError } from '@/lib/api/client';
+import { fileError, IMAGE_RULE, refusalOf } from '@/lib/files/file-rules';
 import { formatFileSize } from '@/lib/format/number';
 import {
   type Organization,
@@ -48,8 +42,6 @@ type Errors = Partial<Record<Field, string>>;
 const NAME_MAX = 120;
 const WEBSITE_MAX = 255;
 const COLOUR = /^#[0-9A-Fa-f]{6}$/;
-const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 
 const HINT = { fontSize: 13, color: 'text.secondary' } as const;
 const MONO = 'var(--font-mono), monospace';
@@ -126,6 +118,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
   const update = useUpdateOrganization();
   const upload = useUploadLogo();
   const remove = useRemoveLogo();
+  const queue = useUploadQueue();
   const uid = useId();
   const ids = {
     ...(Object.fromEntries(
@@ -133,25 +126,24 @@ function ProfileForm({ organization }: { organization: Organization }) {
     ) as Record<Field, string>),
     logoLabel: `${uid}-logo-label`,
     logoHint: `${uid}-logo-hint`,
-    logoError: `${uid}-logo-error`,
     logoChoose: `${uid}-logo-choose`,
     logoRemove: `${uid}-logo-remove`,
     baseUrlLabel: `${uid}-base-url-label`,
   };
-  const fileInput = useRef<HTMLInputElement>(null);
   const focus = useFocusAfterRender();
   const [baseline, setBaseline] = useState(() => valuesOf(organization));
   const [values, setValues] = useState(baseline);
   const [errors, setErrors] = useState<Errors>({});
-  const [logoError, setLogoError] = useState<string | null>(null);
+  /** Why the logo last chosen wasn't saved. */
+  const [logoError, setLogoError] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState('');
   // The saved zone stays choosable even if this browser doesn't list it.
   const zones = useMemo(() => timeZones(baseline.timezone), [baseline]);
 
   const dirty = FIELDS.some((field) => values[field] !== baseline[field]);
-  const logoBusy = upload.isPending || remove.isPending;
+  const logoBusy = queue.active || remove.isPending;
   const logo = organization.logo;
-  useLeaveWarning(dirty || upload.isPending);
+  useLeaveWarning(dirty || queue.active);
 
   const set = (field: Field) => (value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -183,27 +175,30 @@ function ProfileForm({ organization }: { organization: Organization }) {
     });
   };
 
-  const onPick = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    // Cleared, so choosing the same file again still counts as a change.
-    event.target.value = '';
+  const chooseLogo = async (files: File[]) => {
+    const [file, ...others] = files;
     if (!file) return;
-    const reason = logoFileError(file);
-    setLogoError(reason);
+    const reasons = others.map(
+      (other) => `${other.name}: the logo is one image.`,
+    );
+    const reason = fileError(file, IMAGE_RULE);
+    if (reason) reasons.unshift(reason);
+    setLogoError(reasons);
     if (reason) return;
-    upload.mutate(file, {
-      onSuccess: () => {
-        toast.success('Logo saved.');
-        setAnnouncement('Logo saved.');
-      },
-      onError: (error) => setLogoError(uploadError(file, error)),
-      // The button was disabled during the upload, which dropped focus.
-      onSettled: () => focus(ids.logoChoose),
-    });
+    const result = await queue.start([file], (chosen, progress) =>
+      upload.mutateAsync({ file: chosen, progress }),
+    );
+    const [failed] = result.failed;
+    if (failed) {
+      setLogoError([...reasons, refusalOf(file, IMAGE_RULE, failed.error)]);
+    } else if (result.uploaded.length > 0) {
+      toast.success('Logo saved.');
+      setAnnouncement('Logo saved.');
+    }
   };
 
   const removeLogo = () => {
-    setLogoError(null);
+    setLogoError([]);
     remove.mutate(undefined, {
       onSuccess: () => {
         toast.success('Logo removed.');
@@ -235,13 +230,6 @@ function ProfileForm({ organization }: { organization: Organization }) {
         gap: 4.5,
       }}
     >
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        hidden
-        onChange={onPick}
-      />
       <Typography sx={HINT}>
         Name, logo, website and brand colour appear on public passports.
       </Typography>
@@ -294,7 +282,8 @@ function ProfileForm({ organization }: { organization: Organization }) {
               flex: 'none',
               borderRadius: '10px',
               border: '1px dashed',
-              borderColor: logoError ? 'error.main' : 'dpp.inputBorder',
+              borderColor:
+                logoError.length > 0 ? 'error.main' : 'dpp.inputBorder',
               bgcolor: 'dpp.surfaceMuted',
               display: 'flex',
               alignItems: 'center',
@@ -320,7 +309,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
           </Box>
           <Stack sx={{ gap: 2, minWidth: 0, flex: '1 1 220px' }}>
             <Typography id={ids.logoHint} sx={HINT}>
-              JPEG, PNG or WebP up to 5 MB. Saved as soon as you choose it.
+              Saved as soon as you choose it.
             </Typography>
             {logo && (
               <Typography
@@ -329,26 +318,23 @@ function ProfileForm({ organization }: { organization: Organization }) {
                 {logo.name} · {formatFileSize(logo.sizeBytes)}
               </Typography>
             )}
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-              <Button
-                id={ids.logoChoose}
-                variant="outlined"
-                color="inherit"
-                disabled={logoBusy}
-                onClick={() => fileInput.current?.click()}
-                aria-describedby={
-                  [logoError && ids.logoError, ids.logoHint]
-                    .filter(Boolean)
-                    .join(' ') || undefined
-                }
-              >
-                {upload.isPending
-                  ? 'Uploading…'
-                  : logo
-                    ? 'Replace'
-                    : 'Choose image'}
-              </Button>
-              {logo && (
+            <DropZone
+              rule={IMAGE_RULE}
+              prompt={
+                logo ? 'Drag a new logo here or' : 'Drag your logo here or'
+              }
+              choose="choose a file"
+              purpose={logo ? 'to replace the logo' : 'for the logo'}
+              onFiles={(files) => void chooseLogo(files)}
+              uploads={queue.rows}
+              onCancel={queue.cancel}
+              rejections={logoError}
+              disabled={remove.isPending}
+              chooseId={ids.logoChoose}
+              describedBy={ids.logoHint}
+            />
+            {logo && (
+              <Box>
                 <Button
                   id={ids.logoRemove}
                   variant="outlined"
@@ -359,21 +345,10 @@ function ProfileForm({ organization }: { organization: Organization }) {
                 >
                   Remove
                 </Button>
-              )}
-            </Box>
+              </Box>
+            )}
           </Stack>
         </Box>
-        {logoError && (
-          <FormHelperText
-            id={ids.logoError}
-            error
-            role="alert"
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mx: 0 }}
-          >
-            <ErrorOutlineOutlined sx={{ fontSize: 16 }} />
-            {logoError}
-          </FormHelperText>
-        )}
       </Stack>
 
       <Box sx={GRID}>
@@ -554,35 +529,4 @@ function timeZones(saved: string): string[] {
   zones.add('UTC');
   zones.add(saved);
   return [...zones].sort((a, b) => a.localeCompare(b));
-}
-
-/** Why a chosen file can't be the logo, in the API's words, or null. */
-function logoFileError(file: File): string | null {
-  if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
-    return `${file.name}: SVG isn’t accepted.`;
-  }
-  const accepted =
-    LOGO_TYPES.includes(file.type) ||
-    (file.type === '' && /\.(jpe?g|png|webp)$/i.test(file.name));
-  if (!accepted) {
-    return `${file.name}: only JPEG, PNG or WebP images are accepted.`;
-  }
-  if (file.size > LOGO_MAX_BYTES) {
-    return `${file.name} is ${formatFileSize(file.size)}; images can be up to 5 MB.`;
-  }
-  return null;
-}
-
-/** Why the API refused the file; a 415 is a file that only looks like an image. */
-function uploadError(file: File, error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return `${file.name}: it couldn’t be uploaded.`;
-  }
-  if (error.status === 415) {
-    return `${file.name}: only JPEG, PNG or WebP images are accepted.`;
-  }
-  if (error.status === 413) {
-    return `${file.name} is ${formatFileSize(file.size)}; images can be up to 5 MB.`;
-  }
-  return `${file.name}: ${error.fieldError('file') ?? error.message}`;
 }
