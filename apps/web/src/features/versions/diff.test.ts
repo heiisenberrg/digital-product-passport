@@ -268,3 +268,47 @@ describe('fileType', () => {
     expect(fileType('image/svg+xml')).toBe('SVG');
   });
 });
+
+describe('diffPassports in Italian', () => {
+  it('words labels and values in Italian, names and data as typed', () => {
+    const diff = diffPassports(V2, V3, 'it');
+    expect(diff.certifications).toEqual([
+      {
+        kind: 'added',
+        name: 'Global Recycled Standard (GRS)',
+        detail: 'Textile Exchange · scadenza 9 giu 2027',
+      },
+    ]);
+    // The document kind is the interface's word; its title is the brand's.
+    expect(diff.documents).toEqual([
+      { kind: 'added', name: 'Scheda tecnica', detail: 'PDF · 640 KB' },
+    ]);
+  });
+
+  it('formats figures, dates and countries the Italian way', () => {
+    const next = diffPassports(
+      V2,
+      {
+        ...V2,
+        product: {
+          ...V2.product,
+          productionDate: null,
+          originCountry: { code: 'IT', name: 'Italy' },
+        },
+        sustainability: { ...FIGURES, carbonFootprintKgCo2e: 13.8 },
+      },
+      'it',
+    );
+    expect(next.general.fields).toEqual([
+      { label: 'Data di produzione', before: '14 set 2026', after: null },
+      { label: 'Paese di origine', before: 'Portogallo', after: 'Italia' },
+    ]);
+    expect(next.sustainability).toEqual([
+      {
+        label: 'Impronta di carbonio',
+        before: '14,2 kg CO₂e',
+        after: '13,8 kg CO₂e',
+      },
+    ]);
+  });
+});

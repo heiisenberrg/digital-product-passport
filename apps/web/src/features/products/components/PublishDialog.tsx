@@ -13,6 +13,7 @@ import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { CopyButton } from '@/components/feedback/CopyButton';
 import { useToast } from '@/components/feedback/Toaster';
+import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import {
   type PassportBrief,
@@ -52,6 +53,8 @@ export function PublishDialog({
   step,
   onShowQr,
 }: PublishDialogProps) {
+  const t = useMessages();
+  const words = t.publishing.publishDialog;
   const toast = useToast();
   const publish = usePublish(product.id);
   const focus = useFocusAfterRender();
@@ -72,7 +75,7 @@ export function PublishDialog({
         if (error instanceof ApiError && error.status === 422) {
           setRefused(true);
         } else {
-          toast.error(error, 'Couldn’t publish. Try again.');
+          toast.error(error, words.failed);
         }
       },
     });
@@ -82,7 +85,7 @@ export function PublishDialog({
       <AppDialog
         open={open}
         onClose={onClose}
-        title={`Version ${published.version} is live`}
+        title={words.live(published.version)}
         maxWidth={600}
         top={96}
         describedBy={descriptionId}
@@ -94,7 +97,7 @@ export function PublishDialog({
               onClick={() => onShowQr(published)}
               startIcon={<DownloadOutlined />}
             >
-              Download QR
+              {t.publishing.downloadQr}
             </Button>
             <Button
               id={openId}
@@ -103,7 +106,7 @@ export function PublishDialog({
               rel="noopener"
               startIcon={<OpenInNewOutlined />}
             >
-              Open passport
+              {words.openPassport}
             </Button>
           </>
         }
@@ -143,7 +146,7 @@ export function PublishDialog({
                 id={`${openId}-label`}
                 sx={{ fontSize: 13, fontWeight: 500, color: 'dpp.textBody' }}
               >
-                Passport ID
+                {t.publishing.passportId}
               </Typography>
               <Box
                 sx={{
@@ -169,7 +172,7 @@ export function PublishDialog({
                 </Typography>
                 <CopyButton
                   value={published.publicId}
-                  label="Copy passport ID"
+                  label={words.copyPassportId}
                 />
               </Box>
             </Box>
@@ -183,8 +186,7 @@ export function PublishDialog({
                 lineHeight: '20px',
               }}
             >
-              This version is frozen: later edits don’t change it until you
-              publish again.
+              {words.frozen}
             </Typography>
           </Box>
         </Box>
@@ -200,20 +202,20 @@ export function PublishDialog({
         title={
           readiness && !readiness.ready
             ? thingsNeeded(readiness.missing)
-            : 'Checking what’s needed to publish'
+            : words.checking
         }
         maxWidth={600}
         top={96}
         describedBy={descriptionId}
         actions={
           <Button color="inverse" onClick={onClose}>
-            Close
+            {t.common.close}
           </Button>
         }
       >
         <Box sx={BODY}>
           <Typography id={descriptionId} sx={{ mb: 3, fontSize: 15 }}>
-            Complete these before publishing:
+            {words.completeThese}
           </Typography>
           {readiness ? (
             <Box
@@ -283,7 +285,9 @@ export function PublishDialog({
       open={open}
       onClose={onClose}
       title={
-        first ? `Publish ${product.name}?` : `Publish version ${nextVersion}?`
+        first
+          ? words.confirmFirst(product.name)
+          : words.confirmNext(nextVersion)
       }
       maxWidth={600}
       top={96}
@@ -297,22 +301,22 @@ export function PublishDialog({
             onClick={onClose}
             disabled={publish.isPending}
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             onClick={confirm}
             loading={publish.isPending}
             loadingPosition="start"
           >
-            {publish.isPending ? 'Publishing…' : `Publish v${nextVersion}`}
+            {publish.isPending
+              ? words.publishing
+              : t.publishing.publishV(nextVersion)}
           </Button>
         </>
       }
     >
       <Typography id={descriptionId} sx={{ ...BODY, fontSize: 15 }}>
-        {first
-          ? 'This creates its permanent passport ID and QR code and makes the passport public.'
-          : 'The public passport updates to your saved changes. The passport ID and QR code stay the same.'}
+        {first ? words.firstBody : words.nextBody}
       </Typography>
     </AppDialog>
   );

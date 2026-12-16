@@ -1,11 +1,13 @@
-import { DOCUMENT_NAMES, type PublicPassport } from '@/features/products/api';
-import { formatDay } from '@/lib/format/date';
-import { formatFileSize, formatNumber } from '@/lib/format/number';
+import type { PublicPassport } from '@/features/products/api';
+import { type Formats, formatsFor } from '@/i18n/format';
+import type { Locale } from '@/i18n/locale';
+import { type Messages, messagesFor } from '@/i18n/messages';
 
 /**
  * What changed between two passport contents: two published versions, or the
  * live one and the saved changes. Pure, and worded for the Compare page: each
- * section says what was added, removed or changed, item by item.
+ * section says what was added, removed or changed, item by item, in the
+ * language asked for.
  */
 
 /** A run of text in a word diff. */
@@ -69,28 +71,30 @@ export const SECTION_ORDER: readonly SectionKey[] = [
   'organization',
 ];
 
-export const SECTION_NAMES: Record<SectionKey, string> = {
-  general: 'General',
-  materials: 'Materials',
-  sustainability: 'Sustainability',
-  certifications: 'Certifications',
-  documents: 'Documents',
-  images: 'Images',
-  organization: 'Organization',
-};
+/** The labels' words and the values' formats, in one language. */
+interface Wording {
+  w: Messages['publishing']['changes'];
+  fmt: Formats;
+}
 
+/** Labels and values ("Production date", "14 Sep 2026") in `locale`; English by default. */
 export function diffPassports(
   before: PublicPassport,
   after: PublicPassport,
+  locale: Locale = 'en',
 ): PassportDiff {
+  const wording: Wording = {
+    w: messagesFor(locale).publishing.changes,
+    fmt: formatsFor(locale),
+  };
   return {
-    general: general(before, after),
-    materials: materials(before, after),
-    sustainability: sustainability(before, after),
-    certifications: certifications(before, after),
-    documents: documents(before, after),
+    general: general(before, after, wording),
+    materials: materials(before, after, wording),
+    sustainability: sustainability(before, after, wording),
+    certifications: certifications(before, after, wording),
+    documents: documents(before, after, wording),
     images: images(before, after),
-    organization: organization(before, after),
+    organization: organization(before, after, wording),
   };
 }
 
@@ -130,23 +134,27 @@ export function orderedSections(
   ];
 }
 
-function general(before: PublicPassport, after: PublicPassport) {
+function general(
+  before: PublicPassport,
+  after: PublicPassport,
+  { w, fmt }: Wording,
+) {
   const a = before.product;
   const b = after.product;
   const fields = [
-    value('Name', a.name, b.name),
-    value('SKU', a.sku, b.sku),
-    value('Serial number', a.serialNumber, b.serialNumber),
-    value('Category', a.category, b.category),
+    value(w.name, a.name, b.name),
+    value(w.sku, a.sku, b.sku),
+    value(w.serialNumber, a.serialNumber, b.serialNumber),
+    value(w.category, a.category, b.category),
     value(
-      'Production date',
-      a.productionDate && formatDay(a.productionDate),
-      b.productionDate && formatDay(b.productionDate),
+      w.productionDate,
+      a.productionDate && fmt.day(a.productionDate),
+      b.productionDate && fmt.day(b.productionDate),
     ),
     value(
-      'Country of origin',
-      a.originCountry?.name ?? null,
-      b.originCountry?.name ?? null,
+      w.countryOfOrigin,
+      a.originCountry && fmt.country(a.originCountry),
+      b.originCountry && fmt.country(b.originCountry),
     ),
   ].filter((change) => change !== null);
   const description =
@@ -156,9 +164,13 @@ function general(before: PublicPassport, after: PublicPassport) {
   return { fields, description };
 }
 
-function materials(before: PublicPassport, after: PublicPassport) {
+function materials(
+  before: PublicPassport,
+  after: PublicPassport,
+  { w, fmt }: Wording,
+) {
   type Material = PublicPassport['materials'][number];
-  const share = (material: Material) => `${formatNumber(material.percentage)}%`;
+  const share = (material: Material) => `${fmt.number(material.percentage)}%`;
   const items = diffList(
     before.materials,
     after.materials,
@@ -169,11 +181,11 @@ function materials(before: PublicPassport, after: PublicPassport) {
       [
         value('', share(a), share(b)),
         value(
-          'Origin',
-          a.originCountry?.name ?? null,
-          b.originCountry?.name ?? null,
+          w.origin,
+          a.originCountry && fmt.country(a.originCountry),
+          b.originCountry && fmt.country(b.originCountry),
         ),
-        value('Recyclable', yesNo(a.isRecyclable), yesNo(b.isRecyclable)),
+        value(w.recyclable, yesNo(a.isRecyclable, w), yesNo(b.isRecyclable, w)),
       ].filter((change) => change !== null),
   );
   const total = (list: Material[]) =>
@@ -186,46 +198,63 @@ function materials(before: PublicPassport, after: PublicPassport) {
   };
 }
 
-const FIGURES = [
-  { key: 'carbonFootprintKgCo2e', label: 'Carbon footprint', unit: ' kg CO₂e' },
-  {
-    key: 'waterConsumptionLiters',
-    label: 'Water consumption',
-    unit: ' litres',
-  },
-  { key: 'recycledContentPct', label: 'Recycled material', unit: '%' },
-  { key: 'repairabilityScore', label: 'Repairability score', unit: ' / 10' },
-] as const;
+type FigureKey =
+  | 'carbonFootprintKgCo2e'
+  | 'waterConsumptionLiters'
+  | 'recycledContentPct'
+  | 'repairabilityScore';
 
-function sustainability(before: PublicPassport, after: PublicPassport) {
+function sustainability(
+  before: PublicPassport,
+  after: PublicPassport,
+  { w, fmt }: Wording,
+) {
   const a = before.sustainability;
   const b = after.sustainability;
+  const figures: { key: FigureKey; label: string; unit: string }[] = [
+    {
+      key: 'carbonFootprintKgCo2e',
+      label: w.carbonFootprint,
+      unit: ' kg CO₂e',
+    },
+    {
+      key: 'waterConsumptionLiters',
+      label: w.waterConsumption,
+      unit: w.litres,
+    },
+    { key: 'recycledContentPct', label: w.recycledMaterial, unit: '%' },
+    { key: 'repairabilityScore', label: w.repairabilityScore, unit: ' / 10' },
+  ];
   const figure = (
-    figures: PublicPassport['sustainability'],
-    key: (typeof FIGURES)[number]['key'],
+    values: PublicPassport['sustainability'],
+    key: FigureKey,
     unit: string,
   ) => {
-    const number = figures?.[key];
-    return number == null ? null : `${formatNumber(number)}${unit}`;
+    const number = values?.[key];
+    return number == null ? null : `${fmt.number(number)}${unit}`;
   };
   return [
-    ...FIGURES.map(({ key, label, unit }) =>
+    ...figures.map(({ key, label, unit }) =>
       value(label, figure(a, key, unit), figure(b, key, unit)),
     ),
     value(
-      'Recyclable product',
-      a?.isRecyclable == null ? null : yesNo(a.isRecyclable),
-      b?.isRecyclable == null ? null : yesNo(b.isRecyclable),
+      w.recyclableProduct,
+      a?.isRecyclable == null ? null : yesNo(a.isRecyclable, w),
+      b?.isRecyclable == null ? null : yesNo(b.isRecyclable, w),
     ),
   ].filter((change) => change !== null);
 }
 
-function certifications(before: PublicPassport, after: PublicPassport) {
+function certifications(
+  before: PublicPassport,
+  after: PublicPassport,
+  { w, fmt }: Wording,
+) {
   type Certification = PublicPassport['certifications'][number];
   const validity = (certification: Certification) =>
     certification.expiryDate
-      ? `valid until ${formatDay(certification.expiryDate)}`
-      : 'no expiry date';
+      ? w.validUntil(fmt.day(certification.expiryDate))
+      : w.noExpiry;
   return diffList(
     before.certifications,
     after.certifications,
@@ -235,36 +264,40 @@ function certifications(before: PublicPassport, after: PublicPassport) {
       `${certification.issuingAuthority} · ${validity(certification)}`,
     (a, b) =>
       [
-        value('Issued by', a.issuingAuthority, b.issuingAuthority),
-        value('Issued', formatDay(a.issueDate), formatDay(b.issueDate)),
+        value(w.issuedBy, a.issuingAuthority, b.issuingAuthority),
+        value(w.issued, fmt.day(a.issueDate), fmt.day(b.issueDate)),
         value(
-          'Valid until',
-          a.expiryDate && formatDay(a.expiryDate),
-          b.expiryDate && formatDay(b.expiryDate),
+          w.validUntilLabel,
+          a.expiryDate && fmt.day(a.expiryDate),
+          b.expiryDate && fmt.day(b.expiryDate),
         ),
         a.file.url === b.file.url
           ? null
-          : { label: 'Certificate', before: a.file.name, after: b.file.name },
+          : { label: w.certificate, before: a.file.name, after: b.file.name },
       ].filter((change) => change !== null),
   );
 }
 
-function documents(before: PublicPassport, after: PublicPassport) {
+function documents(
+  before: PublicPassport,
+  after: PublicPassport,
+  { w, fmt }: Wording,
+) {
   type Document = PublicPassport['documents'][number];
   const file = (document: Document) =>
-    `${fileType(document.file.contentType)} · ${formatFileSize(document.file.sizeBytes)}`;
+    `${fileType(document.file.contentType)} · ${fmt.fileSize(document.file.sizeBytes)}`;
   return diffList(
     before.documents,
     after.documents,
     (document) => document.kind,
-    (document) => DOCUMENT_NAMES[document.kind],
+    (document) => w.documentKinds[document.kind],
     file,
     (a, b) =>
       [
-        value('Title', a.title, b.title),
+        value(w.title, a.title, b.title),
         a.file.url === b.file.url
           ? null
-          : { label: 'File', before: file(a), after: file(b) },
+          : { label: w.file, before: file(a), after: file(b) },
       ].filter((change) => change !== null),
   );
 }
@@ -302,21 +335,25 @@ function images(
   };
 }
 
-function organization(before: PublicPassport, after: PublicPassport) {
+function organization(
+  before: PublicPassport,
+  after: PublicPassport,
+  { w }: Wording,
+) {
   const a = before.organization;
   const b = after.organization;
   const logoA = a.logo?.url ?? null;
   const logoB = b.logo?.url ?? null;
   return [
-    value('Name', a.name, b.name),
-    value('Website', a.website, b.website),
-    value('Brand colour', a.brandColor, b.brandColor),
+    value(w.name, a.name, b.name),
+    value(w.website, a.website, b.website),
+    value(w.brandColour, a.brandColor, b.brandColor),
     logoA === logoB
       ? null
       : {
-          label: 'Logo',
-          before: logoA && 'Logo',
-          after: logoB && (logoA ? 'New logo' : 'Logo'),
+          label: w.logo,
+          before: logoA && w.logo,
+          after: logoB && (logoA ? w.newLogo : w.logo),
         },
   ].filter((change) => change !== null);
 }
@@ -363,8 +400,8 @@ function value(
   return before === after ? null : { label, before, after };
 }
 
-function yesNo(flag: boolean): string {
-  return flag ? 'Yes' : 'No';
+function yesNo(flag: boolean, w: Wording['w']): string {
+  return flag ? w.yes : w.no;
 }
 
 /** "application/pdf" → "PDF", "image/png" → "PNG". */

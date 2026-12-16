@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { CopyButton } from '@/components/feedback/CopyButton';
+import { useMessages } from '@/i18n/I18nProvider';
 import { withoutScheme } from '@/lib/format/url';
 import type { PassportBrief } from '../api';
 
@@ -36,11 +37,12 @@ export function QrCodeImage({
   productId: string;
   size: number;
 }) {
+  const t = useMessages();
   return (
     <Box
       component="img"
       src={qrCodeSrc(productId)}
-      alt="QR code linking to the product passport"
+      alt={t.publishing.qrDialog.alt}
       width={size}
       height={size}
       sx={{ display: 'block', width: size, height: size }}
@@ -61,11 +63,13 @@ export function QrCodeDialog({
   onClose: () => void;
   product: QrSubject;
 }) {
+  const t = useMessages();
+  const words = t.publishing.qrDialog;
   return (
     <AppDialog
       open={open}
       onClose={onClose}
-      title="QR code"
+      title={t.publishing.qrCode}
       subtitle={`${product.name} · ${product.sku}`}
       maxWidth={480}
       top={120}
@@ -78,14 +82,14 @@ export function QrCodeDialog({
             download
             startIcon={<DownloadOutlined />}
           >
-            Download SVG
+            {words.downloadSvg}
           </Button>
           <Button
             href={qrCodeSrc(product.id, { format: 'png' })}
             download
             startIcon={<DownloadOutlined />}
           >
-            Download PNG
+            {words.downloadPng}
           </Button>
         </>
       }
@@ -127,6 +131,8 @@ export function PassportLinkField({
   url: string;
   singleLine?: boolean;
 }) {
+  const t = useMessages();
+  const words = t.publishing.qrDialog;
   const labelId = useId();
   return (
     <Box
@@ -136,7 +142,7 @@ export function PassportLinkField({
         id={labelId}
         sx={{ fontSize: 13, fontWeight: 500, color: 'dpp.textBody' }}
       >
-        Passport link
+        {words.passportLink}
       </Typography>
       <Box
         sx={{
@@ -175,7 +181,7 @@ export function PassportLinkField({
         >
           {withoutScheme(url)}
         </Link>
-        <CopyButton value={url} label="Copy passport link" />
+        <CopyButton value={url} label={words.copyPassportLink} />
       </Box>
     </Box>
   );

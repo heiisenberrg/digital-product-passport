@@ -11,8 +11,7 @@ import Typography from '@mui/material/Typography';
 import { useEffect, useId, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { StatusPill } from '@/components/feedback/StatusPill';
-import { formatShortDate } from '@/lib/format/date';
-import { formatNumber } from '@/lib/format/number';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import type { PassportBrief, Product } from '../api';
 import { QrCodeDialog, QrCodeImage } from './QrCodeDialog';
 
@@ -24,6 +23,7 @@ import { QrCodeDialog, QrCodeImage } from './QrCodeDialog';
  * passport ID it keeps, and what publishing again does.
  */
 export function PassportStatusCard({ product }: { product?: Product }) {
+  const t = useMessages();
   const titleId = useId();
   const passport = product?.passport ?? null;
   return (
@@ -45,10 +45,12 @@ export function PassportStatusCard({ product }: { product?: Product }) {
           component="h2"
           sx={{ fontSize: 15, fontWeight: 600, lineHeight: '22px' }}
         >
-          Product passport
+          {t.publishing.statusCard.title}
         </Typography>
         {passport?.status === 'ACTIVE' && (
-          <StatusPill tone="neutral">Active</StatusPill>
+          <StatusPill tone="neutral">
+            {t.publishing.statusCard.active}
+          </StatusPill>
         )}
       </Box>
       {product && passport?.status === 'WITHDRAWN' ? (
@@ -69,6 +71,9 @@ function Published({
   product: Product;
   passport: PassportBrief;
 }) {
+  const t = useMessages();
+  const fmt = useFormats();
+  const words = t.publishing.statusCard;
   const [qr, setQr] = useState({ key: 0, open: false });
   const showQr = () =>
     setQr((current) => ({ key: current.key + 1, open: true }));
@@ -76,7 +81,7 @@ function Published({
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <ButtonBase
-          aria-label="Show QR code"
+          aria-label={words.showQr}
           onClick={showQr}
           sx={{
             flex: 'none',
@@ -105,30 +110,30 @@ function Published({
           }}
         >
           <div>
-            <dt>Version</dt>
+            <dt>{t.common.version}</dt>
             <Box component="dd" sx={{ fontWeight: 600 }}>
               v{passport.version}
             </Box>
           </div>
           <div>
-            <dt>First published</dt>
-            <dd>{formatShortDate(new Date(passport.firstPublishedAt))}</dd>
+            <dt>{words.firstPublished}</dt>
+            <dd>{fmt.shortDate(new Date(passport.firstPublishedAt))}</dd>
           </div>
           <div>
-            <dt>Views</dt>
+            <dt>{t.common.views}</dt>
             <Typography
               component="dd"
               variant="mono"
               sx={{ fontSize: 13, mt: '2px' }}
             >
-              {formatNumber(product.views)}
+              {fmt.number(product.views)}
             </Typography>
           </div>
         </Box>
       </Box>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-          Passport ID
+          {t.publishing.passportId}
         </Typography>
         <Typography
           variant="mono"
@@ -145,7 +150,7 @@ function Published({
           startIcon={<DownloadOutlined />}
           sx={{ flex: 1, height: 40, fontSize: 13 }}
         >
-          Download QR
+          {t.publishing.downloadQr}
         </Button>
         <CopyLinkButton url={passport.url} />
       </Box>
@@ -168,6 +173,8 @@ function Withdrawn({
   product: Product;
   passport: PassportBrief;
 }) {
+  const t = useMessages();
+  const words = t.publishing.statusCard;
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -199,20 +206,22 @@ function Withdrawn({
           }}
         >
           <div>
-            <dt>Status</dt>
+            <dt>{words.status}</dt>
             <dd>
-              <StatusPill tone="withdrawn">Withdrawn</StatusPill>
+              <StatusPill tone="withdrawn">
+                {t.common.status.withdrawn}
+              </StatusPill>
             </dd>
           </div>
           <div>
-            <dt>Last version</dt>
+            <dt>{words.lastVersion}</dt>
             <dd>v{passport.version}</dd>
           </div>
         </Box>
       </Box>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-          Passport ID · kept
+          {words.passportIdKept}
         </Typography>
         <Typography
           variant="mono"
@@ -222,7 +231,7 @@ function Withdrawn({
         </Typography>
       </Box>
       <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-        Publishing again makes this passport active as v{passport.version + 1}.
+        {words.publishAgain(passport.version + 1)}
       </Typography>
     </>
   );
@@ -230,6 +239,8 @@ function Withdrawn({
 
 /** "Copy link", then "Link copied" for two seconds. */
 function CopyLinkButton({ url }: { url: string }) {
+  const t = useMessages();
+  const words = t.publishing.statusCard;
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -257,16 +268,18 @@ function CopyLinkButton({ url }: { url: string }) {
         startIcon={copied ? <CheckOutlined /> : <LinkOutlined />}
         sx={{ flex: 1, height: 40, fontSize: 13 }}
       >
-        {copied ? 'Link copied' : 'Copy link'}
+        {copied ? words.linkCopied : words.copyLink}
       </Button>
       <Box component="span" role="status" sx={visuallyHidden}>
-        {copied ? 'Passport link copied' : ''}
+        {copied ? words.passportLinkCopied : ''}
       </Box>
     </>
   );
 }
 
 function NotPublished({ created }: { created: boolean }) {
+  const t = useMessages();
+  const words = t.publishing.statusCard;
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 4 }}>
       <Box
@@ -287,9 +300,9 @@ function NotPublished({ created }: { created: boolean }) {
           color: 'text.secondary',
         }}
       >
-        QR code
+        {t.publishing.qrCode}
         <br />
-        Created on first publish
+        {words.createdOnFirstPublish}
       </Box>
       {/* Label over value: beside the 104px placeholder, a 300px rail leaves
           too little room for the design's two columns. */}
@@ -307,12 +320,12 @@ function NotPublished({ created }: { created: boolean }) {
         }}
       >
         <div>
-          <dt>Status</dt>
-          <dd>{created ? 'Draft · never published' : 'Not created yet'}</dd>
+          <dt>{words.status}</dt>
+          <dd>{created ? words.neverPublished : words.notCreated}</dd>
         </div>
         <div>
-          <dt>Passport ID</dt>
-          <dd>Created on first publish</dd>
+          <dt>{t.publishing.passportId}</dt>
+          <dd>{words.createdOnFirstPublish}</dd>
         </div>
       </Box>
     </Box>

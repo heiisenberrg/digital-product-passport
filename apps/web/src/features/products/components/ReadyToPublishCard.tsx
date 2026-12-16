@@ -7,6 +7,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { type ReactNode, useId } from 'react';
+import { useMessages } from '@/i18n/I18nProvider';
 import type { PublishReadiness } from '../api';
 import { optionalRows, requiredRows } from '../readiness';
 import { sectionHref } from '../sections';
@@ -23,6 +24,8 @@ export function ReadyToPublishCard({
   productId: string;
   readiness: PublishReadiness | undefined;
 }) {
+  const t = useMessages();
+  const words = t.publishing.readyCard;
   const titleId = useId();
   return (
     <Card
@@ -50,7 +53,7 @@ export function ReadyToPublishCard({
           component="h2"
           sx={{ fontSize: 15, fontWeight: 600, lineHeight: '22px' }}
         >
-          Ready to publish
+          {words.title}
         </Typography>
         {readiness && (
           <Typography
@@ -60,7 +63,7 @@ export function ReadyToPublishCard({
               color: readiness.ready ? 'text.primary' : 'error.main',
             }}
           >
-            {readiness.ready ? 'Ready' : `${readiness.missing} needed`}
+            {readiness.ready ? words.ready : words.needed(readiness.missing)}
           </Typography>
         )}
       </Box>
@@ -75,12 +78,12 @@ export function ReadyToPublishCard({
                 icon={
                   row.ok ? (
                     <CheckCircleOutlined
-                      titleAccess="Done"
+                      titleAccess={words.done}
                       sx={{ ...ICON, color: 'text.primary' }}
                     />
                   ) : (
                     <CancelOutlined
-                      titleAccess="Missing"
+                      titleAccess={words.missing}
                       sx={{ ...ICON, color: 'error.main' }}
                     />
                   )
@@ -106,7 +109,7 @@ export function ReadyToPublishCard({
               color: 'text.secondary',
             }}
           >
-            Optional
+            {words.optional}
           </Typography>
           <RowList>
             {optionalRows(readiness).map((row) => (
@@ -116,7 +119,7 @@ export function ReadyToPublishCard({
                 icon={
                   row.warn ? (
                     <ErrorOutlineOutlined
-                      titleAccess="Needs a look"
+                      titleAccess={words.needsALook}
                       sx={{ ...ICON, color: 'dpp.warnIcon' }}
                     />
                   ) : (
@@ -148,7 +151,7 @@ export function ReadyToPublishCard({
       ) : (
         <Box
           role="status"
-          aria-label="Checking what publishing needs"
+          aria-label={words.checking}
           sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}
         >
           {[0, 1, 2, 3, 4].map((row) => (

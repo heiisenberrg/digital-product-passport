@@ -11,6 +11,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { type ReactNode, useState } from 'react';
 import { useOrganization } from '@/features/organization/api';
 import { PassportView } from '@/features/passports/components/PassportView';
+import { useMessages } from '@/i18n/I18nProvider';
 import { withoutScheme } from '@/lib/format/url';
 import { type Product, usePassportPreview } from '../api';
 
@@ -21,6 +22,8 @@ type Width = 'desktop' | 'mobile';
  * show them, in a browser frame, at desktop width or a phone's 390px.
  */
 export function PreviewSection({ product }: { product: Product }) {
+  const t = useMessages();
+  const words = t.publishing.preview;
   const preview = usePassportPreview(product);
   const [width, setWidth] = useState<Width>('desktop');
 
@@ -31,13 +34,13 @@ export function PreviewSection({ product }: { product: Product }) {
         icon={<VisibilityOutlined fontSize="inherit" />}
         sx={{ alignItems: 'center' }}
       >
-        Preview of your saved changes. Not public until you publish.
+        {words.notice}
       </Alert>
       <ToggleButtonGroup
         exclusive
         value={width}
         onChange={(_event, next: Width | null) => next && setWidth(next)}
-        aria-label="Preview width"
+        aria-label={words.width}
         sx={{
           alignSelf: 'flex-start',
           p: 1,
@@ -63,8 +66,8 @@ export function PreviewSection({ product }: { product: Product }) {
             },
         }}
       >
-        <ToggleButton value="desktop">Desktop</ToggleButton>
-        <ToggleButton value="mobile">Mobile</ToggleButton>
+        <ToggleButton value="desktop">{words.desktop}</ToggleButton>
+        <ToggleButton value="mobile">{words.mobile}</ToggleButton>
       </ToggleButtonGroup>
 
       <BrowserFrame url={<FrameUrl product={product} />}>
@@ -94,16 +97,16 @@ export function PreviewSection({ product }: { product: Product }) {
                   size="small"
                   onClick={() => void preview.refetch()}
                 >
-                  Try again
+                  {t.common.retry}
                 </Button>
               }
             >
-              Couldn’t load the preview.
+              {words.failed}
             </Alert>
           ) : (
             <Box
               role="status"
-              aria-label="Loading the preview"
+              aria-label={words.loading}
               sx={{ p: 6, display: 'flex', flexDirection: 'column', gap: 4 }}
             >
               <Skeleton variant="rounded" height={280} />
@@ -118,12 +121,13 @@ export function PreviewSection({ product }: { product: Product }) {
 
 /** "dpp.example.com/passport/7c9e…", or "(assigned when published)" before the first publish. */
 function FrameUrl({ product }: { product: Product }) {
+  const t = useMessages();
   const organization = useOrganization();
   if (product.passport) return <>{withoutScheme(product.passport.url)}</>;
   const base = organization.data
     ? withoutScheme(organization.data.publicBaseUrl)
     : '…';
-  return <>{`${base}/passport/(assigned when published)`}</>;
+  return <>{`${base}/passport/${t.publishing.preview.unassigned}`}</>;
 }
 
 /** The design's browser window: grey bar, three dots, the address, and a scrolling page. */
@@ -134,6 +138,8 @@ function BrowserFrame({
   url: ReactNode;
   children: ReactNode;
 }) {
+  const t = useMessages();
+  const words = t.publishing.preview;
   return (
     <Box
       sx={{
@@ -170,7 +176,7 @@ function BrowserFrame({
         </Box>
         <Box
           role="note"
-          aria-label="Passport address"
+          aria-label={words.address}
           sx={{
             flex: 1,
             minWidth: 0,
@@ -196,7 +202,7 @@ function BrowserFrame({
         // A scrolling region keyboard users can reach and scroll.
         tabIndex={0}
         role="region"
-        aria-label="Passport preview"
+        aria-label={words.region}
         sx={{
           height: 1100,
           maxHeight: '80vh',

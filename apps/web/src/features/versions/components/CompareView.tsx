@@ -32,8 +32,9 @@ import {
   MARKS,
 } from '@/components/feedback/ChangeMark';
 import { QrCodeDialog } from '@/features/products/components/QrCodeDialog';
-import { formatDateTime, formatSavedAt } from '@/lib/format/date';
-import { formatNumber } from '@/lib/format/number';
+import type { Formats } from '@/i18n/format';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import {
   type PassportVersionSummary,
   useVersion,
@@ -46,7 +47,6 @@ import {
   orderedSections,
   type PassportDiff,
   type Piece,
-  SECTION_NAMES,
   type SectionKey,
   type ValueChange,
 } from '../diff';
@@ -97,6 +97,9 @@ function Comparison({
   from: number;
   to: number | 'saved';
 }) {
+  const t = useMessages();
+  const fmt = useFormats();
+  const locale = useLocale();
   const saved = to === 'saved';
   const history = useVersionHistory(product);
   // A publish from this page changes the product, and so these keys: the
@@ -111,12 +114,13 @@ function Comparison({
     ? preview.data
     : afterVersion.data?.passport;
 
+  // Worded in the page's language: switching it words the changes again.
   const diff = useMemo(
     () =>
       before.data && afterContent
-        ? diffPassports(before.data.passport, afterContent)
+        ? diffPassports(before.data.passport, afterContent, locale)
         : null,
-    [before.data, afterContent],
+    [before.data, afterContent, locale],
   );
 
   if (before.isError || after.isError || history.isError) {
@@ -143,14 +147,15 @@ function Comparison({
   const sections = orderedSections(diff);
   const anyChange = sections.some((section) => section.changed);
 
+  const words = t.publishing.compare;
   const title = saved
-    ? `${fromSummary?.live ? `Live (v${from})` : `v${from}`} → saved changes`
-    : `Compare v${from} → v${to}`;
-  const afterLabel = saved ? 'saved' : `v${to}`;
+    ? words.savedTitle(from, fromSummary?.live ?? false)
+    : words.title(from, to);
+  const afterLabel = saved ? words.saved : `v${to}`;
 
   return (
     <Stack sx={{ gap: 4 }}>
-      <VersionBreadcrumb product={product} current="Compare" />
+      <VersionBreadcrumb product={product} current={t.common.compare} />
       <Box
         component="header"
         sx={{
@@ -164,12 +169,15 @@ function Comparison({
         <Stack sx={{ gap: 1.5, minWidth: 0 }}>
           <Typography variant="h1">{title}</Typography>
           <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-            {describe(fromSummary, from)} →{' '}
+            {describe(fromSummary, from, t, fmt)} →{' '}
             {saved
               ? pending
-                ? `saved ${formatSavedAt(new Date(pending.savedAt))} by ${pending.savedBy} · not yet published`
-                : 'saved changes · nothing new to publish'
-              : describe(toSummary, to)}
+                ? words.pendingSaved(
+                    fmt.savedAt(new Date(pending.savedAt)),
+                    pending.savedBy,
+                  )
+                : words.nothingPending
+              : describe(toSummary, to, t, fmt)}
           </Typography>
           <Box
             sx={{
@@ -181,13 +189,13 @@ function Comparison({
             }}
           >
             <Box component="span" sx={{ ...MARKS.removed, ...MARK_SHAPE }}>
-              Removed
+              {words.removed}
             </Box>
             <Box component="span" sx={{ ...MARKS.added, ...MARK_SHAPE }}>
-              Added
+              {words.added}
             </Box>
             <Box component="span" sx={{ color: 'text.secondary' }}>
-              Only changed sections are expanded.
+              {words.onlyChanged}
             </Box>
           </Box>
         </Stack>
@@ -200,9 +208,7 @@ function Comparison({
 
       {!anyChange && (
         <Alert severity="info">
-          {saved
-            ? `The saved data is what version ${from} shows: nothing new to publish.`
-            : `Versions ${from} and ${to} show the same content.`}
+          {saved ? words.sameAsSaved(from) : words.sameContent(from, to)}
         </Alert>
       )}
       {sections.map(({ key, changed }) =>
@@ -224,7 +230,7 @@ function Comparison({
               component="h2"
               sx={{ fontSize: 16, fontWeight: 600 }}
             >
-              {SECTION_NAMES[key]}
+              {words.sections[key]}
             </Typography>
             <SectionChanges
               diff={diff}
@@ -252,10 +258,10 @@ function Comparison({
               component="h2"
               sx={{ fontSize: 14, fontWeight: 600 }}
             >
-              {SECTION_NAMES[key]}
+              {words.sections[key]}
             </Typography>
             <Box component="span" sx={{ color: 'text.secondary' }}>
-              No changes
+              {words.noChanges}
             </Box>
           </Card>
         ),
@@ -268,18 +274,21 @@ function Comparison({
 function describe(
   summary: PassportVersionSummary | undefined,
   version: number,
+  t: Messages,
+  fmt: Formats,
 ): string {
   if (!summary) return `v${version}`;
-  const when = formatDateTime(new Date(summary.publishedAt));
-  return `v${version}${summary.live ? ' (live)' : ''} · ${when} · ${summary.publishedBy}`;
+  const when = fmt.dateTime(new Date(summary.publishedAt));
+  return `${t.publishing.compare.version(version, summary.live)} · ${when} · ${summary.publishedBy}`;
 }
 
 function HistoryButton({ product }: { product: Product }) {
+  const t = useMessages();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="outlined" color="inherit" onClick={() => setOpen(true)}>
-        Version history
+        {t.publishing.versionHistory}
       </Button>
       <VersionHistoryDrawer
         open={open}
@@ -292,6 +301,7 @@ function HistoryButton({ product }: { product: Product }) {
 
 /** Back to editor, and Publish v{next}: the editor's publish, from here. */
 function PendingActions({ product }: { product: Product }) {
+  const t = useMessages();
   const readiness = useReadiness(product);
   const [dialog, setDialog] = useState<{
     key: number;
@@ -314,7 +324,7 @@ function PendingActions({ product }: { product: Product }) {
         variant="outlined"
         color="inherit"
       >
-        Back to editor
+        {t.publishing.backToEditor}
       </Button>
       <Button
         onClick={() =>
@@ -325,7 +335,7 @@ function PendingActions({ product }: { product: Product }) {
           }))
         }
       >
-        Publish v{nextVersion}
+        {t.publishing.publishV(nextVersion)}
       </Button>
       {dialog && (
         <PublishDialog
@@ -372,6 +382,9 @@ function SectionChanges({
   beforeLabel: string;
   afterLabel: string;
 }) {
+  const t = useMessages();
+  const fmt = useFormats();
+  const words = t.publishing.compare;
   switch (section) {
     case 'general':
       return (
@@ -381,7 +394,7 @@ function SectionChanges({
           )}
           {diff.general.description && (
             <Stack sx={{ gap: 2 }}>
-              <Typography sx={HINT}>Description</Typography>
+              <Typography sx={HINT}>{words.description}</Typography>
               <Typography sx={{ fontSize: 15, lineHeight: '26px' }}>
                 <Words pieces={diff.general.description} />
               </Typography>
@@ -393,19 +406,27 @@ function SectionChanges({
       const { before, after } = diff.materials.totals;
       return (
         <>
-          <ItemList items={diff.materials.items} />
+          <ItemList
+            items={diff.materials.items}
+            marks={words.marks.materials}
+          />
           <Typography sx={HINT}>
             {before === after
-              ? `Both versions total ${formatNumber(before)}%.`
-              : `The total went from ${formatNumber(before)}% to ${formatNumber(after)}%.`}
+              ? words.totalSame(fmt.number(before))
+              : words.totalChanged(fmt.number(before), fmt.number(after))}
           </Typography>
         </>
       );
     }
     case 'certifications':
-      return <ItemList items={diff.certifications} />;
+      return (
+        <ItemList
+          items={diff.certifications}
+          marks={words.marks.certifications}
+        />
+      );
     case 'documents':
-      return <ItemList items={diff.documents} />;
+      return <ItemList items={diff.documents} marks={words.marks.documents} />;
     case 'images':
       return (
         <Images
@@ -419,9 +440,7 @@ function SectionChanges({
     case 'organization':
       return (
         <>
-          <Typography sx={HINT}>
-            The organization’s profile, as each version froze it.
-          </Typography>
+          <Typography sx={HINT}>{words.organizationNote}</Typography>
           <ValueList changes={diff.organization} />
         </>
       );
@@ -456,7 +475,14 @@ function ValueList({ changes }: { changes: ValueChange[] }) {
   );
 }
 
-function ItemList({ items }: { items: ItemChange[] }) {
+/** `marks`: what follows a name added or removed, "PU coating removed". */
+function ItemList({
+  items,
+  marks,
+}: {
+  items: ItemChange[];
+  marks: { added: string; removed: string };
+}) {
   return (
     <Box component="ul" sx={LIST}>
       {items.map((item) => (
@@ -474,7 +500,7 @@ function ItemList({ items }: { items: ItemChange[] }) {
           ) : (
             <>
               <ChangeMark change={item.kind}>
-                {item.name} {item.kind}
+                {item.name} {marks[item.kind]}
               </ChangeMark>{' '}
               · {item.detail}
             </>
@@ -511,9 +537,10 @@ function BeforeAfter({
 }
 
 function NotSet() {
+  const t = useMessages();
   return (
     <Box component="span" sx={{ color: 'text.secondary' }}>
-      not set
+      {t.publishing.compare.notSet}
     </Box>
   );
 }
@@ -540,20 +567,20 @@ function Images({
   beforeLabel: string;
   afterLabel: string;
 }) {
+  const t = useMessages();
+  const words = t.publishing.compare;
   const { cover, gallery } = images;
-  const count = (n: number) =>
-    n === 1 ? 'Gallery image' : `${n} gallery images`;
   return (
     <>
       {cover?.kind === 'altText' && (
         <Typography sx={{ fontSize: 14 }}>
-          Cover image description{' '}
+          {words.coverDescription}{' '}
           <BeforeAfter before={cover.before} after={cover.after} />
         </Typography>
       )}
       {cover && cover.kind !== 'altText' && (
         <Stack sx={{ gap: 2 }}>
-          <Typography sx={HINT}>Cover image {cover.kind}</Typography>
+          <Typography sx={HINT}>{words.cover[cover.kind]}</Typography>
           <Box
             sx={{
               display: 'flex',
@@ -565,7 +592,7 @@ function Images({
             {cover.before && (
               <Thumb
                 image={cover.before}
-                caption={`Before · ${beforeLabel}`}
+                caption={words.before(beforeLabel)}
                 change="removed"
               />
             )}
@@ -581,7 +608,7 @@ function Images({
             {cover.after && (
               <Thumb
                 image={cover.after}
-                caption={`After · ${afterLabel}`}
+                caption={words.after(afterLabel)}
                 change="added"
               />
             )}
@@ -590,20 +617,20 @@ function Images({
       )}
       {gallery.added.length > 0 && (
         <ThumbRow
-          title={`${count(gallery.added.length)} added`}
+          title={words.galleryAdded(gallery.added.length)}
           images={gallery.added}
           change="added"
         />
       )}
       {gallery.removed.length > 0 && (
         <ThumbRow
-          title={`${count(gallery.removed.length)} removed`}
+          title={words.galleryRemoved(gallery.removed.length)}
           images={gallery.removed}
           change="removed"
         />
       )}
       {gallery.reordered && (
-        <Typography sx={{ fontSize: 14 }}>Gallery order changed</Typography>
+        <Typography sx={{ fontSize: 14 }}>{words.galleryReordered}</Typography>
       )}
     </>
   );

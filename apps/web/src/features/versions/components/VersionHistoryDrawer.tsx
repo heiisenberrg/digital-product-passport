@@ -13,7 +13,7 @@ import NextLink from 'next/link';
 import { useId } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import type { Product } from '@/features/products/api';
-import { formatDateTime, formatSavedAt } from '@/lib/format/date';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import {
   type PassportVersionSummary,
   shortHash,
@@ -36,6 +36,9 @@ export function VersionHistoryDrawer({
   onClose,
   product,
 }: VersionHistoryDrawerProps) {
+  const t = useMessages();
+  const fmt = useFormats();
+  const words = t.publishing.history;
   const titleId = useId();
   const history = useVersionHistory(product, { enabled: open });
 
@@ -77,7 +80,7 @@ export function VersionHistoryDrawer({
             component="h2"
             sx={{ fontSize: 20, lineHeight: '28px', fontWeight: 600 }}
           >
-            Version history
+            {t.publishing.versionHistory}
           </Typography>
           <Typography
             sx={{
@@ -90,7 +93,7 @@ export function VersionHistoryDrawer({
           </Typography>
         </Stack>
         <IconButton
-          aria-label="Close"
+          aria-label={t.common.close}
           onClick={onClose}
           sx={{ width: 44, height: 44, flex: 'none' }}
         >
@@ -102,7 +105,7 @@ export function VersionHistoryDrawer({
         <Stack
           role="status"
           aria-busy="true"
-          aria-label="Loading versions"
+          aria-label={words.loading}
           sx={{ p: 5, gap: 5 }}
         >
           {[0, 1, 2].map((row) => (
@@ -123,17 +126,17 @@ export function VersionHistoryDrawer({
                 size="small"
                 onClick={() => void history.refetch()}
               >
-                Try again
+                {t.common.retry}
               </Button>
             }
           >
-            Couldn’t load the versions.
+            {words.failed}
           </Alert>
         </Box>
       ) : (
         <Box
           component="ol"
-          aria-label="Versions"
+          aria-label={words.list}
           sx={{ m: 0, p: 0, listStyle: 'none', overflowY: 'auto' }}
         >
           {history.data.pendingChanges && (
@@ -141,12 +144,13 @@ export function VersionHistoryDrawer({
               <Typography
                 sx={{ fontSize: 15, fontWeight: 600, color: 'dpp.warnText' }}
               >
-                Saved changes, not yet published
+                {words.pending}
               </Typography>
               <Typography sx={{ fontSize: 13, color: 'dpp.warnBody' }}>
-                Last saved{' '}
-                {formatSavedAt(new Date(history.data.pendingChanges.savedAt))}{' '}
-                by {history.data.pendingChanges.savedBy}
+                {words.lastSaved(
+                  fmt.savedAt(new Date(history.data.pendingChanges.savedAt)),
+                  history.data.pendingChanges.savedBy,
+                )}
               </Typography>
               <Box>
                 <Button
@@ -156,7 +160,7 @@ export function VersionHistoryDrawer({
                   color="inherit"
                   size="small"
                 >
-                  Compare with live
+                  {words.compareWithLive}
                 </Button>
               </Box>
             </Box>
@@ -171,7 +175,7 @@ export function VersionHistoryDrawer({
           {history.data.versions.length === 0 && (
             <Box component="li" sx={ROW}>
               <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-                No versions yet. The first publish creates version 1.
+                {words.none}
               </Typography>
             </Box>
           )}
@@ -198,21 +202,24 @@ function VersionRow({
   productId: string;
   version: PassportVersionSummary;
 }) {
+  const t = useMessages();
+  const fmt = useFormats();
+  const words = t.publishing.history;
   const n = version.version;
   return (
     <Box component="li" sx={ROW}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
         <VersionBadge version={n} live={version.live} />
         <Typography component="h3" sx={{ fontSize: 15, fontWeight: 600 }}>
-          Version {n}
+          {t.publishing.versionN(n)}
         </Typography>
-        {version.live && <StatusPill tone="neutral">Live</StatusPill>}
+        {version.live && <StatusPill tone="neutral">{words.live}</StatusPill>}
       </Box>
       <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-        {formatDateTime(new Date(version.publishedAt))} · {version.publishedBy}
+        {fmt.dateTime(new Date(version.publishedAt))} · {version.publishedBy}
       </Typography>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-        Content hash{' '}
+        {t.common.contentHash}{' '}
         <Typography
           component="span"
           variant="mono"
@@ -229,9 +236,9 @@ function VersionRow({
           variant="outlined"
           color="inherit"
           size="small"
-          aria-label={`View version ${n}`}
+          aria-label={words.viewLabel(n)}
         >
-          View
+          {words.view}
         </Button>
         {n > 1 && (
           <Button
@@ -240,9 +247,9 @@ function VersionRow({
             variant="outlined"
             color="inherit"
             size="small"
-            aria-label={`Compare with previous: version ${n - 1} to ${n}`}
+            aria-label={words.compareWithPreviousLabel(n)}
           >
-            Compare with previous
+            {words.compareWithPrevious}
           </Button>
         )}
       </Box>

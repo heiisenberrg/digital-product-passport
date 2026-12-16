@@ -18,8 +18,9 @@ import {
   LoadError,
   ProductNotFound,
 } from '@/features/products/components/ProductEditor';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
-import { formatShortDate } from '@/lib/format/date';
 import { type PassportVersion, useVersion } from '../api';
 
 /** /products/{id}/versions/{n}: one published version, as its page showed it. */
@@ -41,6 +42,8 @@ export function PastVersionView() {
 }
 
 function Loaded({ product, version }: { product: Product; version: number }) {
+  const t = useMessages();
+  const fmt = useFormats();
   const shown = useVersion(product, version);
 
   if (shown.isPending) return <PastVersionSkeleton />;
@@ -53,7 +56,10 @@ function Loaded({ product, version }: { product: Product; version: number }) {
   }
   return (
     <Stack sx={{ gap: 4 }}>
-      <VersionBreadcrumb product={product} current={`Version ${version}`} />
+      <VersionBreadcrumb
+        product={product}
+        current={t.publishing.versionN(version)}
+      />
       <Box
         sx={{
           display: 'flex',
@@ -72,23 +78,24 @@ function Loaded({ product, version }: { product: Product; version: number }) {
       >
         <Typography sx={{ fontSize: 14, lineHeight: '20px', color: 'inherit' }}>
           <Box component="strong" sx={{ color: 'dpp.warnText' }}>
-            Version {version} · published{' '}
-            {formatShortDate(new Date(shown.data.publishedAt))} by{' '}
-            {shown.data.publishedBy}.
+            {t.publishing.pastVersion.publishedBy(
+              version,
+              fmt.shortDate(new Date(shown.data.publishedAt)),
+              shown.data.publishedBy,
+            )}
           </Box>{' '}
-          {liveNote(product, shown.data)}
+          {liveNote(product, shown.data, t)}
         </Typography>
         <Button
           component={NextLink}
           href={`/products/${product.id}/edit`}
           color="inverse"
         >
-          Back to editor
+          {t.publishing.backToEditor}
         </Button>
       </Box>
       <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-        Only the back office can see past versions. The public page always shows
-        the live one.
+        {t.publishing.pastVersion.backOfficeOnly}
       </Typography>
       <Box
         sx={{
@@ -105,12 +112,17 @@ function Loaded({ product, version }: { product: Product; version: number }) {
 }
 
 /** Whether this is the live passport, and if not, which one is. */
-function liveNote(product: Product, version: PassportVersion): string {
-  if (version.live) return 'This is the live passport.';
+function liveNote(
+  product: Product,
+  version: PassportVersion,
+  t: Messages,
+): string {
+  const words = t.publishing.pastVersion;
+  if (version.live) return words.isLive;
   if (product.passport?.status === 'ACTIVE') {
-    return `This isn’t the live passport; the live version is ${product.passport.version}.`;
+    return words.notLive(product.passport.version);
   }
-  return 'This isn’t the live passport: the passport is withdrawn.';
+  return words.notLiveWithdrawn;
 }
 
 /** Products / {name} / {current}. */
@@ -121,15 +133,19 @@ export function VersionBreadcrumb({
   product: Pick<Product, 'id' | 'name'>;
   current: ReactNode;
 }) {
+  const t = useMessages();
   return (
-    <Breadcrumbs aria-label="Breadcrumb" sx={{ fontSize: 13 }}>
+    <Breadcrumbs
+      aria-label={t.publishing.pastVersion.breadcrumb}
+      sx={{ fontSize: 13 }}
+    >
       <Link
         component={NextLink}
         href="/products"
         underline="hover"
         sx={{ color: 'text.primary', fontWeight: 500 }}
       >
-        Products
+        {t.common.products}
       </Link>
       <Link
         component={NextLink}
@@ -154,36 +170,39 @@ export function VersionBreadcrumb({
 }
 
 export function VersionNotFound({ product }: { product: Product }) {
+  const t = useMessages();
+  const words = t.publishing.pastVersion;
   return (
     <Box sx={{ mt: 12 }}>
       <EmptyState
         icon={HistoryOutlined}
         headingLevel="h1"
-        title="This version doesn’t exist."
+        title={words.notFound}
         action={
           <Button
             component={NextLink}
             href={`/products/${product.id}/edit`}
             color="inverse"
           >
-            Back to editor
+            {t.publishing.backToEditor}
           </Button>
         }
       >
         {product.passport
-          ? `${product.name} has versions 1 to ${product.passport.version}.`
-          : `${product.name} hasn’t been published yet.`}
+          ? words.hasVersions(product.name, product.passport.version)
+          : words.notPublished(product.name)}
       </EmptyState>
     </Box>
   );
 }
 
 export function PastVersionSkeleton() {
+  const t = useMessages();
   return (
     <Stack
       role="status"
       aria-busy="true"
-      aria-label="Loading version"
+      aria-label={t.publishing.pastVersion.loading}
       sx={{ gap: 4 }}
     >
       <Skeleton variant="rounded" width={260} height={12} />

@@ -5,6 +5,8 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
+import { useMessages } from '@/i18n/I18nProvider';
+import { ApiError } from '@/lib/api/client';
 import { type PassportBrief, useUnpublish } from '../api';
 
 interface UnpublishDialogProps {
@@ -25,6 +27,8 @@ export function UnpublishDialog({
   product,
   passport,
 }: UnpublishDialogProps) {
+  const t = useMessages();
+  const words = t.publishing.unpublishDialog;
   const toast = useToast();
   const unpublish = useUnpublish(product.id);
   const descriptionId = useId();
@@ -32,10 +36,21 @@ export function UnpublishDialog({
   const confirm = () =>
     unpublish.mutate(undefined, {
       onSuccess: () => {
-        toast.success(`Unpublished “${product.name}”.`);
+        toast.success(words.done(product.name));
         onClose();
       },
-      onError: (error) => toast.error(error),
+      onError: (error) => {
+        // A 404 or 409 comes with the API's own sentence, in English
+        // ("Only a published product can be unpublished."). English shows it
+        // alone, as the toast always has; Italian puts a heading before it.
+        const detail =
+          error instanceof ApiError &&
+          (error.status === 404 || error.status === 409)
+            ? error.body.detail
+            : undefined;
+        if (detail) toast.error(error, words.refused(detail));
+        else toast.error(error);
+      },
     });
 
   return (
@@ -43,7 +58,7 @@ export function UnpublishDialog({
       open={open}
       onClose={onClose}
       role="alertdialog"
-      title={`Unpublish ${product.name}?`}
+      title={words.title(product.name)}
       describedBy={descriptionId}
       maxWidth={540}
       top={110}
@@ -58,10 +73,10 @@ export function UnpublishDialog({
             disabled={unpublish.isPending}
             autoFocus
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button color="error" onClick={confirm} loading={unpublish.isPending}>
-            Unpublish
+            {words.confirm}
           </Button>
         </>
       }
@@ -77,10 +92,7 @@ export function UnpublishDialog({
           color: 'dpp.textBody',
         }}
       >
-        Its public passport is withdrawn: the QR code and link show ‘This
-        passport is no longer available’. The product stays as a draft and keeps
-        its passport ID and QR code. Publishing again makes the passport active
-        as version {passport.version + 1}.
+        {words.body(passport.version + 1)}
       </Typography>
     </AppDialog>
   );
