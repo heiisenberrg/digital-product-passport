@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
 import { canonicalJson, contentHash } from './content-hash.js';
 import {
+  buildProductContent,
   buildSnapshot as build,
   type DraftRow,
   type IssuerRow,
+  productContentOf,
   readSnapshot,
   snapshotFiles,
 } from './passport-snapshot.js';
@@ -133,6 +135,37 @@ describe('buildSnapshot', () => {
       null,
       null,
     ]);
+  });
+});
+
+describe('product content', () => {
+  it('is the snapshot without its issuer, built or read back', () => {
+    const row = readyRow();
+    const snapshot = buildSnapshot(row);
+    const content = buildProductContent(row);
+
+    expect(snapshot).toEqual({
+      schemaVersion: 1,
+      organization: snapshot.organization,
+      ...content,
+    });
+    expect(Object.keys(content).sort()).toEqual([
+      'certifications',
+      'coverImage',
+      'documents',
+      'gallery',
+      'materials',
+      'product',
+      'sustainability',
+    ]);
+    // A new logo changes the snapshot, not what the product itself holds.
+    const rebranded = {
+      ...snapshot,
+      organization: { ...snapshot.organization, logo: null },
+    };
+    expect(canonicalJson(productContentOf(rebranded))).toBe(
+      canonicalJson(content),
+    );
   });
 });
 

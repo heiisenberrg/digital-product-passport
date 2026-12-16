@@ -1996,6 +1996,160 @@
         ]
       }
     },
+    "/products/{id}/versions": {
+      "get": {
+        "description": "Every published version, newest first, with who published it and its content hash, and whether saved edits wait to be published. Empty until the first publish.",
+        "operationId": "Versions_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the passport’s versions",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/products/{id}/versions/{version}": {
+      "get": {
+        "description": "A version as its passport page showed it, read from its frozen content. Only the back office sees past versions: the public page always shows the live one. Compare two by reading both, or one with GET /products/{id}/preview for the saved changes.",
+        "operationId": "Versions_version",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read one version",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
     "/q/{publicId}": {
       "get": {
         "description": "What the code encodes. Records the scan (withdrawn passports’ too; an unknown passport records nothing) and forwards to the passport page with ?src=qr, which then doesn’t count the visit again.",
@@ -5984,6 +6138,131 @@
         ],
         "additionalProperties": false
       },
+      "VersionHistory": {
+        "type": "object",
+        "properties": {
+          "pendingChanges": {
+            "nullable": true,
+            "description": "Saved edits the live version doesn’t show yet (the product’s changesPending); null when there are none.",
+            "type": "object",
+            "properties": {
+              "savedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "description": "The latest save."
+              },
+              "savedBy": {
+                "type": "string",
+                "description": "Who made the latest save.",
+                "example": "Elena Rossi"
+              }
+            },
+            "required": [
+              "savedAt",
+              "savedBy"
+            ],
+            "additionalProperties": false
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassportVersionSummary"
+            },
+            "description": "Newest first. Empty until the first publish."
+          }
+        },
+        "required": [
+          "pendingChanges",
+          "versions"
+        ],
+        "additionalProperties": false
+      },
+      "PassportVersionSummary": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "example": 2
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "publishedBy": {
+            "type": "string",
+            "description": "The name of the user who published it.",
+            "example": "Elena Rossi"
+          },
+          "contentHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Hex SHA-256 of the version’s content, saved when published."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "The version the public page shows: the latest, while the passport is active."
+          }
+        },
+        "required": [
+          "version",
+          "publishedAt",
+          "publishedBy",
+          "contentHash",
+          "live"
+        ],
+        "additionalProperties": false
+      },
+      "PassportVersion": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "example": 2
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "publishedBy": {
+            "type": "string",
+            "description": "The name of the user who published it.",
+            "example": "Elena Rossi"
+          },
+          "contentHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Hex SHA-256 of the version’s content, saved when published."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "The version the public page shows: the latest, while the passport is active."
+          },
+          "passport": {
+            "description": "The version’s content as a passport page shows it. Its passport.version and publishedAt are this version’s; file links are for signed-in users.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicPassport"
+              }
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "publishedAt",
+          "publishedBy",
+          "contentHash",
+          "live",
+          "passport"
+        ],
+        "additionalProperties": false
+      },
       "AnalyticsQuery": {
         "type": "object",
         "properties": {
@@ -6809,6 +7088,10 @@
             "description": "Visits to its passport: QR scans plus direct visits. 0 until the first publish.",
             "example": 1284
           },
+          "changesPending": {
+            "type": "boolean",
+            "description": "Published, with saved edits its passport doesn’t show yet: the next publish makes them a new version. Always false for a draft or a deleted product."
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -6833,6 +7116,7 @@
           "coverImage",
           "passport",
           "views",
+          "changesPending",
           "updatedAt",
           "deletedAt"
         ],
@@ -6902,6 +7186,13 @@
             "maximum": 9007199254740991,
             "example": 4
           },
+          "changesPending": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Published products with changes pending (changesPending).",
+            "example": 3
+          },
           "deleted": {
             "type": "integer",
             "minimum": 0,
@@ -6914,6 +7205,7 @@
           "all",
           "published",
           "draft",
+          "changesPending",
           "deleted"
         ],
         "additionalProperties": false
@@ -7033,6 +7325,10 @@
             "description": "Visits to its passport: QR scans plus direct visits. 0 until the first publish.",
             "example": 1284
           },
+          "changesPending": {
+            "type": "boolean",
+            "description": "Published, with saved edits its passport doesn’t show yet: the next publish makes them a new version. Always false for a draft or a deleted product."
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -7072,6 +7368,7 @@
           "coverImage",
           "passport",
           "views",
+          "changesPending",
           "updatedAt",
           "deletedAt",
           "description",

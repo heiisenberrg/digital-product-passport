@@ -471,6 +471,221 @@ describe('Publishing (e2e)', () => {
     });
   });
 
+  describe('version history', () => {
+    type Summary = {
+      version: number;
+      publishedAt: string;
+      publishedBy: string;
+      contentHash: string;
+      live: boolean;
+    };
+    type History = {
+      pendingChanges: { savedAt: string; savedBy: string } | null;
+      versions: Summary[];
+    };
+    const history = async (headers: Headers, productId: string) =>
+      (
+        await http()
+          .get(`/products/${productId}/versions`)
+          .set(headers)
+          .expect(200)
+      ).body as History;
+    const changesPending = async (headers: Headers, productId: string) =>
+      (
+        (await http().get(`/products/${productId}`).set(headers).expect(200))
+          .body as { changesPending: boolean }
+      ).changesPending;
+
+    it('lists each version, newest first, with what waits to be published', async () => {
+      const { editor, productId } = await draftProduct();
+      expect(await history(editor, productId)).toEqual({
+        pendingChanges: null,
+        versions: [],
+      });
+      await makeReady(editor, productId);
+      const first = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      expect(await changesPending(editor, productId)).toBe(false);
+
+      await http()
+        .patch(`/products/${productId}`)
+        .set(editor)
+        .send({ description: 'Now with a helmet-compatible hood.' })
+        .expect(200);
+      expect(await changesPending(editor, productId)).toBe(true);
+      const pending = await history(editor, productId);
+      expect(pending.pendingChanges).toEqual({
+        savedAt: expect.any(String),
+        savedBy: 'Test User',
+      });
+
+      const second = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      const listed = await history(editor, productId);
+      expect(listed.pendingChanges).toBeNull();
+      expect(listed.versions).toEqual([
+        {
+          version: 2,
+          publishedAt: second.publishedAt,
+          publishedBy: 'Test User',
+          contentHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+          live: true,
+        },
+        {
+          version: 1,
+          publishedAt: first.publishedAt,
+          publishedBy: 'Test User',
+          contentHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+          live: false,
+        },
+      ]);
+    });
+
+    it('shows a past version as its page showed it, verified against its hash', async () => {
+      const { editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      const first = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      await http()
+        .patch(`/products/${productId}`)
+        .set(editor)
+        .send({ name: 'Arctic Trail Shell Jacket II' })
+        .expect(200);
+      await publish(editor, productId).expect(200);
+
+      const response = await http()
+        .get(`/products/${productId}/versions/1`)
+        .set(editor)
+        .expect(200);
+      const stored = await prisma.passportVersion.findFirstOrThrow({
+        where: { passport: { productId }, version: 1 },
+        select: { contentHash: true },
+      });
+      expect(response.body).toMatchObject({
+        version: 1,
+        publishedAt: first.publishedAt,
+        publishedBy: 'Test User',
+        contentHash: stored.contentHash,
+        live: false,
+        passport: {
+          preview: false,
+          product: { name: 'Arctic Trail Shell Jacket' },
+          coverImage: {
+            url: expect.stringMatching(/^\/files\/[0-9a-f-]{36}$/),
+          },
+          sustainability: FIGURES,
+          passport: {
+            publicId: first.publicId,
+            status: 'ACTIVE',
+            version: 1,
+            publishedAt: first.publishedAt,
+            qrCode: `/products/${productId}/qr`,
+            verification: { verified: true, contentHash: stored.contentHash },
+          },
+        },
+      });
+
+      await http()
+        .get(`/products/${productId}/versions/3`)
+        .set(editor)
+        .expect(404);
+      for (const bad of ['0', 'two', '1.5']) {
+        await http()
+          .get(`/products/${productId}/versions/${bad}`)
+          .set(editor)
+          .expect(400);
+      }
+    });
+
+    it('has no live version once the passport is withdrawn', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await http()
+        .post(`/products/${productId}/unpublish`)
+        .set(admin)
+        .expect(200);
+
+      const listed = await history(editor, productId);
+      expect(listed.versions.map((v) => v.live)).toEqual([false]);
+      // A draft has nothing "pending": it isn't published.
+      await http()
+        .patch(`/products/${productId}`)
+        .set(editor)
+        .send({ description: 'Edited while unpublished.' })
+        .expect(200);
+      expect((await history(editor, productId)).pendingChanges).toBeNull();
+      expect(await changesPending(editor, productId)).toBe(false);
+    });
+
+    it('counts only edits that change the passport, not undone ones or a restore', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+
+      // Changed, then changed back: the saved data matches the live version.
+      for (const description of [
+        'Briefly different.',
+        'A 3-layer waterproof shell.',
+      ]) {
+        await http()
+          .patch(`/products/${productId}`)
+          .set(editor)
+          .send({ description })
+          .expect(200);
+      }
+      expect(await changesPending(editor, productId)).toBe(false);
+
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await http().delete(`/products/${productId}`).set(admin).expect(204);
+      await http()
+        .post(`/products/${productId}/restore`)
+        .set(admin)
+        .expect(200);
+      expect(await changesPending(editor, productId)).toBe(false);
+
+      // A section counts too: the materials are part of the passport.
+      await saveMaterials(editor, productId, [60, 40]);
+      expect(await changesPending(editor, productId)).toBe(true);
+      const list = await http().get('/products').set(editor).expect(200);
+      const body = list.body as {
+        data: { id: string; changesPending: boolean }[];
+        counts: { changesPending: number };
+      };
+      expect(body.data.find((row) => row.id === productId)).toMatchObject({
+        changesPending: true,
+      });
+      expect(body.counts.changesPending).toBe(1);
+    });
+
+    it('is “not found” for another organization’s or a deleted product', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      const other = await createOrganization(prisma);
+      const stranger = await bearerFor(app, prisma, other.id, 'ADMIN');
+
+      await http()
+        .get(`/products/${productId}/versions`)
+        .set(stranger)
+        .expect(404);
+      await http()
+        .get(`/products/${productId}/versions/1`)
+        .set(stranger)
+        .expect(404);
+      await http().get('/products/not-a-uuid/versions').set(editor).expect(400);
+      await http().get(`/products/${productId}/versions`).expect(401);
+
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await http().delete(`/products/${productId}`).set(admin).expect(204);
+      await http()
+        .get(`/products/${productId}/versions`)
+        .set(editor)
+        .expect(404);
+    });
+  });
+
   describe('access', () => {
     it('is “not found” for another organization’s product, and 400 for a malformed id', async () => {
       const { productId } = await draftProduct();

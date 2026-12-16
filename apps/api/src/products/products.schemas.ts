@@ -163,6 +163,13 @@ export const productSummarySchema = z
           'first publish.',
       )
       .meta({ example: 1284 }),
+    changesPending: z
+      .boolean()
+      .describe(
+        'Published, with saved edits its passport doesn’t show yet: the next ' +
+          'publish makes them a new version. Always false for a draft or a ' +
+          'deleted product.',
+      ),
     updatedAt: z.iso.datetime(),
     deletedAt: z.iso
       .datetime()
@@ -242,6 +249,12 @@ export const productCountsSchema = z
       .meta({ example: 12 }),
     published: z.number().int().min(0).meta({ example: 8 }),
     draft: z.number().int().min(0).meta({ example: 4 }),
+    changesPending: z
+      .number()
+      .int()
+      .min(0)
+      .describe('Published products with changes pending (changesPending).')
+      .meta({ example: 3 }),
     deleted: z
       .number()
       .int()

@@ -461,6 +461,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the passport’s versions
+         * @description Every published version, newest first, with who published it and its content hash, and whether saved edits wait to be published. Empty until the first publish.
+         */
+        get: operations["Versions_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one version
+         * @description A version as its passport page showed it, read from its frozen content. Only the back office sees past versions: the public page always shows the live one. Compare two by reading both, or one with GET /products/{id}/preview for the saved changes.
+         */
+        get: operations["Versions_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/q/{publicId}": {
         parameters: {
             query?: never;
@@ -1372,6 +1412,55 @@ export interface components {
             /** @example 1 */
             withdrawn: number;
         };
+        VersionHistory: {
+            /** @description Saved edits the live version doesn’t show yet (the product’s changesPending); null when there are none. */
+            pendingChanges: {
+                /**
+                 * Format: date-time
+                 * @description The latest save.
+                 */
+                savedAt: string;
+                /**
+                 * @description Who made the latest save.
+                 * @example Elena Rossi
+                 */
+                savedBy: string;
+            } | null;
+            /** @description Newest first. Empty until the first publish. */
+            versions: components["schemas"]["PassportVersionSummary"][];
+        };
+        PassportVersionSummary: {
+            /** @example 2 */
+            version: number;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * @description The name of the user who published it.
+             * @example Elena Rossi
+             */
+            publishedBy: string;
+            /** @description Hex SHA-256 of the version’s content, saved when published. */
+            contentHash: string;
+            /** @description The version the public page shows: the latest, while the passport is active. */
+            live: boolean;
+        };
+        PassportVersion: {
+            /** @example 2 */
+            version: number;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * @description The name of the user who published it.
+             * @example Elena Rossi
+             */
+            publishedBy: string;
+            /** @description Hex SHA-256 of the version’s content, saved when published. */
+            contentHash: string;
+            /** @description The version the public page shows: the latest, while the passport is active. */
+            live: boolean;
+            /** @description The version’s content as a passport page shows it. Its passport.version and publishedAt are this version’s; file links are for signed-in users. */
+            passport: components["schemas"]["PublicPassport"];
+        };
         AnalyticsQuery: {
             /**
              * @description The period: the last 7, 30 or 90 days, today included.
@@ -1664,6 +1753,8 @@ export interface components {
              * @example 1284
              */
             views: number;
+            /** @description Published, with saved edits its passport doesn’t show yet: the next publish makes them a new version. Always false for a draft or a deleted product. */
+            changesPending: boolean;
             /** Format: date-time */
             updatedAt: string;
             /**
@@ -1697,6 +1788,11 @@ export interface components {
             published: number;
             /** @example 4 */
             draft: number;
+            /**
+             * @description Published products with changes pending (changesPending).
+             * @example 3
+             */
+            changesPending: number;
             /**
              * @description Deleted products, which an administrator can restore.
              * @example 2
@@ -1750,6 +1846,8 @@ export interface components {
              * @example 1284
              */
             views: number;
+            /** @description Published, with saved edits its passport doesn’t show yet: the next publish makes them a new version. Always false for a draft or a deleted product. */
+            changesPending: boolean;
             /** Format: date-time */
             updatedAt: string;
             /**
@@ -3268,6 +3366,103 @@ export interface operations {
             };
             /** @description Not signed in, or the session expired. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Versions_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionHistory"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Versions_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassportVersion"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

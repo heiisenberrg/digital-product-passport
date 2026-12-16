@@ -8,11 +8,14 @@ import { PublishingPolicy } from './publishing.policy.js';
 import { PublishingService } from './publishing.service.js';
 import { QrCodesController } from './qr-codes.controller.js';
 import { QrCodesService } from './qr-codes.service.js';
+import { VersionsController } from './versions.controller.js';
+import { VersionsService } from './versions.service.js';
 
 /**
  * Passports: publishing a product as a frozen, verifiable version,
  * previewing how its passport looks, the public page anyone can open, the
- * QR code that leads to it, and the back office's list of passports.
+ * QR code that leads to it, the back office's list of passports, and each
+ * product's version history.
  */
 @Module({
   controllers: [
@@ -20,6 +23,7 @@ import { QrCodesService } from './qr-codes.service.js';
     PublicPassportsController,
     QrCodesController,
     PassportsController,
+    VersionsController,
   ],
   providers: [
     PublishingService,
@@ -27,6 +31,7 @@ import { QrCodesService } from './qr-codes.service.js';
     PublicPassportsService,
     QrCodesService,
     PassportsService,
+    VersionsService,
   ],
 })
 export class PassportsModule {}

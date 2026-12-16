@@ -185,9 +185,6 @@ export function buildSnapshot(
   row: DraftRow,
   issuer: IssuerRow,
 ): PassportSnapshot {
-  const cover = row.images.find((image) => image.kind === 'COVER');
-  const figures = row.sustainability;
-
   return {
     schemaVersion: 1,
     organization: {
@@ -196,6 +193,22 @@ export function buildSnapshot(
       brandColor: issuer.brandColor,
       logo: issuer.logoFile ? toFile(issuer.logoFile) : null,
     },
+    ...buildProductContent(row),
+  };
+}
+
+/** A snapshot without its issuer: what the product itself contributes. */
+export type ProductContent = Omit<
+  PassportSnapshot,
+  'schemaVersion' | 'organization'
+>;
+
+/** The product's saved data, as a snapshot holds it. Pure. */
+export function buildProductContent(row: DraftRow): ProductContent {
+  const cover = row.images.find((image) => image.kind === 'COVER');
+  const figures = row.sustainability;
+
+  return {
     product: {
       name: row.name,
       sku: row.sku,
@@ -243,6 +256,16 @@ export function buildSnapshot(
           DOCUMENT_KINDS.indexOf(a.kind) - DOCUMENT_KINDS.indexOf(b.kind),
       ),
   };
+}
+
+/** A stored snapshot's product content: everything but its issuer. */
+export function productContentOf(snapshot: PassportSnapshot): ProductContent {
+  const {
+    schemaVersion: _version,
+    organization: _issuer,
+    ...content
+  } = snapshot;
+  return content;
 }
 
 /** How many of the five sustainability figures are filled in. */

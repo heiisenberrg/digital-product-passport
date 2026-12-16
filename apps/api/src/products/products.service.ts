@@ -23,6 +23,7 @@ import type {
   UpdateProductBody,
 } from './products.schemas.js';
 import { fileUrl } from '../files/files.schemas.js';
+import { productsWithPendingChanges } from '../passports/pending-changes.js';
 
 /** The passport columns a PassportBrief needs, for Prisma selects. */
 export const PASSPORT_BRIEF_FIELDS = {
@@ -119,7 +120,7 @@ export class ProductsService {
     query: ProductListQuery,
   ): Promise<ProductList> {
     const { where, joins, orderBy } = productListSql(organizationId, query);
-    const [page, matching, statuses, deleted] = await Promise.all([
+    const [page, matching, statuses, deleted, pending] = await Promise.all([
       this.prisma.$queryRaw<{ id: string }[]>`
         SELECT p.id FROM products p ${joins}
         WHERE ${where}
@@ -135,6 +136,7 @@ export class ProductsService {
       this.prisma.product.count({
         where: { organizationId, deletedAt: { not: null } },
       }),
+      productsWithPendingChanges(this.prisma, organizationId),
     ]);
 
     const ids = page.map((row) => row.id);
@@ -148,7 +150,9 @@ export class ProductsService {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const data = ids.flatMap((id) => {
       const row = byId.get(id);
-      return row ? [toSummary(row, this.publicBaseUrl)] : [];
+      return row
+        ? [toSummary(row, this.publicBaseUrl, pending.has(row.id))]
+        : [];
     });
 
     const countOf = (status: ProductSummary['status']) =>
@@ -158,12 +162,18 @@ export class ProductsService {
     return {
       data,
       meta: pageMeta(query, Number(matching[0]?.total ?? 0)),
-      counts: { all: published + draft, published, draft, deleted },
+      counts: {
+        all: published + draft,
+        published,
+        draft,
+        changesPending: pending.size,
+        deleted,
+      },
     };
   }
 
   async get(organizationId: string, id: string): Promise<ProductView> {
-    return toView(await this.find(organizationId, id), this.publicBaseUrl);
+    return this.view(organizationId, await this.find(organizationId, id));
   }
 
   async create(user: AuthUser, body: CreateProductBody): Promise<ProductView> {
@@ -195,7 +205,8 @@ export class ProductsService {
         },
         select: PRODUCT_FIELDS,
       });
-      return toView(row, this.publicBaseUrl);
+      // Never published yet: nothing can be pending.
+      return toView(row, this.publicBaseUrl, false);
     } catch (error) {
       throw identityTakenOr(error);
     }
@@ -211,7 +222,7 @@ export class ProductsService {
     const current = await this.find(organizationId, id);
     const changes = changedFields(current, body);
     if (Object.keys(changes).length === 0) {
-      return toView(current, this.publicBaseUrl);
+      return this.view(organizationId, current);
     }
 
     // A product keeps an archived category, but can't be moved into one.
@@ -230,16 +241,16 @@ export class ProductsService {
       );
     }
 
-    try {
-      const row = await this.prisma.product.update({
+    const row = await this.prisma.product
+      .update({
         where: { id },
         data: { ...changes, updatedById: user.id },
         select: PRODUCT_FIELDS,
+      })
+      .catch((error: unknown) => {
+        throw identityTakenOr(error);
       });
-      return toView(row, this.publicBaseUrl);
-    } catch (error) {
-      throw identityTakenOr(error);
-    }
+    return this.view(organizationId, row);
   }
 
   /**
@@ -319,6 +330,18 @@ export class ProductsService {
       where: { id, organizationId, deletedAt: null },
     });
     if (!found) throw new NotFoundError('Product');
+  }
+
+  private async view(
+    organizationId: string,
+    row: ProductRow,
+  ): Promise<ProductView> {
+    const pending = await productsWithPendingChanges(
+      this.prisma,
+      organizationId,
+      [row.id],
+    );
+    return toView(row, this.publicBaseUrl, pending.has(row.id));
   }
 
   private async find(organizationId: string, id: string): Promise<ProductRow> {
@@ -502,7 +525,11 @@ function restoreBlocked(): DuplicateError {
   );
 }
 
-function toSummary(row: SummaryRow, publicBaseUrl: string): ProductSummary {
+function toSummary(
+  row: SummaryRow,
+  publicBaseUrl: string,
+  changesPending: boolean,
+): ProductSummary {
   const [cover] = row.images;
   return {
     id: row.id,
@@ -523,14 +550,19 @@ function toSummary(row: SummaryRow, publicBaseUrl: string): ProductSummary {
       ? toPassportBrief(row.passport, publicBaseUrl)
       : null,
     views: row.passport?._count.scanEvents ?? 0,
+    changesPending,
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt?.toISOString() ?? null,
   };
 }
 
-function toView(row: ProductRow, publicBaseUrl: string): ProductView {
+function toView(
+  row: ProductRow,
+  publicBaseUrl: string,
+  changesPending: boolean,
+): ProductView {
   return {
-    ...toSummary(row, publicBaseUrl),
+    ...toSummary(row, publicBaseUrl, changesPending),
     description: row.description,
     productionDate: isoDay(row.productionDate),
     createdAt: row.createdAt.toISOString(),

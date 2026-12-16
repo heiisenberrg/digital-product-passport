@@ -8,7 +8,13 @@ type Headers = { Authorization: string };
 type ListBody = {
   data: { id: string; name: string; deletedAt: string | null }[];
   meta: { page: number; pageSize: number; total: number; totalPages: number };
-  counts: { all: number; published: number; draft: number; deleted: number };
+  counts: {
+    all: number;
+    published: number;
+    draft: number;
+    changesPending: number;
+    deleted: number;
+  };
 };
 
 describe('Products (e2e)', () => {
@@ -112,6 +118,7 @@ describe('Products (e2e)', () => {
         coverImage: null,
         passport: null,
         views: 0,
+        changesPending: false,
         description: null,
         productionDate: '2026-09-14',
         createdAt: expect.any(String),
@@ -273,6 +280,7 @@ describe('Products (e2e)', () => {
         coverImage: null,
         passport: null,
         views: 0,
+        changesPending: false,
         updatedAt: expect.any(String),
         deletedAt: null,
       });
@@ -305,6 +313,7 @@ describe('Products (e2e)', () => {
         all: 3,
         published: 0,
         draft: 3,
+        changesPending: 0,
         deleted: 0,
       });
       const second = await listed(editor, {
@@ -324,6 +333,7 @@ describe('Products (e2e)', () => {
         all: 3,
         published: 0,
         draft: 3,
+        changesPending: 0,
         deleted: 0,
       });
     });
@@ -441,6 +451,7 @@ describe('Products (e2e)', () => {
         all: 3,
         published: 1,
         draft: 2,
+        changesPending: 0,
         deleted: 0,
       });
     });
@@ -653,7 +664,13 @@ describe('Products (e2e)', () => {
       expect(list.body).toEqual({
         data: [],
         meta: { page: 1, pageSize: 25, total: 0, totalPages: 0 },
-        counts: { all: 0, published: 0, draft: 0, deleted: 1 },
+        counts: {
+          all: 0,
+          published: 0,
+          draft: 0,
+          changesPending: 0,
+          deleted: 1,
+        },
       });
       await createProduct(editor, body);
     });
@@ -722,6 +739,7 @@ describe('Products (e2e)', () => {
         all: 1,
         published: 0,
         draft: 1,
+        changesPending: 0,
         deleted: 2,
       });
       // Searched and sorted like the live list.

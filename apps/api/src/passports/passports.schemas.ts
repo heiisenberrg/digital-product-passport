@@ -284,3 +284,61 @@ export const passportListSchema = z
   })
   .meta({ id: 'PassportList' });
 export type PassportList = z.infer<typeof passportListSchema>;
+
+/** One published version of a product's passport, in brief. */
+export const passportVersionSummarySchema = z
+  .object({
+    version: z.number().int().min(1).meta({ example: 2 }),
+    publishedAt: z.iso.datetime(),
+    publishedBy: z
+      .string()
+      .describe('The name of the user who published it.')
+      .meta({ example: 'Elena Rossi' }),
+    contentHash: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .describe('Hex SHA-256 of the version’s content, saved when published.'),
+    live: z
+      .boolean()
+      .describe(
+        'The version the public page shows: the latest, while the passport is active.',
+      ),
+  })
+  .meta({ id: 'PassportVersionSummary' });
+export type PassportVersionSummary = z.infer<
+  typeof passportVersionSummarySchema
+>;
+
+/** GET /products/{id}/versions: what was published, and what waits to be. */
+export const versionHistorySchema = z
+  .object({
+    pendingChanges: z
+      .object({
+        savedAt: z.iso.datetime().describe('The latest save.'),
+        savedBy: z
+          .string()
+          .describe('Who made the latest save.')
+          .meta({ example: 'Elena Rossi' }),
+      })
+      .nullable()
+      .describe(
+        'Saved edits the live version doesn’t show yet (the product’s ' +
+          'changesPending); null when there are none.',
+      ),
+    versions: z
+      .array(passportVersionSummarySchema)
+      .describe('Newest first. Empty until the first publish.'),
+  })
+  .meta({ id: 'VersionHistory' });
+export type VersionHistory = z.infer<typeof versionHistorySchema>;
+
+/** GET /products/{id}/versions/{version}: one version, as its page showed it. */
+export const passportVersionSchema = passportVersionSummarySchema
+  .extend({
+    passport: publicPassportSchema.describe(
+      'The version’s content as a passport page shows it. Its passport.version ' +
+        'and publishedAt are this version’s; file links are for signed-in users.',
+    ),
+  })
+  .meta({ id: 'PassportVersion' });
+export type PassportVersionView = z.infer<typeof passportVersionSchema>;
