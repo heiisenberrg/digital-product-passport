@@ -74,7 +74,7 @@ export class OrganizationController {
     @Body({ schema: updateOrganizationBodySchema })
     body: UpdateOrganizationBody,
   ): Promise<OrganizationView> {
-    return this.organization.update(user.organizationId, body);
+    return this.organization.update(user, body);
   }
 
   @Post('logo')
@@ -111,6 +111,6 @@ export class OrganizationController {
   @ApiNoContentResponse({ description: 'Removed.' })
   @ApiErrorResponses(401, 403)
   async removeLogo(@CurrentUser() user: AuthUser): Promise<void> {
-    await this.organization.removeLogo(user.organizationId);
+    await this.organization.removeLogo(user);
   }
 }

@@ -8,6 +8,8 @@ import {
 import { searchTerms } from '../common/search.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { changesOf, valuesOf } from '../audit/audit-changes.js';
+import { recordChange, roleName } from '../audit/audit-log.js';
 import { userChangeError } from './user-rules.js';
 import type {
   CreateUserBody,
@@ -58,21 +60,33 @@ export class UsersService {
     return rows.map(toView);
   }
 
-  async create(
-    organizationId: string,
-    body: CreateUserBody,
-  ): Promise<UserView> {
+  async create(actor: AuthUser, body: CreateUserBody): Promise<UserView> {
     const passwordHash = await this.passwords.hash(body.password);
     try {
-      const row = await this.prisma.user.create({
-        data: {
-          organizationId,
-          name: body.name,
-          email: body.email,
-          role: body.role,
-          passwordHash,
-        },
-        select: USER_FIELDS,
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            organizationId: actor.organizationId,
+            name: body.name,
+            email: body.email,
+            role: body.role,
+            passwordHash,
+          },
+          select: USER_FIELDS,
+        });
+        await recordChange(tx, actor, {
+          action: 'USER_CREATED',
+          entity: userEntity(created),
+          details: { role: created.role },
+          changes: valuesOf(
+            [
+              ['email', created.email],
+              ['role', roleName(created.role)],
+            ],
+            'added',
+          ),
+        });
+        return created;
       });
       return toView(row);
     } catch (error) {
@@ -110,7 +124,7 @@ export class UsersService {
       if (!target) throw new NotFoundError('User');
       const error = userChangeError(actor.id, target, body, admins.length);
       if (error) throw error;
-      return tx.user.update({
+      const updated = await tx.user.update({
         where: { id: userId },
         data: {
           role: body.role,
@@ -119,12 +133,38 @@ export class UsersService {
         },
         select: USER_FIELDS,
       });
+      const changes = changesOf([
+        ['role', roleName(target.role), roleName(updated.role)],
+        ['status', status(target.isActive), status(updated.isActive)],
+        // Never the password itself, only that it was set.
+        [
+          'password',
+          null,
+          passwordHash === undefined ? null : 'new password set',
+        ],
+      ]);
+      if (changes.length > 0) {
+        await recordChange(tx, actor, {
+          action: 'USER_UPDATED',
+          entity: userEntity(updated),
+          changes,
+        });
+      }
+      return updated;
     });
     if (body.isActive === false || passwordHash !== undefined) {
       await this.tokens.revokeAll(userId);
     }
     return toView(row);
   }
+}
+
+function userEntity(row: UserRow) {
+  return { type: 'USER' as const, id: row.id, name: row.name };
+}
+
+function status(isActive: boolean): string {
+  return isActive ? 'active' : 'deactivated';
 }
 
 function toView(row: UserRow): UserView {

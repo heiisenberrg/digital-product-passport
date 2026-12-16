@@ -78,7 +78,7 @@ export class UsersController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: createUserBodySchema }) body: CreateUserBody,
   ): Promise<UserView> {
-    return this.users.create(user.organizationId, body);
+    return this.users.create(user, body);
   }
 
   @Patch(':id')

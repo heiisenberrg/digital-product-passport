@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { changesOf } from '../audit/audit-changes.js';
+import { recordChange } from '../audit/audit-log.js';
+import type { AuthUser } from '../auth/authenticated-user.js';
 import {
   ConflictError,
   DuplicateError,
@@ -42,13 +45,21 @@ export class CategoriesService {
     return [...active, ...archived].map(toView);
   }
 
-  async create(organizationId: string, name: string): Promise<CategoryView> {
+  async create(user: AuthUser, name: string): Promise<CategoryView> {
+    const { organizationId } = user;
     const clean = tidy(name);
     await this.assertNameFree(organizationId, clean);
     try {
-      const row = await this.prisma.category.create({
-        data: { organizationId, name: clean },
-        select: CATEGORY_FIELDS,
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.category.create({
+          data: { organizationId, name: clean },
+          select: CATEGORY_FIELDS,
+        });
+        await recordChange(tx, user, {
+          action: 'CATEGORY_CREATED',
+          entity: categoryEntity(created),
+        });
+        return created;
       });
       return toView(row);
     } catch (error) {
@@ -57,10 +68,11 @@ export class CategoriesService {
   }
 
   async rename(
-    organizationId: string,
+    user: AuthUser,
     id: string,
     name: string,
   ): Promise<CategoryView> {
+    const { organizationId } = user;
     const clean = tidy(name);
     const current = await this.prisma.category.findFirst({
       where: { id, organizationId },
@@ -74,10 +86,18 @@ export class CategoriesService {
 
     await this.assertNameFree(organizationId, clean, id);
     try {
-      const row = await this.prisma.category.update({
-        where: { id },
-        data: { name: clean },
-        select: CATEGORY_FIELDS,
+      const row = await this.prisma.$transaction(async (tx) => {
+        const renamed = await tx.category.update({
+          where: { id },
+          data: { name: clean },
+          select: CATEGORY_FIELDS,
+        });
+        await recordChange(tx, user, {
+          action: 'CATEGORY_RENAMED',
+          entity: categoryEntity(renamed),
+          changes: changesOf([['name', current.name, renamed.name]]),
+        });
+        return renamed;
       });
       return toView(row);
     } catch (error) {
@@ -86,12 +106,25 @@ export class CategoriesService {
   }
 
   /** Archives the category. Archiving one that is already archived changes nothing. */
-  async archive(organizationId: string, id: string): Promise<void> {
-    const { count } = await this.prisma.category.updateMany({
-      where: { id, organizationId, deletedAt: null },
-      data: { deletedAt: new Date() },
+  async archive(user: AuthUser, id: string): Promise<void> {
+    const { organizationId } = user;
+    const archived = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.category.updateMany({
+        where: { id, organizationId, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+      if (count === 0) return false;
+      const row = await tx.category.findUniqueOrThrow({
+        where: { id },
+        select: { id: true, name: true },
+      });
+      await recordChange(tx, user, {
+        action: 'CATEGORY_ARCHIVED',
+        entity: categoryEntity(row),
+      });
+      return true;
     });
-    if (count === 1) return;
+    if (archived) return;
 
     const exists = await this.prisma.category.count({
       where: { id, organizationId },
@@ -136,6 +169,10 @@ function nameTakenOr(error: unknown, name: string): unknown {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002';
   return duplicate ? nameTaken(name) : error;
+}
+
+function categoryEntity(row: { id: string; name: string }) {
+  return { type: 'CATEGORY' as const, id: row.id, name: row.name };
 }
 
 function toView(row: CategoryRow): CategoryView {

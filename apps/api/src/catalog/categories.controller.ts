@@ -70,7 +70,7 @@ export class CategoriesController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: categoryNameBodySchema }) body: CategoryNameBody,
   ): Promise<CategoryView> {
-    return this.categories.create(user.organizationId, body.name);
+    return this.categories.create(user, body.name);
   }
 
   @Patch(':id')
@@ -88,7 +88,7 @@ export class CategoriesController {
     @Param('id', { schema: categoryId }) id: string,
     @Body({ schema: categoryNameBodySchema }) body: CategoryNameBody,
   ): Promise<CategoryView> {
-    return this.categories.rename(user.organizationId, id, body.name);
+    return this.categories.rename(user, id, body.name);
   }
 
   @Delete(':id')
@@ -106,6 +106,6 @@ export class CategoriesController {
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: categoryId }) id: string,
   ): Promise<void> {
-    await this.categories.archive(user.organizationId, id);
+    await this.categories.archive(user, id);
   }
 }

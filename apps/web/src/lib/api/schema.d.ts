@@ -847,6 +847,46 @@ export interface paths {
         patch: operations["Documents_update"];
         trace?: never;
     };
+    "/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the audit log
+         * @description Administrators only. Every change made in the back office, newest first: who, when, what, the fields it changed, the request id and the address it came from. Days are the organization’s.
+         */
+        get: operations["AuditLogs_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a product’s history
+         * @description Every change to the product, its sections and its passport, newest first, with the fields each changed. Without addresses: those are in the audit log, for administrators.
+         */
+        get: operations["AuditLogs_productHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2028,6 +2068,193 @@ export interface components {
              * @example Warranty · 5 years
              */
             title: string;
+        };
+        AuditLogQuery: {
+            /**
+             * Format: uuid
+             * @description Only what this user did.
+             */
+            userId?: string;
+            /**
+             * @description Only this kind of change (see AuditAction).
+             * @enum {string}
+             */
+            type?: "products" | "passports" | "users" | "categories" | "organization";
+            /**
+             * Format: date
+             * @description From the start of this day, in the organization’s time zone.
+             * @example 2026-12-01
+             */
+            from?: string;
+            /**
+             * Format: date
+             * @description Up to the end of this day, in the organization’s time zone.
+             * @example 2026-12-01
+             */
+            to?: string;
+            /**
+             * @description Which page, from 1. A page past the end is empty.
+             * @default 1
+             */
+            page: number;
+            /**
+             * @description Rows per page, up to 100. The back office offers 25, 50 and 100.
+             * @default 25
+             */
+            pageSize: number;
+        };
+        AuditLog: {
+            /** @description Newest first. */
+            data: components["schemas"]["AuditLogEntry"][];
+            meta: components["schemas"]["PageMeta"];
+            /**
+             * @description The organization’s: show times in it.
+             * @example Europe/Rome
+             */
+            timeZone: string;
+        };
+        AuditLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-13T09:39:12.000Z
+             */
+            at: string;
+            actor: {
+                /** Format: uuid */
+                id: string;
+                /** @example Elena Rossi */
+                name: string;
+            };
+            action: components["schemas"]["AuditAction"];
+            /** @description What the change was about. A product’s sections and passport are the product. */
+            entity: {
+                /** @enum {string} */
+                type: "product" | "user" | "category" | "organization";
+                /** Format: uuid */
+                id: string;
+                /**
+                 * @description As it was called at the time.
+                 * @example Arctic Trail Shell Jacket
+                 */
+                name: string;
+                /** @description A product deleted since (and not restored). Others: false. */
+                deleted: boolean;
+            };
+            /** @description What the sentence names besides the entity. */
+            details: {
+                /** @description The certification, the document’s slot (“Warranty”) or the image’s file. */
+                name?: string;
+                /** @description Passports: the version published, or the one taken offline. */
+                version?: number;
+                /** @enum {string} */
+                image?: "cover" | "gallery";
+                /**
+                 * @description USER_CREATED.
+                 * @enum {string}
+                 */
+                role?: "ADMIN" | "EDITOR";
+            };
+            /** @description Changed fields, in the editor’s order. Empty when none apply. */
+            changes: components["schemas"]["AuditChange"][];
+            /** @description The request’s X-Request-Id, for finding it in the server log. Null for entries filled in from data older than the log. */
+            requestId: string | null;
+            /**
+             * @description Where the request came from.
+             * @example 93.44.18.201
+             */
+            ipAddress: string | null;
+        };
+        /**
+         * @description What was done. Products: PRODUCT_*, MATERIALS_UPDATED, SUSTAINABILITY_UPDATED, IMAGE*, CERTIFICATION_*, DOCUMENT_*. Passports: PASSPORT_*. Users: USER_*, PASSWORD_CHANGED. Categories: CATEGORY_*. Organization: ORGANIZATION_UPDATED, LOGO_*.
+         * @example MATERIALS_UPDATED
+         * @enum {string}
+         */
+        AuditAction: "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "PRODUCT_DELETED" | "PRODUCT_RESTORED" | "MATERIALS_UPDATED" | "SUSTAINABILITY_UPDATED" | "IMAGE_ADDED" | "IMAGE_REPLACED" | "IMAGE_UPDATED" | "IMAGE_REMOVED" | "IMAGES_REORDERED" | "CERTIFICATION_ADDED" | "CERTIFICATION_UPDATED" | "CERTIFICATION_REMOVED" | "DOCUMENT_ADDED" | "DOCUMENT_REPLACED" | "DOCUMENT_UPDATED" | "DOCUMENT_REMOVED" | "PASSPORT_PUBLISHED" | "PASSPORT_UNPUBLISHED" | "USER_CREATED" | "USER_UPDATED" | "PASSWORD_CHANGED" | "CATEGORY_CREATED" | "CATEGORY_RENAMED" | "CATEGORY_ARCHIVED" | "ORGANIZATION_UPDATED" | "LOGO_UPDATED" | "LOGO_REMOVED";
+        AuditChange: {
+            /** @example carbon footprint */
+            field: string;
+            /**
+             * @description As the back office showed it then. Null: it was added.
+             * @example 11.6 kg CO₂e
+             */
+            before: string | null;
+            /**
+             * @description Null: it was removed.
+             * @example 10.9 kg CO₂e
+             */
+            after: string | null;
+        };
+        ProductHistoryQuery: {
+            /**
+             * @description Which page, from 1. A page past the end is empty.
+             * @default 1
+             */
+            page: number;
+            /**
+             * @description Rows per page, up to 100. The back office offers 25, 50 and 100.
+             * @default 25
+             */
+            pageSize: number;
+        };
+        ProductHistory: {
+            /** @description Newest first. */
+            data: components["schemas"]["ProductHistoryEntry"][];
+            meta: components["schemas"]["PageMeta"];
+            /**
+             * @description The organization’s: show times in it.
+             * @example Europe/Rome
+             */
+            timeZone: string;
+        };
+        ProductHistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-13T09:39:12.000Z
+             */
+            at: string;
+            actor: {
+                /** Format: uuid */
+                id: string;
+                /** @example Elena Rossi */
+                name: string;
+            };
+            action: components["schemas"]["AuditAction"];
+            /** @description What the change was about. A product’s sections and passport are the product. */
+            entity: {
+                /** @enum {string} */
+                type: "product" | "user" | "category" | "organization";
+                /** Format: uuid */
+                id: string;
+                /**
+                 * @description As it was called at the time.
+                 * @example Arctic Trail Shell Jacket
+                 */
+                name: string;
+                /** @description A product deleted since (and not restored). Others: false. */
+                deleted: boolean;
+            };
+            /** @description What the sentence names besides the entity. */
+            details: {
+                /** @description The certification, the document’s slot (“Warranty”) or the image’s file. */
+                name?: string;
+                /** @description Passports: the version published, or the one taken offline. */
+                version?: number;
+                /** @enum {string} */
+                image?: "cover" | "gallery";
+                /**
+                 * @description USER_CREATED.
+                 * @enum {string}
+                 */
+                role?: "ADMIN" | "EDITOR";
+            };
+            /** @description Changed fields, in the editor’s order. Empty when none apply. */
+            changes: components["schemas"]["AuditChange"][];
+            /** @description The request’s X-Request-Id, for finding it in the server log. Null for entries filled in from data older than the log. */
+            requestId: string | null;
         };
         HealthStatus: {
             /** @enum {string} */
@@ -5018,6 +5245,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductDocument"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or it belongs to another organization). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AuditLogs_log: {
+        parameters: {
+            query?: {
+                /** @description Only what this user did. */
+                userId?: string;
+                /** @description Only this kind of change (see AuditAction). */
+                type?: "products" | "passports" | "users" | "categories" | "organization";
+                /** @description From the start of this day, in the organization’s time zone. */
+                from?: string;
+                /** @description Up to the end of this day, in the organization’s time zone. */
+                to?: string;
+                /** @description Which page, from 1. A page past the end is empty. */
+                page?: number;
+                /** @description Rows per page, up to 100. The back office offers 25, 50 and 100. */
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLog"];
+                };
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AuditLogs_productHistory: {
+        parameters: {
+            query?: {
+                /** @description Which page, from 1. A page past the end is empty. */
+                page?: number;
+                /** @description Rows per page, up to 100. The back office offers 25, 50 and 100. */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductHistory"];
                 };
             };
             /** @description Invalid input: `errors` lists each field at fault. */

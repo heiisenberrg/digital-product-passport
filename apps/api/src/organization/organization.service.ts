@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { StoredUpload } from '@nestjs/storage';
+import { changesOf } from '../audit/audit-changes.js';
+import { recordChange } from '../audit/audit-log.js';
 import type { AuthUser } from '../auth/authenticated-user.js';
 import { NotFoundError } from '../common/errors/domain-errors.js';
 import type { Env } from '../config/env.schema.js';
@@ -55,14 +57,35 @@ export class OrganizationService {
 
   /** Only the fields sent change. Sending nothing changes nothing. */
   async update(
-    organizationId: string,
+    user: AuthUser,
     body: UpdateOrganizationBody,
   ): Promise<OrganizationView> {
+    const { organizationId } = user;
     if (Object.keys(body).length === 0) return this.get(organizationId);
-    const row = await this.prisma.organization.update({
-      where: { id: organizationId },
-      data: body,
-      select: ORGANIZATION_FIELDS,
+    const row = await this.prisma.$transaction(async (tx) => {
+      const before = await tx.organization.findUniqueOrThrow({
+        where: { id: organizationId },
+        select: ORGANIZATION_FIELDS,
+      });
+      const after = await tx.organization.update({
+        where: { id: organizationId },
+        data: body,
+        select: ORGANIZATION_FIELDS,
+      });
+      const changes = changesOf([
+        ['name', before.name, after.name],
+        ['website', before.website, after.website],
+        ['brand colour', before.brandColor, after.brandColor],
+        ['time zone', before.timezone, after.timezone],
+      ]);
+      if (changes.length > 0) {
+        await recordChange(tx, user, {
+          action: 'ORGANIZATION_UPDATED',
+          entity: organizationEntity(after),
+          changes,
+        });
+      }
+      return after;
     });
     return this.toView(row);
   }
@@ -74,21 +97,51 @@ export class OrganizationService {
   ): Promise<OrganizationView> {
     const file = await this.files.newFile(user, upload);
     const row = await this.prisma.$transaction(async (tx) => {
+      const before = await tx.organization.findUniqueOrThrow({
+        where: { id: user.organizationId },
+        select: { logoFile: { select: { originalName: true } } },
+      });
       const saved = await tx.file.create({ data: file, select: { id: true } });
-      return tx.organization.update({
+      const after = await tx.organization.update({
         where: { id: user.organizationId },
         data: { logoFileId: saved.id },
         select: ORGANIZATION_FIELDS,
       });
+      await recordChange(tx, user, {
+        action: 'LOGO_UPDATED',
+        entity: organizationEntity(after),
+        changes: changesOf([
+          [
+            'logo',
+            before.logoFile?.originalName ?? null,
+            after.logoFile?.originalName ?? null,
+          ],
+        ]),
+      });
+      return after;
     });
     return this.toView(row);
   }
 
   /** Removing a logo when there is none changes nothing. */
-  async removeLogo(organizationId: string): Promise<void> {
-    await this.prisma.organization.updateMany({
-      where: { id: organizationId, logoFileId: { not: null } },
-      data: { logoFileId: null },
+  async removeLogo(user: AuthUser): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.organization.findUniqueOrThrow({
+        where: { id: user.organizationId },
+        select: ORGANIZATION_FIELDS,
+      });
+      const { count } = await tx.organization.updateMany({
+        where: { id: user.organizationId, logoFileId: { not: null } },
+        data: { logoFileId: null },
+      });
+      if (count === 0) return;
+      await recordChange(tx, user, {
+        action: 'LOGO_REMOVED',
+        entity: organizationEntity(before),
+        changes: changesOf([
+          ['logo', before.logoFile?.originalName ?? null, null],
+        ]),
+      });
     });
   }
 
@@ -104,4 +157,8 @@ export class OrganizationService {
       publicBaseUrl: this.publicBaseUrl,
     };
   }
+}
+
+function organizationEntity(row: { id: string; name: string }) {
+  return { type: 'ORGANIZATION' as const, id: row.id, name: row.name };
 }

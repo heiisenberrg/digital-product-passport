@@ -8,6 +8,7 @@ import {
 import { BusinessRuleError } from '../common/errors/domain-errors.js';
 import { AuthUsersRepository } from './auth-users.repository.js';
 import type { CurrentUserProfile } from './auth.schemas.js';
+import type { AuthUser } from './authenticated-user.js';
 
 /** The one answer to every failed sign-in: it never says whether the email or the password was wrong. */
 export const INVALID_CREDENTIALS = 'Email or password is incorrect.';
@@ -71,10 +72,11 @@ export class AuthService {
    * change, and this device gets a fresh one.
    */
   async changePassword(
-    userId: string,
+    user: AuthUser,
     currentPassword: string,
     newPassword: string,
   ): Promise<TokenPair> {
+    const userId = user.id;
     const hash = await this.users.passwordHash(userId);
     const valid = await this.passwords.verify(
       currentPassword,
@@ -87,7 +89,7 @@ export class AuthService {
       ]);
     }
     await this.users.setPasswordHash(
-      userId,
+      user,
       await this.passwords.hash(newPassword),
     );
     await this.tokens.revokeAll(userId);

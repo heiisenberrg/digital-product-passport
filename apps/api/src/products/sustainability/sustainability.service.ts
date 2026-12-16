@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../auth/authenticated-user.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService, touchProduct } from '../products.service.js';
+import { figureChanges } from '../../audit/audit-changes.js';
+import { ProductsService, productEdited } from '../products.service.js';
 import type {
   SaveSustainabilityBody,
   SustainabilityView,
@@ -57,16 +58,21 @@ export class SustainabilityService {
     if (sameFigures(current, body)) return current;
 
     const saved = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.productSustainability.upsert({
-        where: { productId },
-        create: { productId, ...body },
-        update: body,
-        select: SUSTAINABILITY_FIELDS,
+      const row = toView(
+        await tx.productSustainability.upsert({
+          where: { productId },
+          create: { productId, ...body },
+          update: body,
+          select: SUSTAINABILITY_FIELDS,
+        }),
+      );
+      await productEdited(tx, user, productId, {
+        action: 'SUSTAINABILITY_UPDATED',
+        changes: figureChanges(current, row),
       });
-      await touchProduct(tx, productId, user.id);
       return row;
     });
-    return toView(saved);
+    return saved;
   }
 
   private row(productId: string): Promise<SustainabilityRow | null> {

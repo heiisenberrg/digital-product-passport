@@ -12,7 +12,8 @@ import type {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService, touchProduct } from '../products.service.js';
+import { changesOf, valuesOf } from '../../audit/audit-changes.js';
+import { ProductsService, productEdited } from '../products.service.js';
 import {
   DEFAULT_TITLES,
   type DocumentKind,
@@ -75,6 +76,10 @@ export class DocumentsService {
     const file = await this.files.newFile(user, upload);
     const kind = toDbKind(fields.kind);
     const row = await this.prisma.$transaction(async (tx) => {
+      const replaced = await tx.productDocument.findUnique({
+        where: { productId_kind: { productId, kind } },
+        select: DOCUMENT_FIELDS,
+      });
       const saved = await tx.file.create({ data: file, select: { id: true } });
       const document = await tx.productDocument.upsert({
         where: { productId_kind: { productId, kind } },
@@ -90,7 +95,18 @@ export class DocumentsService {
         },
         select: DOCUMENT_FIELDS,
       });
-      await touchProduct(tx, productId, user.id);
+      await productEdited(tx, user, productId, {
+        action: replaced ? 'DOCUMENT_REPLACED' : 'DOCUMENT_ADDED',
+        details: { name: DEFAULT_TITLES[fields.kind] },
+        changes: changesOf([
+          ['title', replaced?.title ?? null, document.title],
+          [
+            'file',
+            replaced?.file.originalName ?? null,
+            document.file.originalName,
+          ],
+        ]),
+      });
       return document;
     });
     return toView(row);
@@ -112,7 +128,11 @@ export class DocumentsService {
         data: { title: body.title },
         select: DOCUMENT_FIELDS,
       });
-      await touchProduct(tx, productId, user.id);
+      await productEdited(tx, user, productId, {
+        action: 'DOCUMENT_UPDATED',
+        details: { name: slotName(document) },
+        changes: changesOf([['title', current.title, document.title]]),
+      });
       return document;
     });
     return toView(row);
@@ -124,10 +144,20 @@ export class DocumentsService {
     documentId: string,
   ): Promise<void> {
     await this.products.assertLive(user.organizationId, productId);
-    await this.find(productId, documentId);
+    const document = await this.find(productId, documentId);
     await this.prisma.$transaction(async (tx) => {
       await tx.productDocument.delete({ where: { id: documentId } });
-      await touchProduct(tx, productId, user.id);
+      await productEdited(tx, user, productId, {
+        action: 'DOCUMENT_REMOVED',
+        details: { name: slotName(document) },
+        changes: valuesOf(
+          [
+            ['title', document.title],
+            ['file', document.file.originalName],
+          ],
+          'removed',
+        ),
+      });
     });
   }
 
@@ -142,6 +172,11 @@ export class DocumentsService {
     if (!row) throw new NotFoundError('Document');
     return row;
   }
+}
+
+/** "Technical datasheet": the slot a document fills. */
+function slotName(row: DocumentRow): string {
+  return DEFAULT_TITLES[row.kind.toLowerCase() as DocumentKind];
 }
 
 /** "technical_datasheet" ↔ TECHNICAL_DATASHEET. */

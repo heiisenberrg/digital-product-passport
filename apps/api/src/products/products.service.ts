@@ -24,6 +24,8 @@ import type {
 } from './products.schemas.js';
 import { fileUrl } from '../files/files.schemas.js';
 import { productsWithPendingChanges } from '../passports/pending-changes.js';
+import { changesOf, day } from '../audit/audit-changes.js';
+import { type AuditEntry, recordChange } from '../audit/audit-log.js';
 
 /** The passport columns a PassportBrief needs, for Prisma selects. */
 export const PASSPORT_BRIEF_FIELDS = {
@@ -196,14 +198,21 @@ export class ProductsService {
     );
 
     try {
-      const row = await this.prisma.product.create({
-        data: {
-          ...fields,
-          organizationId,
-          createdById: user.id,
-          updatedById: user.id,
-        },
-        select: PRODUCT_FIELDS,
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.product.create({
+          data: {
+            ...fields,
+            organizationId,
+            createdById: user.id,
+            updatedById: user.id,
+          },
+          select: PRODUCT_FIELDS,
+        });
+        await recordChange(tx, user, {
+          action: 'PRODUCT_CREATED',
+          entity: productEntity(created.id, created.name),
+        });
+        return created;
       });
       // Never published yet: nothing can be pending.
       return toView(row, this.publicBaseUrl, false);
@@ -241,11 +250,19 @@ export class ProductsService {
       );
     }
 
-    const row = await this.prisma.product
-      .update({
-        where: { id },
-        data: { ...changes, updatedById: user.id },
-        select: PRODUCT_FIELDS,
+    const row = await this.prisma
+      .$transaction(async (tx) => {
+        const updated = await tx.product.update({
+          where: { id },
+          data: { ...changes, updatedById: user.id },
+          select: PRODUCT_FIELDS,
+        });
+        await recordChange(tx, user, {
+          action: 'PRODUCT_UPDATED',
+          entity: productEntity(id, updated.name),
+          changes: generalChanges(current, updated),
+        });
+        return updated;
       })
       .catch((error: unknown) => {
         throw identityTakenOr(error);
@@ -274,6 +291,14 @@ export class ProductsService {
           withdrawalReason: 'PRODUCT_DELETED',
         },
       });
+      const { name } = await tx.product.findUniqueOrThrow({
+        where: { id },
+        select: { name: true },
+      });
+      await recordChange(tx, user, {
+        action: 'PRODUCT_DELETED',
+        entity: productEntity(id, name),
+      });
     });
   }
 
@@ -287,7 +312,7 @@ export class ProductsService {
     const { organizationId } = user;
     const product = await this.prisma.product.findFirst({
       where: { id, organizationId },
-      select: { sku: true, serialNumber: true, deletedAt: true },
+      select: { name: true, sku: true, serialNumber: true, deletedAt: true },
     });
     if (!product) throw new NotFoundError('Product');
     if (!product.deletedAt) throw notDeleted();
@@ -312,6 +337,10 @@ export class ProductsService {
         await tx.passport.updateMany({
           where: { productId: id, withdrawalReason: 'PRODUCT_DELETED' },
           data: { status: 'ACTIVE', withdrawnAt: null, withdrawalReason: null },
+        });
+        await recordChange(tx, user, {
+          action: 'PRODUCT_RESTORED',
+          entity: productEntity(id, product.name),
         });
       });
     } catch (error) {
@@ -465,6 +494,32 @@ function changedFields(current: ProductRow, body: UpdateProductBody): Changes {
   return changes;
 }
 
+/** General information as "Changed fields" lists it. */
+function generalChanges(before: ProductRow, after: ProductRow) {
+  return changesOf([
+    ['name', before.name, after.name],
+    ['SKU', before.sku, after.sku],
+    ['serial number', before.serialNumber, after.serialNumber],
+    ['category', before.category.name, after.category.name],
+    ['description', before.description, after.description],
+    [
+      'production date',
+      day(isoDay(before.productionDate)),
+      day(isoDay(after.productionDate)),
+    ],
+    [
+      'origin country',
+      before.originCountry?.name ?? null,
+      after.originCountry?.name ?? null,
+    ],
+  ]);
+}
+
+/** An audit entry's entity for a product. */
+export function productEntity(id: string, name: string): AuditEntry['entity'] {
+  return { type: 'PRODUCT', id, name };
+}
+
 /** "  Arctic   Trail Jacket " → "Arctic Trail Jacket". */
 function tidy(text: string): string {
   return text.trim().replace(/\s+/g, ' ');
@@ -476,18 +531,25 @@ function blankToNull(text: string | null | undefined): string | null {
 }
 
 /**
- * Records that a user edited the product (its updatedAt moves too), inside
- * the transaction that saved one of its sections. The products list sorts by
- * "last edited", and materials, figures, images and files are part of the product.
+ * Records that a user edited one of the product's sections, inside the
+ * transaction that saved it: the product's updatedAt moves (the products list
+ * sorts by "last edited", and materials, figures, images and files are part of
+ * the product), and the audit log gets the entry.
  */
-export async function touchProduct(
+export async function productEdited(
   tx: Prisma.TransactionClient,
+  user: AuthUser,
   productId: string,
-  userId: string,
+  entry: Omit<AuditEntry, 'entity'>,
 ): Promise<void> {
-  await tx.product.update({
+  const { name } = await tx.product.update({
     where: { id: productId },
-    data: { updatedById: userId },
+    data: { updatedById: user.id },
+    select: { name: true },
+  });
+  await recordChange(tx, user, {
+    ...entry,
+    entity: productEntity(productId, name),
   });
 }
 

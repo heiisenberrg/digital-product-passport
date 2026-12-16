@@ -13,7 +13,13 @@ import {
 import { FilesService } from '../../files/files.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService, touchProduct } from '../products.service.js';
+import {
+  changesOf,
+  day,
+  type FieldValues,
+  valuesOf,
+} from '../../audit/audit-changes.js';
+import { ProductsService, productEdited } from '../products.service.js';
 import { certificationStatus, datesError } from './certification-rules.js';
 import type {
   CertificationList,
@@ -87,7 +93,11 @@ export class CertificationsService {
         },
         select: CERTIFICATION_FIELDS,
       });
-      await touchProduct(tx, productId, user.id);
+      await productEdited(tx, user, productId, {
+        action: 'CERTIFICATION_ADDED',
+        details: { name: created.name },
+        changes: valuesOf(certificateFields(created), 'added'),
+      });
       return created;
     });
     return toView(row, await this.today(user.organizationId));
@@ -150,7 +160,19 @@ export class CertificationsService {
         data: changes,
         select: CERTIFICATION_FIELDS,
       });
-      await touchProduct(tx, productId, user.id);
+      const before = new Map(certificateFields(current));
+      await productEdited(tx, user, productId, {
+        action: 'CERTIFICATION_UPDATED',
+        details: { name: updated.name },
+        changes: changesOf([
+          ['name', current.name, updated.name],
+          ...certificateFields(updated).map(([field, after]): FieldValues => [
+            field,
+            before.get(field) ?? null,
+            after,
+          ]),
+        ]),
+      });
       return updated;
     });
     return toView(row, await this.today(user.organizationId));
@@ -162,10 +184,14 @@ export class CertificationsService {
     certificationId: string,
   ): Promise<void> {
     await this.products.assertLive(user.organizationId, productId);
-    await this.find(productId, certificationId);
+    const certification = await this.find(productId, certificationId);
     await this.prisma.$transaction(async (tx) => {
       await tx.certification.delete({ where: { id: certificationId } });
-      await touchProduct(tx, productId, user.id);
+      await productEdited(tx, user, productId, {
+        action: 'CERTIFICATION_REMOVED',
+        details: { name: certification.name },
+        changes: valuesOf(certificateFields(certification), 'removed'),
+      });
     });
   }
 
@@ -189,6 +215,18 @@ export class CertificationsService {
     });
     return todayIn(organization.timezone);
   }
+}
+
+/** What "Changed fields" lists for a certificate, besides its name. */
+function certificateFields(
+  row: CertificationRow,
+): (readonly [string, string | null])[] {
+  return [
+    ['issuing authority', row.issuingAuthority],
+    ['issue date', day(isoDay(row.issueDate))],
+    ['expiry date', day(isoDay(row.expiryDate))],
+    ['certificate', row.file.originalName],
+  ];
 }
 
 function assertDates(issueDate: string, expiryDate: string | null): void {

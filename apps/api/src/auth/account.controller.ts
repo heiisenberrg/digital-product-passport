@@ -63,7 +63,7 @@ export class AccountController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<AccessTokenResponse> {
     const tokens = await this.auth.changePassword(
-      user.id,
+      user,
       body.currentPassword,
       body.newPassword,
     );

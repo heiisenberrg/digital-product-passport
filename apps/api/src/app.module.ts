@@ -1,14 +1,16 @@
 import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AnalyticsModule } from './analytics/analytics.module.js';
+import { AuditModule } from './audit/audit.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { FilesModule } from './files/files.module.js';
 import { ErrorResponseFilter } from './common/http/error-response.filter.js';
+import { RequestContextInterceptor } from './common/http/request-context.js';
 import { RequestValidationException } from './common/http/request-validation.exception.js';
 import { type Env, validateEnv } from './config/env.schema.js';
 import { loggerConfig } from './config/logger.config.js';
@@ -59,6 +61,7 @@ import { UsersModule } from './users/users.module.js';
     DashboardModule,
     FilesModule,
     ProductsModule,
+    AuditModule,
     HealthModule,
   ],
   providers: [
@@ -72,6 +75,9 @@ import { UsersModule } from './users/users.module.js';
     },
     // Every error leaves the API as RFC 9457 problem+json.
     { provide: APP_FILTER, useClass: ErrorResponseFilter },
+    // Keeps the request at hand while it is handled, so audit log entries can
+    // note its id and the client's address (request-context.ts).
+    { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
   ],
 })
 export class AppModule {}

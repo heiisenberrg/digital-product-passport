@@ -13,8 +13,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { PassportBrief } from '../products/products.schemas.js';
 import {
   PASSPORT_BRIEF_FIELDS,
+  productEntity,
   toPassportBrief,
 } from '../products/products.service.js';
+import { recordChange } from '../audit/audit-log.js';
 import { contentHash } from './content-hash.js';
 import {
   buildSnapshot,
@@ -132,10 +134,11 @@ export class PublishingService {
           select: { id: true, currentVersion: { select: { version: true } } },
         }));
 
+      const versionNumber = (passport.currentVersion?.version ?? 0) + 1;
       const version = await tx.passportVersion.create({
         data: {
           passportId: passport.id,
-          version: (passport.currentVersion?.version ?? 0) + 1,
+          version: versionNumber,
           snapshot: snapshot as unknown as Prisma.InputJsonObject,
           contentHash: contentHash(snapshot),
           publishedById: user.id,
@@ -157,6 +160,11 @@ export class PublishingService {
       await tx.product.update({
         where: { id: productId },
         data: { status: 'PUBLISHED', updatedById: user.id, updatedAt: now },
+      });
+      await recordChange(tx, user, {
+        action: 'PASSPORT_PUBLISHED',
+        entity: productEntity(productId, row.name),
+        details: { version: versionNumber },
       });
 
       const brief = toPassportBrief(published, this.publicBaseUrl);
@@ -185,9 +193,10 @@ export class PublishingService {
       if (count === 0) {
         throw new ConflictError('Only a published product can be unpublished.');
       }
-      await tx.product.update({
+      const { name } = await tx.product.update({
         where: { id: productId },
         data: { status: 'DRAFT', updatedById: user.id },
+        select: { name: true },
       });
       const passport = await tx.passport.findUniqueOrThrow({
         where: { productId },
@@ -195,6 +204,11 @@ export class PublishingService {
       });
       const brief = toPassportBrief(passport, this.publicBaseUrl);
       if (!brief) throw new Error('A published passport has no version.');
+      await recordChange(tx, user, {
+        action: 'PASSPORT_UNPUBLISHED',
+        entity: productEntity(productId, name),
+        details: { version: brief.version },
+      });
       return brief;
     });
   }

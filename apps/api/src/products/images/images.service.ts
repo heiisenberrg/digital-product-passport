@@ -12,7 +12,8 @@ import {
 import { FilesService } from '../../files/files.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService, touchProduct } from '../products.service.js';
+import { changesOf, valuesOf } from '../../audit/audit-changes.js';
+import { ProductsService, productEdited } from '../products.service.js';
 import {
   IMAGE_LIMITS,
   type ProductImagesView,
@@ -74,7 +75,12 @@ export class ImagesService {
     const file = await this.files.newFile(user, upload);
     const row = await this.prisma.$transaction(async (tx) => {
       let sortOrder: number | null = null;
+      let replaced: ImageRow | null = null;
       if (fields.kind === 'cover') {
+        replaced = await tx.productImage.findFirst({
+          where: { productId, kind: 'COVER' },
+          select: IMAGE_FIELDS,
+        });
         await tx.productImage.deleteMany({
           where: { productId, kind: 'COVER' },
         });
@@ -98,7 +104,18 @@ export class ImagesService {
         },
         select: IMAGE_FIELDS,
       });
-      await touchProduct(tx, productId, user.id);
+      await productEdited(tx, user, productId, {
+        action: replaced ? 'IMAGE_REPLACED' : 'IMAGE_ADDED',
+        details: imageDetails(image),
+        changes: changesOf([
+          [
+            'file',
+            replaced?.file.originalName ?? null,
+            image.file.originalName,
+          ],
+          ['alt text', replaced?.altText ?? null, image.altText],
+        ]),
+      });
       return image;
     });
     return toView(row);
@@ -121,7 +138,11 @@ export class ImagesService {
         data: { altText },
         select: IMAGE_FIELDS,
       });
-      await touchProduct(tx, productId, user.id);
+      await productEdited(tx, user, productId, {
+        action: 'IMAGE_UPDATED',
+        details: imageDetails(image),
+        changes: changesOf([['alt text', current.altText, image.altText]]),
+      });
       return image;
     });
     return toView(row);
@@ -133,10 +154,20 @@ export class ImagesService {
     imageId: string,
   ): Promise<void> {
     await this.products.assertLive(user.organizationId, productId);
-    await this.find(productId, imageId);
+    const image = await this.find(productId, imageId);
     await this.prisma.$transaction(async (tx) => {
       await tx.productImage.delete({ where: { id: imageId } });
-      await touchProduct(tx, productId, user.id);
+      await productEdited(tx, user, productId, {
+        action: 'IMAGE_REMOVED',
+        details: imageDetails(image),
+        changes: valuesOf(
+          [
+            ['file', image.file.originalName],
+            ['alt text', image.altText],
+          ],
+          'removed',
+        ),
+      });
     });
   }
 
@@ -150,7 +181,11 @@ export class ImagesService {
     const gallery = await this.prisma.productImage.findMany({
       where: { productId, kind: 'GALLERY' },
       orderBy: { sortOrder: 'asc' },
-      select: { id: true, sortOrder: true },
+      select: {
+        id: true,
+        sortOrder: true,
+        file: { select: { originalName: true } },
+      },
     });
     const current = gallery.map((image) => image.id);
     const error = orderError(current, body.imageIds);
@@ -177,7 +212,16 @@ export class ImagesService {
             data: { sortOrder: index },
           });
         }
-        await touchProduct(tx, productId, user.id);
+        const fileOf = new Map(
+          gallery.map((image) => [image.id, image.file.originalName]),
+        );
+        const order = (ids: readonly string[]) =>
+          ids.map((id) => fileOf.get(id)).join(', ');
+        await productEdited(tx, user, productId, {
+          action: 'IMAGES_REORDERED',
+          details: { image: 'gallery' },
+          changes: changesOf([['order', order(current), order(body.imageIds)]]),
+        });
       });
     }
     return this.list(user.organizationId, productId);
@@ -220,6 +264,14 @@ function galleryFull(): BusinessRuleError {
 function blankToNull(text: string | null | undefined): string | null {
   const trimmed = text?.trim();
   return trimmed ? trimmed : null;
+}
+
+/** Which picture an entry is about, and its file. */
+function imageDetails(row: ImageRow) {
+  return {
+    image: row.kind === 'COVER' ? ('cover' as const) : ('gallery' as const),
+    name: row.file.originalName,
+  };
 }
 
 function toView(row: ImageRow): ProductImageView {

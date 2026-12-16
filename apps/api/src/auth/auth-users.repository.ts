@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { recordChange } from '../audit/audit-log.js';
 import type { AuthUser } from './authenticated-user.js';
 import type { CurrentUserProfile } from './auth.schemas.js';
 
@@ -62,8 +63,15 @@ export class AuthUsersRepository {
     return user?.passwordHash ?? null;
   }
 
-  async setPasswordHash(id: string, passwordHash: string): Promise<void> {
-    await this.prisma.user.update({ where: { id }, data: { passwordHash } });
+  /** Saves a user's own new password, and its audit log entry. */
+  async setPasswordHash(user: AuthUser, passwordHash: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      await recordChange(tx, user, {
+        action: 'PASSWORD_CHANGED',
+        entity: { type: 'USER', id: user.id, name: user.name },
+      });
+    });
   }
 
   /** The signed-in user as the back office shows them (name, role, organization). */

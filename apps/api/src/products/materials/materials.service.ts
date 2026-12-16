@@ -3,7 +3,11 @@ import type { AuthUser } from '../../auth/authenticated-user.js';
 import { BusinessRuleError } from '../../common/errors/domain-errors.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProductsService, touchProduct } from '../products.service.js';
+import {
+  type MaterialLine,
+  materialChanges,
+} from '../../audit/audit-changes.js';
+import { ProductsService, productEdited } from '../products.service.js';
 import { overTotalError } from './material-rules.js';
 import type {
   MaterialView,
@@ -82,12 +86,16 @@ export class MaterialsService {
       await tx.material.createMany({
         data: next.map((material) => ({ ...material, productId })),
       });
-      await touchProduct(tx, productId, user.id);
-      return tx.material.findMany({
+      const rows = await tx.material.findMany({
         where: { productId },
         orderBy: { sortOrder: 'asc' },
         select: MATERIAL_FIELDS,
       });
+      await productEdited(tx, user, productId, {
+        action: 'MATERIALS_UPDATED',
+        changes: materialChanges(current.map(toLine), rows.map(toLine)),
+      });
+      return rows;
     });
     return saved.map(toView);
   }
@@ -146,6 +154,15 @@ function sameList(current: MaterialRow[], next: NextMaterial[]): boolean {
 /** "  Recycled   polyamide " → "Recycled polyamide". */
 function tidy(text: string): string {
   return text.trim().replace(/\s+/g, ' ');
+}
+
+function toLine(row: MaterialRow): MaterialLine {
+  return {
+    name: row.name,
+    percentage: row.percentage.toNumber(),
+    country: row.originCountry?.name ?? null,
+    isRecyclable: row.isRecyclable,
+  };
 }
 
 function toView(row: MaterialRow): MaterialView {
