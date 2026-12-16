@@ -8,7 +8,7 @@ import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { Highlight } from '@/components/search/Highlight';
 import { Kbd } from '@/components/search/Kbd';
 import { SearchField } from '@/components/search/SearchField';
-import { countOf } from '@/lib/format/number';
+import { useMessages } from '@/i18n/I18nProvider';
 import { useDebouncedValue } from '@/lib/search/useDebouncedValue';
 import { useProducts } from '../api';
 import { productSearchHref } from '../list-params';
@@ -24,6 +24,7 @@ const MATCHES = 5;
  */
 export function ProductQuickSearch() {
   const router = useRouter();
+  const words = useMessages().catalogue.quickSearch;
   const id = useId();
   const listId = `${id}-list`;
   const [text, setText] = useState('');
@@ -90,8 +91,8 @@ export function ProductQuickSearch() {
       sx={{ position: 'relative', width: { xs: '100%', sm: 420 } }}
     >
       <SearchField
-        label="Search products"
-        placeholder="Search products"
+        label={words.label}
+        placeholder={words.label}
         value={text}
         onChange={(value) => {
           setText(value);
@@ -129,25 +130,25 @@ export function ProductQuickSearch() {
               role="status"
               sx={{ px: 3.5, py: 4.5, fontSize: 14, color: 'dpp.textBody' }}
             >
-              Searching…
+              {words.searching}
             </Typography>
           ) : found.length === 0 ? (
             <Typography
               role="status"
               sx={{ px: 3.5, py: 4.5, fontSize: 14, color: 'dpp.textBody' }}
             >
-              No matches for “{q}”
+              {words.noMatchesFor(q)}
             </Typography>
           ) : (
             <>
               <Box component="span" role="status" sx={visuallyHidden}>
-                {countOf(list.meta.total, 'product')} found
+                {words.found(list.meta.total)}
               </Box>
               <Box
                 component="ul"
                 id={listId}
                 role="listbox"
-                aria-label="Product matches"
+                aria-label={words.matches}
                 sx={{ m: 0, p: 0, listStyle: 'none' }}
               >
                 {found.map((product, index) => (
@@ -228,7 +229,7 @@ export function ProductQuickSearch() {
                         : undefined,
                   }}
                 >
-                  Search all products for “{typed}” →
+                  {words.searchAllFor(typed)}
                 </Box>
               </Box>
             </>
@@ -249,13 +250,13 @@ export function ProductQuickSearch() {
             }}
           >
             <span>
-              <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
+              <Kbd>↑</Kbd> <Kbd>↓</Kbd> {words.move}
             </span>
             <span>
-              <Kbd>Enter</Kbd> open
+              <Kbd>{words.enter}</Kbd> {words.open}
             </span>
             <span>
-              <Kbd>Esc</Kbd> close
+              <Kbd>Esc</Kbd> {words.close}
             </span>
           </Box>
         </Box>

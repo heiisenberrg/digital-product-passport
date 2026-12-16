@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
+import { useMessages } from '@/i18n/I18nProvider';
 import { type ProductSummary, useDeleteProduct } from '../api';
 
 interface DeleteProductDialogProps {
@@ -27,11 +28,13 @@ export function DeleteProductDialog({
   const toast = useToast();
   const remove = useDeleteProduct();
   const descriptionId = useId();
+  const t = useMessages();
+  const words = t.catalogue.deleteDialog;
 
   const confirm = () =>
     remove.mutate(product.id, {
       onSuccess: () => {
-        toast.success(`Deleted “${product.name}”.`);
+        toast.success(words.done(product.name));
         onClose();
         onDeleted?.();
       },
@@ -43,7 +46,7 @@ export function DeleteProductDialog({
       open={open}
       onClose={onClose}
       role="alertdialog"
-      title={`Delete ${product.name}?`}
+      title={words.title(product.name)}
       icon={<DangerIcon />}
       describedBy={descriptionId}
       top={120}
@@ -58,7 +61,7 @@ export function DeleteProductDialog({
             disabled={remove.isPending}
             autoFocus
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             color="error"
@@ -66,7 +69,7 @@ export function DeleteProductDialog({
             onClick={confirm}
             loading={remove.isPending}
           >
-            Delete product
+            {words.confirm}
           </Button>
         </>
       }
@@ -84,10 +87,8 @@ export function DeleteProductDialog({
           color: 'dpp.textBody',
         }}
       >
-        {product.status === 'PUBLISHED'
-          ? 'Its passport is withdrawn: the QR code and link will show ‘This passport is no longer available’. Scan history is kept.'
-          : 'It has never been published, so no passport or QR code is affected.'}{' '}
-        You can’t undo this in the app.
+        {product.status === 'PUBLISHED' ? words.published : words.draft}{' '}
+        {words.cantUndo}
       </Typography>
     </AppDialog>
   );

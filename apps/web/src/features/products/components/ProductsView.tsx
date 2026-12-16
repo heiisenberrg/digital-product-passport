@@ -36,9 +36,9 @@ import { StatusPill } from '@/components/feedback/StatusPill';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Highlight } from '@/components/search/Highlight';
 import { useCurrentUser } from '@/features/auth/session';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
-import { formatDayMonth } from '@/lib/format/date';
-import { countOf, formatNumber } from '@/lib/format/number';
 import { useSearchText } from '@/lib/search/useSearchText';
 import { useUrlState } from '@/lib/search/useUrlState';
 import {
@@ -85,6 +85,8 @@ export function ProductsView() {
   const [state, setState] = useUrlState(readProductList, writeProductList);
   const products = useProducts(productQuery(state));
   const isAdmin = useCurrentUser().data?.role === 'ADMIN';
+  const t = useMessages();
+  const fmt = useFormats();
 
   /** A new search, filter, order or page size starts again from page 1. */
   const change = useCallback(
@@ -118,19 +120,21 @@ export function ProductsView() {
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Products"
+        title={t.common.products}
         subtitle={
           counts ? (
             counts.all === 0 ? (
-              '0 products'
+              t.catalogue.list.productCount(0)
             ) : (
               [
-                countOf(counts.all, 'product'),
-                `${formatNumber(counts.published)} published`,
-                countOf(counts.draft, 'draft'),
+                t.catalogue.list.productCount(counts.all),
+                t.catalogue.list.publishedCount(counts.published),
+                t.catalogue.list.draftCount(counts.draft),
                 ...(counts.changesPending > 0
                   ? [
-                      `${formatNumber(counts.changesPending)} with changes pending`,
+                      t.catalogue.list.changesPendingCount(
+                        counts.changesPending,
+                      ),
                     ]
                   : []),
               ].join(' · ')
@@ -140,7 +144,8 @@ export function ProductsView() {
           )
         }
         actions={
-          counts && counts.all > 0 && <NewProductButton label="New product" />
+          counts &&
+          counts.all > 0 && <NewProductButton label={t.catalogue.newProduct} />
         }
       />
       {isAdmin && counts && counts.deleted > 0 && (
@@ -157,24 +162,23 @@ export function ProductsView() {
               color="inherit"
               onClick={() => products.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the products.
+          {t.catalogue.list.loadFailed}
           {products.error instanceof ApiError &&
-            ` Reference ${products.error.body.requestId}.`}
+            ` ${t.catalogue.reference(products.error.body.requestId)}`}
         </Alert>
       ) : !list ? (
         <TableSkeleton />
       ) : list.counts.all === 0 ? (
         <EmptyState
           icon={Inventory2Outlined}
-          title="No products yet"
-          action={<NewProductButton label="Create your first product" />}
+          title={t.catalogue.list.emptyTitle}
+          action={<NewProductButton label={t.catalogue.list.createFirst} />}
         >
-          Add a product with its materials, sustainability data, certifications
-          and documents. Publishing it creates the passport and its QR code.
+          {t.catalogue.list.emptyBody}
         </EmptyState>
       ) : (
         <>
@@ -197,19 +201,21 @@ export function ProductsView() {
           ) : list.data.length === 0 ? (
             <EmptyState
               icon={SearchOffOutlined}
-              title={`Page ${state.page} is past the end`}
+              title={t.catalogue.pastTheEnd(state.page)}
               action={
                 <Button
                   variant="outlined"
                   color="inherit"
                   onClick={() => setState({ ...state, page: 1 })}
                 >
-                  Go to the first page
+                  {t.catalogue.firstPage}
                 </Button>
               }
             >
-              {countOf(list.meta.total, 'product')} match, on{' '}
-              {countOf(list.meta.totalPages, 'page')}.
+              {t.catalogue.list.pastTheEndBody(
+                list.meta.total,
+                list.meta.totalPages,
+              )}
             </EmptyState>
           ) : (
             <Stack
@@ -231,38 +237,42 @@ export function ProductsView() {
                 <Table sx={{ minWidth: 980 }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ width: '8%' }}>Image</TableCell>
+                      <TableCell sx={{ width: '8%' }}>
+                        {t.catalogue.image}
+                      </TableCell>
                       <SortableHead
-                        label="Product name"
+                        label={t.catalogue.productName}
                         column="name"
                         state={state}
                         onSort={change}
                         width="26%"
                       />
                       <SortableHead
-                        label="SKU · serial"
+                        label={t.catalogue.list.skuSerial}
                         column="sku"
                         state={state}
                         onSort={change}
                         width="16%"
                       />
                       <SortableHead
-                        label="Status"
+                        label={t.catalogue.filters.status}
                         column="status"
                         state={state}
                         onSort={change}
                         width="14%"
                       />
-                      <TableCell sx={{ width: '9%' }}>QR code</TableCell>
+                      <TableCell sx={{ width: '9%' }}>
+                        {t.catalogue.list.qrCode}
+                      </TableCell>
                       <SortableHead
-                        label="Views"
+                        label={t.common.views}
                         column="views"
                         state={state}
                         onSort={change}
                         width="9%"
                         align="right"
                       />
-                      <TableCell align="right">Actions</TableCell>
+                      <TableCell align="right">{t.catalogue.actions}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -277,7 +287,7 @@ export function ProductsView() {
                             <Typography
                               sx={{ fontSize: 13, color: 'text.secondary' }}
                             >
-                              {placeOf(product)}
+                              <ProductPlace product={product} />
                             </Typography>
                           </Stack>
                         </TableCell>
@@ -320,14 +330,16 @@ export function ProductsView() {
                             <Typography
                               sx={{ fontSize: 12, color: 'text.secondary' }}
                             >
-                              {product.passport ? 'Withdrawn' : 'On publish'}
+                              {product.passport
+                                ? t.common.status.withdrawn
+                                : t.catalogue.list.onPublish}
                             </Typography>
                           )}
                         </TableCell>
                         <TableCell align="right">
                           {product.passport ? (
                             <Typography variant="mono">
-                              {formatNumber(product.views)}
+                              {fmt.number(product.views)}
                             </Typography>
                           ) : (
                             <Typography
@@ -336,7 +348,7 @@ export function ProductsView() {
                             >
                               <span aria-hidden>—</span>
                               <Box component="span" sx={visuallyHidden}>
-                                Not published
+                                {t.catalogue.list.notPublished}
                               </Box>
                             </Typography>
                           )}
@@ -406,9 +418,13 @@ export function ProductsView() {
 
 /** The page before the URL is known: the heading and the table loading. */
 export function ProductsSkeleton() {
+  const t = useMessages();
   return (
     <Stack sx={{ gap: 5 }}>
-      <PageHeader title="Products" subtitle={<Skeleton width={280} />} />
+      <PageHeader
+        title={t.common.products}
+        subtitle={<Skeleton width={280} />}
+      />
       <TableSkeleton />
     </Stack>
   );
@@ -416,13 +432,16 @@ export function ProductsSkeleton() {
 
 /** "7 of 48 products match", announced as the search settles. */
 function MatchCount({ list }: { list: ProductList }) {
-  const { total } = list.meta;
+  const { matched, rest } = useMessages().catalogue.list.matchCount(
+    list.meta.total,
+    list.counts.all,
+  );
   return (
     <Typography role="status" sx={{ fontSize: 14, color: 'dpp.textBody' }}>
       <Box component="strong" sx={{ color: 'text.primary' }}>
-        {formatNumber(total)} of {formatNumber(list.counts.all)}
+        {matched}
       </Box>{' '}
-      {total === 1 ? 'product matches' : 'products match'}
+      {rest}
     </Typography>
   );
 }
@@ -438,14 +457,11 @@ function NoResults({
   onClearFilters: () => void;
 }) {
   const applied = useAppliedFilters(state);
+  const words = useMessages().catalogue.list;
   return (
     <EmptyState
       icon={SearchOffOutlined}
-      title={
-        state.q
-          ? `No products match “${state.q}”`
-          : 'No products match these filters'
-      }
+      title={state.q ? words.noMatchFor(state.q) : words.noMatchForFilters}
       action={
         <Box
           sx={{
@@ -457,12 +473,12 @@ function NoResults({
         >
           {state.q && (
             <Button variant="outlined" color="inherit" onClick={onClearSearch}>
-              Clear search
+              {words.clearSearch}
             </Button>
           )}
           {applied.length > 0 && (
             <Button variant="outlined" color="inherit" onClick={onClearFilters}>
-              Clear filters
+              {words.clearFilters}
             </Button>
           )}
         </Box>
@@ -474,12 +490,14 @@ function NoResults({
 }
 
 /** "Apparel · Portugal"; an archived category says so. */
-function placeOf(product: ProductSummary): string {
+function ProductPlace({ product }: { product: ProductSummary }) {
+  const t = useMessages();
+  const fmt = useFormats();
   const category = product.category.archived
-    ? `${product.category.name} (archived)`
+    ? t.catalogue.archived(product.category.name)
     : product.category.name;
   return product.originCountry
-    ? `${category} · ${product.originCountry.name}`
+    ? `${category} · ${fmt.country(product.originCountry)}`
     : category;
 }
 
@@ -488,14 +506,20 @@ function placeOf(product: ProductSummary): string {
  * on a draft; "Passport withdrawn" once unpublished.
  */
 function StatusLine({ product }: { product: ProductSummary }) {
+  const t = useMessages();
+  const fmt = useFormats();
   const { passport } = product;
   if (!passport) {
-    return <>Edited {formatDayMonth(new Date(product.updatedAt))}</>;
+    return (
+      <>{t.catalogue.list.edited(fmt.dayMonth(new Date(product.updatedAt)))}</>
+    );
   }
-  if (passport.status === 'WITHDRAWN') return <>Passport withdrawn</>;
+  if (passport.status === 'WITHDRAWN') {
+    return <>{t.catalogue.list.passportWithdrawn}</>;
+  }
   return (
     <>
-      v{passport.version} · {formatDayMonth(new Date(passport.publishedAt))}
+      v{passport.version} · {fmt.dayMonth(new Date(passport.publishedAt))}
     </>
   );
 }
@@ -506,16 +530,13 @@ function livePassport(product: ProductSummary) {
 }
 
 /** Why a draft's passport actions are off: the tooltip, and a few words. */
-function whyNot(product: ProductSummary): { tip: string; short: string } {
+function whyNot(
+  product: ProductSummary,
+  words: Messages['catalogue']['row'],
+): { tip: string; short: string } {
   return product.passport
-    ? {
-        tip: 'The passport is withdrawn. Publish again to make it public.',
-        short: 'passport withdrawn',
-      }
-    : {
-        tip: 'Available after publishing',
-        short: 'available after publishing',
-      };
+    ? { tip: words.withdrawnTip, short: words.withdrawnShort }
+    : { tip: words.unpublishedTip, short: words.unpublishedShort };
 }
 
 /**
@@ -530,34 +551,36 @@ export function ProductStatus({
   product: Pick<ProductSummary, 'id' | 'status' | 'changesPending'>;
   link?: boolean;
 }) {
+  const t = useMessages();
   if (product.status === 'DRAFT') {
-    return <StatusPill tone="draft">Draft</StatusPill>;
+    return <StatusPill tone="draft">{t.common.status.draft}</StatusPill>;
   }
   if (!product.changesPending) {
-    return <StatusPill tone="neutral">Published</StatusPill>;
+    return <StatusPill tone="neutral">{t.common.status.published}</StatusPill>;
   }
   return link ? (
     <ChangesPendingLink productId={product.id} />
   ) : (
-    <StatusPill tone="draft">Published · changes pending</StatusPill>
+    <StatusPill tone="draft">{t.catalogue.status.changesPending}</StatusPill>
   );
 }
 
 /** The "changes pending" chip as a link to what the next publish would change. */
 export function ChangesPendingLink({ productId }: { productId: string }) {
+  const words = useMessages().catalogue.status;
   return (
     <Link
       component={NextLink}
       href={`/products/${productId}/compare`}
       underline="none"
-      title="Compare the saved changes with the live passport"
+      title={words.compareChanges}
       sx={{
         display: 'inline-flex',
         borderRadius: '999px',
         '&:hover > span': { textDecoration: 'underline' },
       }}
     >
-      <StatusPill tone="draft">Published · changes pending</StatusPill>
+      <StatusPill tone="draft">{words.changesPending}</StatusPill>
     </Link>
   );
 }
@@ -694,9 +717,10 @@ function QrThumb({
   product: QrSubject;
   onShow: (product: QrSubject) => void;
 }) {
+  const words = useMessages().catalogue.row;
   return (
     <ButtonBase
-      aria-label={`Show QR code for ${product.name}`}
+      aria-label={words.showQrOf(product.name)}
       onClick={() => onShow(product)}
       sx={{
         border: 1,
@@ -733,13 +757,14 @@ function NotYet({
 }
 
 function RowActions({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
+  const words = useMessages().catalogue.row;
   const passport = livePassport(product);
   return (
     <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
       <IconButton
         component={NextLink}
         href={`/products/${product.id}/edit`}
-        aria-label={`Edit ${product.name}`}
+        aria-label={words.editOf(product.name)}
       >
         <EditOutlined sx={{ fontSize: 20 }} />
       </IconButton>
@@ -749,30 +774,30 @@ function RowActions({ product, isAdmin, onDelete, onShowQr }: ActionProps) {
           href={passport.url}
           target="_blank"
           rel="noopener"
-          aria-label={`Open the passport of ${product.name} (opens in a new tab)`}
+          aria-label={words.openPassportOf(product.name)}
         >
           <OpenInNewOutlined sx={{ fontSize: 20 }} />
         </IconButton>
       ) : (
-        <NotYet label="Open passport" reason={whyNot(product)}>
+        <NotYet label={words.openPassport} reason={whyNot(product, words)}>
           <OpenInNewOutlined sx={{ fontSize: 20 }} />
         </NotYet>
       )}
       {passport ? (
         <IconButton
-          aria-label={`Download QR code for ${product.name}`}
+          aria-label={words.downloadQrOf(product.name)}
           onClick={() => onShowQr({ ...product, passport })}
         >
           <DownloadOutlined sx={{ fontSize: 20 }} />
         </IconButton>
       ) : (
-        <NotYet label="Download QR code" reason={whyNot(product)}>
+        <NotYet label={words.downloadQr} reason={whyNot(product, words)}>
           <DownloadOutlined sx={{ fontSize: 20 }} />
         </NotYet>
       )}
       {isAdmin && (
         <IconButton
-          aria-label={`Delete ${product.name}`}
+          aria-label={words.deleteOf(product.name)}
           onClick={() => onDelete(product)}
           sx={{ color: 'error.main' }}
         >
@@ -792,8 +817,10 @@ function ProductCard({
   onShowQr,
 }: ActionProps & { query: string }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const t = useMessages();
+  const words = t.catalogue.row;
   const passport = livePassport(product);
-  const off = product.passport ? 'passport withdrawn' : 'after publishing';
+  const off = product.passport ? words.withdrawnShort : words.afterPublishing;
   const menuId = `actions-${product.id}`;
   return (
     <Card
@@ -818,7 +845,7 @@ function ProductCard({
       </Stack>
       <IconButton
         size="large"
-        aria-label={`More actions for ${product.name}`}
+        aria-label={words.moreActionsFor(product.name)}
         aria-haspopup="menu"
         aria-expanded={anchor ? 'true' : undefined}
         aria-controls={anchor ? menuId : undefined}
@@ -834,11 +861,11 @@ function ProductCard({
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{
-          list: { 'aria-label': `Actions for ${product.name}` },
+          list: { 'aria-label': words.actionsFor(product.name) },
         }}
       >
         <MenuItem component={NextLink} href={`/products/${product.id}/edit`}>
-          Edit
+          {t.common.edit}
         </MenuItem>
         {passport ? (
           <MenuItem
@@ -848,10 +875,12 @@ function ProductCard({
             rel="noopener"
             onClick={() => setAnchor(null)}
           >
-            Open passport
+            {words.openPassport}
           </MenuItem>
         ) : (
-          <MenuItem disabled>Open passport · {off}</MenuItem>
+          <MenuItem disabled>
+            {words.openPassport} · {off}
+          </MenuItem>
         )}
         {passport ? (
           <MenuItem
@@ -860,10 +889,12 @@ function ProductCard({
               onShowQr({ ...product, passport });
             }}
           >
-            Download QR code
+            {words.downloadQr}
           </MenuItem>
         ) : (
-          <MenuItem disabled>Download QR code · {off}</MenuItem>
+          <MenuItem disabled>
+            {words.downloadQr} · {off}
+          </MenuItem>
         )}
         {isAdmin && (
           <MenuItem
@@ -873,7 +904,7 @@ function ProductCard({
             }}
             sx={{ color: 'error.main' }}
           >
-            Delete
+            {t.common.delete}
           </MenuItem>
         )}
       </Menu>
@@ -882,11 +913,12 @@ function ProductCard({
 }
 
 function TableSkeleton() {
+  const t = useMessages();
   return (
     <Card
       role="status"
       aria-busy="true"
-      aria-label="Loading products"
+      aria-label={t.catalogue.list.loading}
       sx={{ overflowX: 'auto' }}
     >
       <Stack sx={{ p: 4, gap: 4 }}>

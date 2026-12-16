@@ -1,8 +1,12 @@
+'use client';
+
 import Box from '@mui/material/Box';
 import type { ReactNode } from 'react';
+import { useMessages } from '@/i18n/I18nProvider';
 
 /** A label with the design's grey "Needed to publish" tag after it. */
 export function NeededToPublish({ children }: { children: ReactNode }) {
+  const t = useMessages();
   return (
     <>
       {children}
@@ -22,7 +26,7 @@ export function NeededToPublish({ children }: { children: ReactNode }) {
           whiteSpace: 'nowrap',
         }}
       >
-        Needed to publish
+        {t.catalogue.neededToPublish}
       </Box>
     </>
   );

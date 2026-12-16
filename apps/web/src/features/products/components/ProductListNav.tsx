@@ -1,6 +1,8 @@
+'use client';
+
 import Box from '@mui/material/Box';
 import NextLink from 'next/link';
-import { formatNumber } from '@/lib/format/number';
+import { useMessages } from '@/i18n/I18nProvider';
 
 /**
  * "Active · Deleted (2)": the administrators' way between the live products
@@ -15,21 +17,20 @@ export function ProductListNav({
   /** How many are deleted; unknown while it loads. */
   deleted: number | undefined;
 }) {
+  const words = useMessages().catalogue.nav;
   const links = [
-    { key: 'active', href: '/products', label: 'Active' },
+    { key: 'active', href: '/products', label: words.active },
     {
       key: 'deleted',
       href: '/products/deleted',
       label:
-        deleted === undefined
-          ? 'Deleted'
-          : `Deleted (${formatNumber(deleted)})`,
+        deleted === undefined ? words.deleted : words.deletedCount(deleted),
     },
   ] as const;
   return (
     <Box
       component="nav"
-      aria-label="Product list"
+      aria-label={words.label}
       sx={{
         display: 'flex',
         gap: 1,

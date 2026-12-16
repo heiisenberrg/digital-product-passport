@@ -1,7 +1,11 @@
+import type { Locale } from '@/i18n/locale';
+import { messagesFor } from '@/i18n/messages';
+
 /**
  * The product editor's sections, one URL each, in the tab order. A section
  * joins this list in the branch that builds it, so no tab ever leads to a
- * page that doesn't exist yet.
+ * page that doesn't exist yet. The labels are English; sectionLabel gives
+ * either language.
  */
 export const SECTIONS = [
   { key: 'general', label: 'General information', path: '/edit' },
@@ -21,6 +25,10 @@ export function sectionHref(productId: string, section: EditorSection): string {
   return `/products/${productId}${path}`;
 }
 
-export function sectionLabel(section: EditorSection): string {
-  return SECTIONS.find((item) => item.key === section)!.label;
+/** The tab's name: "Materials", or "Materiali" with `locale` "it". */
+export function sectionLabel(
+  section: EditorSection,
+  locale: Locale = 'en',
+): string {
+  return messagesFor(locale).catalogue.sections[section];
 }

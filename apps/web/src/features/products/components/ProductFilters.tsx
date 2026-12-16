@@ -16,6 +16,9 @@ import { useState } from 'react';
 import { SearchField } from '@/components/search/SearchField';
 import { useCategories } from '@/features/categories/api';
 import { useCountries } from '@/features/countries/api';
+import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
+import type { Locale } from '@/i18n/locale';
+import type { Messages } from '@/i18n/messages';
 import type { ProductStatus } from '../api';
 import type { ProductListState } from '../list-params';
 
@@ -26,15 +29,25 @@ const FILTER_KEYS: readonly FilterKey[] = [
   'categoryId',
   'originCountry',
 ];
-const FILTER_NAMES: Record<FilterKey, string> = {
-  status: 'Status',
-  categoryId: 'Category',
-  originCountry: 'Country of origin',
-};
-const STATUS_NAMES: Record<ProductStatus, string> = {
-  PUBLISHED: 'Published',
-  DRAFT: 'Draft',
-};
+
+/** Each filter's name, its value field's placeholder, and the statuses, in `t`'s language. */
+function filterWords(t: Messages) {
+  const names: Record<FilterKey, string> = {
+    status: t.catalogue.filters.status,
+    categoryId: t.catalogue.filters.category,
+    originCountry: t.common.countryOfOrigin,
+  };
+  const finds: Record<FilterKey, string> = {
+    status: t.catalogue.filters.findStatus,
+    categoryId: t.catalogue.filters.findCategory,
+    originCountry: t.catalogue.filters.findCountry,
+  };
+  const statuses: Record<ProductStatus, string> = {
+    PUBLISHED: t.common.status.published,
+    DRAFT: t.common.status.draft,
+  };
+  return { names, finds, statuses };
+}
 
 interface Option {
   value: string;
@@ -52,27 +65,29 @@ export const NO_FILTERS = {
 export function useAppliedFilters(state: ProductListState) {
   const categories = useCategories();
   const countries = useCountries();
+  const { names, statuses } = filterWords(useMessages());
+  const fmt = useFormats();
   const valueOf = (key: FilterKey): string => {
     switch (key) {
       case 'status':
-        return state.status ? STATUS_NAMES[state.status] : '';
+        return state.status ? statuses[state.status] : '';
       case 'categoryId':
         return (
           categories.data?.find((category) => category.id === state.categoryId)
             ?.name ?? '…'
         );
-      case 'originCountry':
-        return (
-          countries.data?.find(
-            (country) => country.code === state.originCountry,
-          )?.name ?? (state.originCountry as string)
+      case 'originCountry': {
+        const country = countries.data?.find(
+          (item) => item.code === state.originCountry,
         );
+        return country ? fmt.country(country) : (state.originCountry as string);
+      }
     }
   };
   return FILTER_KEYS.flatMap((key) =>
     state[key] === undefined
       ? []
-      : [{ key, label: `${FILTER_NAMES[key]}: ${valueOf(key)}` }],
+      : [{ key, label: `${names[key]}: ${valueOf(key)}` }],
   );
 }
 
@@ -91,12 +106,13 @@ export function ProductSearchCard({
   onChange,
 }: ProductSearchCardProps) {
   const applied = useAppliedFilters(state);
+  const words = useMessages().catalogue.filters;
   const anything = text !== '' || state.q !== '' || applied.length > 0;
   return (
     <Card sx={{ p: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
       <SearchField
-        label="Search products"
-        placeholder="Search by name, SKU or serial number"
+        label={words.searchLabel}
+        placeholder={words.searchPlaceholder}
         value={text}
         onChange={onText}
       />
@@ -124,7 +140,7 @@ export function ProductSearchCard({
           >
             {label}
             <IconButton
-              aria-label={`Remove filter ${label}`}
+              aria-label={words.removeOf(label)}
               onClick={() => onChange({ [key]: undefined })}
               sx={{ width: 28, height: 28, color: 'text.secondary' }}
             >
@@ -150,7 +166,7 @@ export function ProductSearchCard({
               textDecoration: 'underline',
             }}
           >
-            Clear all
+            {words.clearAll}
           </Button>
         )}
       </Box>
@@ -170,6 +186,10 @@ function AddFilter({
   const [kind, setKind] = useState<FilterKey | null>(null);
   const categories = useCategories();
   const countries = useCountries();
+  const t = useMessages();
+  const fmt = useFormats();
+  const locale = useLocale();
+  const { names, finds, statuses } = filterWords(t);
   const available = FILTER_KEYS.filter((key) => !applied.includes(key));
   if (available.length === 0) return null;
 
@@ -181,20 +201,23 @@ function AddFilter({
     kind === 'status'
       ? (['PUBLISHED', 'DRAFT'] as const).map((status) => ({
           value: status,
-          label: STATUS_NAMES[status],
+          label: statuses[status],
         }))
       : kind === 'categoryId'
         ? (categories.data ?? []).map((category) => ({
             value: category.id,
             label: category.archivedAt
-              ? `${category.name} (archived)`
+              ? t.catalogue.archived(category.name)
               : category.name,
           }))
         : kind === 'originCountry'
-          ? (countries.data ?? []).map((country) => ({
-              value: country.code,
-              label: country.name,
-            }))
+          ? countryOptions(
+              (countries.data ?? []).map((country) => ({
+                value: country.code,
+                label: fmt.country(country),
+              })),
+              locale,
+            )
           : [];
 
   return (
@@ -208,17 +231,17 @@ function AddFilter({
         onClick={(event) => setAnchor(event.currentTarget)}
         sx={{ minHeight: 32, fontSize: 13, borderStyle: 'dashed' }}
       >
-        Add filter
+        {t.catalogue.filters.add}
       </Button>
       <Menu
         anchorEl={anchor}
         open={Boolean(anchor) && kind === null}
         onClose={close}
-        slotProps={{ list: { 'aria-label': 'Filter by' } }}
+        slotProps={{ list: { 'aria-label': t.catalogue.filters.filterBy } }}
       >
         {available.map((key) => (
           <MenuItem key={key} onClick={() => setKind(key)}>
-            {FILTER_NAMES[key]}
+            {names[key]}
           </MenuItem>
         ))}
       </Menu>
@@ -247,18 +270,18 @@ function AddFilter({
               onAdd(kind, option.value);
               close();
             }}
-            noOptionsText="Nothing matches"
+            noOptionsText={t.catalogue.filters.nothingMatches}
             slots={{ popper: InlinePopper }}
             renderInput={(params) => (
               <TextField
                 {...params}
                 autoFocus
-                placeholder={`Find a ${FILTER_NAMES[kind].toLowerCase()}`}
+                placeholder={finds[kind]}
                 slotProps={{
                   ...params.slotProps,
                   htmlInput: {
                     ...params.slotProps.htmlInput,
-                    'aria-label': FILTER_NAMES[kind],
+                    'aria-label': names[kind],
                   },
                 }}
               />
@@ -268,6 +291,15 @@ function AddFilter({
       </Popover>
     </>
   );
+}
+
+/**
+ * The countries come sorted by their English names. Named in Italian they're
+ * sorted again, so "Stati Uniti" sits under S; English keeps the API's order.
+ */
+function countryOptions(options: Option[], locale: Locale): Option[] {
+  if (locale === 'en') return options;
+  return [...options].sort((a, b) => a.label.localeCompare(b.label, locale));
 }
 
 /** The options right under the field, inside the popover, not floating over it. */

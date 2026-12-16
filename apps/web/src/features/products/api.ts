@@ -10,6 +10,8 @@ import { categoriesKey } from '@/features/categories/api';
 import { analyticsRoot } from '@/features/analytics/api';
 import { dashboardRoot } from '@/features/dashboard/api';
 import { passportsRoot } from '@/features/passports/api';
+import type { Locale } from '@/i18n/locale';
+import { messagesFor } from '@/i18n/messages';
 import {
   api,
   type UploadProgress,
@@ -570,12 +572,20 @@ export const DOCUMENT_KINDS: readonly DocumentKind[] = [
   'technical_datasheet',
 ];
 
-/** Each slot's name, as the editor and the version comparison show it. */
+/** Each slot's name in English, as the editor and the version comparison show it. */
 export const DOCUMENT_NAMES: Record<DocumentKind, string> = {
   user_manual: 'User manual',
   warranty: 'Warranty',
   technical_datasheet: 'Technical datasheet',
 };
+
+/** A slot's name in either language: "User manual" · "Manuale d’uso". */
+export function documentName(
+  kind: DocumentKind,
+  locale: Locale = 'en',
+): string {
+  return messagesFor(locale).catalogue.documentNames[kind];
+}
 
 export function useDocuments(id: string) {
   return useQuery({

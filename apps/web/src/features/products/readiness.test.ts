@@ -129,3 +129,65 @@ describe('blockedItems', () => {
     ]);
   });
 });
+
+describe('in Italian', () => {
+  it('counts what is needed, singular for one', () => {
+    expect(thingsNeeded(3, 'it')).toBe('Mancano 3 elementi per pubblicare');
+    expect(thingsNeeded(1, 'it')).toBe('Manca 1 elemento per pubblicare');
+  });
+
+  it('writes a percentage with a decimal comma', () => {
+    expect(formatPercent(92, 'it')).toBe('92%');
+    expect(formatPercent(99.5, 'it')).toBe('99,5%');
+  });
+
+  it('notes what is missing in the rail', () => {
+    expect(
+      requiredRows(BLOCKED, 'it').map(({ label, note }) => [label, note]),
+    ).toEqual([
+      ['Nome, SKU, numero di serie, categoria', ''],
+      ['Descrizione, data di produzione, paese di origine', ''],
+      ['Immagine di copertina', 'Mancante'],
+      ['Sostenibilità · tutti e 5 i campi', '0 su 5'],
+      ['Materiali · totale 100%', '92%'],
+    ]);
+  });
+
+  it('agrees "none" and "expired" with what they count', () => {
+    expect(
+      optionalRows(READY, 'it').map((row) => [row.label, row.note]),
+    ).toEqual([
+      ['Certificazioni · 3', '1 scaduta'],
+      ['Documenti · 3 su 3', ''],
+      ['Immagini della galleria', '5'],
+    ]);
+    const empty = {
+      ...READY,
+      certifications: { count: 0, expired: 0 },
+      documents: { count: 0 },
+      galleryImages: { count: 0 },
+    };
+    expect(optionalRows(empty, 'it').map((row) => row.note)).toEqual([
+      'Nessuna',
+      'Nessuno',
+      'Nessuna',
+    ]);
+  });
+
+  it('names the missing details with "e"', () => {
+    const items = blockedItems(
+      {
+        ...BLOCKED,
+        details: { ok: false, missing: ['description', 'originCountry'] },
+        materials: { ok: false, count: 4, totalPercent: 92.5 },
+      },
+      'it',
+    );
+    expect(items.map((item) => item.label)).toEqual([
+      'Descrizione e paese di origine',
+      'Immagine di copertina',
+      'Sostenibilità · tutti e 5 i campi (ora 0 su 5)',
+      'Materiali · totale 100% (ora 92,5%)',
+    ]);
+  });
+});

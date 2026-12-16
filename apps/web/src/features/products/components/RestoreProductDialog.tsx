@@ -1,12 +1,15 @@
 'use client';
 
 import Alert from '@mui/material/Alert';
+import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
+import { useLocale, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
 import { type ProductSummary, useRestoreProduct } from '../api';
 
@@ -33,6 +36,9 @@ export function RestoreProductDialog({
   const toast = useToast();
   const restore = useRestoreProduct();
   const descriptionId = useId();
+  const t = useMessages();
+  const words = t.catalogue.restoreDialog;
+  const locale = useLocale();
   const [refusal, setRefusal] = useState<string | null>(null);
   // The button that was pressed is gone once refused: OK takes the focus.
   const ok = useRef<HTMLButtonElement>(null);
@@ -43,7 +49,7 @@ export function RestoreProductDialog({
   const confirm = () =>
     restore.mutate(product.id, {
       onSuccess: () => {
-        toast.success(`Restored “${product.name}”.`);
+        toast.success(words.done(product.name));
         onClose();
         onRestored?.();
       },
@@ -61,7 +67,7 @@ export function RestoreProductDialog({
       open={open}
       onClose={onClose}
       role="alertdialog"
-      title={`Restore ${product.name}?`}
+      title={words.title(product.name)}
       describedBy={descriptionId}
       maxWidth={520}
       top={120}
@@ -69,7 +75,7 @@ export function RestoreProductDialog({
       actions={
         refusal ? (
           <Button ref={ok} color="inverse" onClick={onClose}>
-            OK
+            {words.ok}
           </Button>
         ) : (
           <>
@@ -80,14 +86,14 @@ export function RestoreProductDialog({
               disabled={restore.isPending}
               autoFocus
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button
               color="inverse"
               onClick={confirm}
               loading={restore.isPending}
             >
-              Restore product
+              {words.confirm}
             </Button>
           </>
         )
@@ -100,7 +106,18 @@ export function RestoreProductDialog({
             severity="error"
             sx={{ fontSize: 15, lineHeight: '22px' }}
           >
-            Can’t restore: {lowerFirst(refusal)}
+            {/* The API's reason is English. In English it carries on the
+                sentence; in Italian it sits under an Italian heading. */}
+            {locale === 'en' ? (
+              <>
+                {words.cantRestore}: {lowerFirst(refusal)}
+              </>
+            ) : (
+              <>
+                <AlertTitle>{words.cantRestore}</AlertTitle>
+                {refusal}
+              </>
+            )}
           </Alert>
         </Box>
       ) : (
@@ -115,25 +132,21 @@ export function RestoreProductDialog({
             color: 'dpp.textBody',
           }}
         >
-          {whatComesBack(product)}
+          {whatComesBack(product, words)}
         </Typography>
       )}
     </AppDialog>
   );
 }
 
-function whatComesBack({
-  status,
-  passport,
-}: RestoreProductDialogProps['product']): string {
-  if (!passport) {
-    return 'It returns to your product list as a draft. It was never published, so it has no passport.';
-  }
-  if (status === 'PUBLISHED') {
-    return `It returns to your product list as it was. Its passport becomes active again with the same ID, QR code and version ${passport.version}.`;
-  }
+function whatComesBack(
+  { status, passport }: RestoreProductDialogProps['product'],
+  words: Messages['catalogue']['restoreDialog'],
+): string {
+  if (!passport) return words.neverPublished;
+  if (status === 'PUBLISHED') return words.asItWas(passport.version);
   // Unpublished before it was deleted: the passport stays offline.
-  return 'It returns to your product list as a draft. Its passport stays withdrawn until you publish it again.';
+  return words.staysWithdrawn;
 }
 
 /** "Another product …" → "another product …", to follow "Can’t restore:". */

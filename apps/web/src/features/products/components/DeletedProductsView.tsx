@@ -22,9 +22,8 @@ import { Pagination } from '@/components/data/Pagination';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
-import { formatShortDate } from '@/lib/format/date';
-import { countOf } from '@/lib/format/number';
 import {
   pageFrom,
   pageSizeFrom,
@@ -58,6 +57,8 @@ function writeDeletedList(state: DeletedListState): URLSearchParams {
  */
 export function DeletedProductsView() {
   const router = useRouter();
+  const t = useMessages();
+  const words = t.catalogue.deleted;
   const [state, setState] = useUrlState(readDeletedList, writeDeletedList);
   const products = useProducts({ deleted: 'only', ...state });
   const [restoring, setRestoring] = useState<{
@@ -74,14 +75,13 @@ export function DeletedProductsView() {
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Products"
-        subtitle="Deleted products · administrators only"
-        actions={<NewProductButton label="New product" />}
+        title={t.common.products}
+        subtitle={words.subtitle}
+        actions={<NewProductButton label={t.catalogue.newProduct} />}
       />
       <ProductListNav current="deleted" deleted={list?.counts.deleted} />
       <Typography sx={{ fontSize: 14, color: 'dpp.textBody' }}>
-        Deleted products keep their scan history. Restoring one makes its
-        passport active again with the same ID and QR code.
+        {words.intro}
       </Typography>
 
       {products.isError ? (
@@ -94,20 +94,20 @@ export function DeletedProductsView() {
               color="inherit"
               onClick={() => products.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the deleted products.
+          {words.loadFailed}
           {products.error instanceof ApiError &&
-            ` Reference ${products.error.body.requestId}.`}
+            ` ${t.catalogue.reference(products.error.body.requestId)}`}
         </Alert>
       ) : !list ? (
         <DeletedSkeleton />
       ) : list.meta.total === 0 ? (
         <EmptyState
           icon={DeleteOutlined}
-          title="No deleted products"
+          title={words.emptyTitle}
           action={
             <Button
               component={NextLink}
@@ -115,28 +115,27 @@ export function DeletedProductsView() {
               variant="outlined"
               color="inherit"
             >
-              Back to products
+              {words.backToProducts}
             </Button>
           }
         >
-          A product an administrator deletes shows here, and can be restored.
+          {words.emptyBody}
         </EmptyState>
       ) : list.data.length === 0 ? (
         <EmptyState
           icon={SearchOffOutlined}
-          title={`Page ${state.page} is past the end`}
+          title={t.catalogue.pastTheEnd(state.page)}
           action={
             <Button
               variant="outlined"
               color="inherit"
               onClick={() => setState({ ...state, page: 1 })}
             >
-              Go to the first page
+              {t.catalogue.firstPage}
             </Button>
           }
         >
-          {countOf(list.meta.total, 'deleted product')}, on{' '}
-          {countOf(list.meta.totalPages, 'page')}.
+          {words.pastTheEndBody(list.meta.total, list.meta.totalPages)}
         </EmptyState>
       ) : (
         <Stack
@@ -153,13 +152,23 @@ export function DeletedProductsView() {
             <Table sx={{ minWidth: 960 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ width: '8%' }}>Image</TableCell>
-                  <TableCell sx={{ width: '24%' }}>Product name</TableCell>
-                  <TableCell sx={{ width: '14%' }}>SKU</TableCell>
-                  <TableCell sx={{ width: '15%' }}>Serial number</TableCell>
-                  <TableCell sx={{ width: '15%' }}>Deleted</TableCell>
-                  <TableCell sx={{ width: '12%' }}>Passport</TableCell>
-                  <TableCell align="right">Actions</TableCell>
+                  <TableCell sx={{ width: '8%' }}>
+                    {t.catalogue.image}
+                  </TableCell>
+                  <TableCell sx={{ width: '24%' }}>
+                    {t.catalogue.productName}
+                  </TableCell>
+                  <TableCell sx={{ width: '14%' }}>{words.sku}</TableCell>
+                  <TableCell sx={{ width: '15%' }}>
+                    {t.common.serialNumber}
+                  </TableCell>
+                  <TableCell sx={{ width: '15%' }}>
+                    {words.deletedColumn}
+                  </TableCell>
+                  <TableCell sx={{ width: '12%' }}>
+                    {t.common.passport}
+                  </TableCell>
+                  <TableCell align="right">{t.catalogue.actions}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -187,7 +196,9 @@ export function DeletedProductsView() {
                         {product.serialNumber}
                       </Typography>
                     </TableCell>
-                    <TableCell>{deletedOn(product)}</TableCell>
+                    <TableCell>
+                      <DeletedOn product={product} />
+                    </TableCell>
                     <TableCell>
                       <PassportState product={product} />
                     </TableCell>
@@ -238,7 +249,9 @@ export function DeletedProductsView() {
                     }}
                   >
                     <PassportState product={product} />
-                    <span>{deletedOn(product)}</span>
+                    <span>
+                      <DeletedOn product={product} />
+                    </span>
                   </Box>
                 </Stack>
                 <RestoreButton product={product} onRestore={askRestore} />
@@ -271,19 +284,22 @@ export function DeletedProductsView() {
 }
 
 /** "Deleted 12 Dec 2026". */
-function deletedOn(product: ProductSummary): string {
+function DeletedOn({ product }: { product: ProductSummary }) {
+  const t = useMessages();
+  const fmt = useFormats();
   return product.deletedAt
-    ? `Deleted ${formatShortDate(new Date(product.deletedAt))}`
+    ? t.catalogue.deleted.deletedOn(fmt.shortDate(new Date(product.deletedAt)))
     : '';
 }
 
 /** "Withdrawn" while deleted; a draft never had a passport to withdraw. */
 function PassportState({ product }: { product: ProductSummary }) {
+  const t = useMessages();
   return product.passport ? (
-    <StatusPill tone="withdrawn">Withdrawn</StatusPill>
+    <StatusPill tone="withdrawn">{t.common.status.withdrawn}</StatusPill>
   ) : (
     <Typography component="span" sx={{ fontSize: 13, color: 'dpp.textBody' }}>
-      No passport · never published
+      {t.catalogue.deleted.noPassport}
     </Typography>
   );
 }
@@ -295,26 +311,28 @@ function RestoreButton({
   product: ProductSummary;
   onRestore: (product: ProductSummary) => void;
 }) {
+  const t = useMessages();
   return (
     <Button
       variant="outlined"
       color="inherit"
       size="small"
       startIcon={<RestoreOutlined />}
-      aria-label={`Restore ${product.name}`}
+      aria-label={t.catalogue.deleted.restoreOf(product.name)}
       onClick={() => onRestore(product)}
     >
-      Restore
+      {t.common.restore}
     </Button>
   );
 }
 
 function DeletedSkeleton() {
+  const t = useMessages();
   return (
     <Card
       role="status"
       aria-busy="true"
-      aria-label="Loading deleted products"
+      aria-label={t.catalogue.deleted.loading}
       sx={{ p: 4 }}
     >
       <Stack sx={{ gap: 4 }}>
@@ -337,11 +355,12 @@ function DeletedSkeleton() {
 
 /** The page before the URL is known. */
 export function DeletedProductsSkeleton() {
+  const t = useMessages();
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Products"
-        subtitle="Deleted products · administrators only"
+        title={t.common.products}
+        subtitle={t.catalogue.deleted.subtitle}
       />
       <DeletedSkeleton />
     </Stack>
