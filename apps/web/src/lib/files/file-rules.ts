@@ -1,8 +1,12 @@
+import { formatsFor } from '@/i18n/format';
+import type { Locale } from '@/i18n/locale';
+import { messagesFor } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/error';
-import { formatFileSize } from '@/lib/format/number';
 
 /** What an upload area takes: the API's own limits (apps/api files/uploads.ts). */
 export interface FileRule {
+  /** Which words describe it: `files.image` or `files.pdf` in the word file. */
+  kind: 'image' | 'pdf';
   /** The MIME types the API accepts. */
   types: readonly string[];
   /** The same, by extension, for files the browser gives no type. */
@@ -10,7 +14,7 @@ export interface FileRule {
   maxBytes: number;
   /** For the file picker's `accept`. */
   accept: string;
-  /** "JPEG, PNG or WebP up to 5 MB". */
+  /** "JPEG, PNG or WebP up to 5 MB" (English; DropZone shows the language's). */
   hint: string;
   /** "only JPEG, PNG or WebP images are accepted". */
   wrongType: string;
@@ -20,24 +24,29 @@ export interface FileRule {
 
 const MB = 1024 * 1024;
 
+/** The rules' English, kept on the rules for the callers that read it. */
+const ENGLISH = messagesFor('en').shell.files;
+
 export const IMAGE_RULE: FileRule = {
+  kind: 'image',
   types: ['image/jpeg', 'image/png', 'image/webp'],
   extensions: /\.(jpe?g|png|webp)$/i,
   maxBytes: 5 * MB,
   accept: 'image/jpeg,image/png,image/webp',
-  hint: 'JPEG, PNG or WebP up to 5 MB',
-  wrongType: 'only JPEG, PNG or WebP images are accepted',
-  tooLarge: 'images can be up to 5 MB',
+  hint: ENGLISH.image.hint,
+  wrongType: ENGLISH.image.wrongType,
+  tooLarge: ENGLISH.image.tooLarge,
 };
 
 export const PDF_RULE: FileRule = {
+  kind: 'pdf',
   types: ['application/pdf'],
   extensions: /\.pdf$/i,
   maxBytes: 20 * MB,
   accept: 'application/pdf,.pdf',
-  hint: 'PDF up to 20 MB',
-  wrongType: 'only PDF files are accepted',
-  tooLarge: 'PDFs can be up to 20 MB',
+  hint: ENGLISH.pdf.hint,
+  wrongType: ENGLISH.pdf.wrongType,
+  tooLarge: ENGLISH.pdf.tooLarge,
 };
 
 const isSvg = (file: File) =>
@@ -46,32 +55,55 @@ const isSvg = (file: File) =>
 /**
  * Why a chosen or dropped file can't be uploaded, in the design's words, or
  * null. The API checks the bytes again; this only saves a pointless upload.
+ * In English unless `locale` says otherwise.
  */
-export function fileError(file: File, rule: FileRule): string | null {
+export function fileError(
+  file: File,
+  rule: FileRule,
+  locale: Locale = 'en',
+): string | null {
+  const words = messagesFor(locale).shell.files;
   if (rule === IMAGE_RULE && isSvg(file)) {
-    return `${file.name}: SVG isn’t accepted.`;
+    return words.svgRefused(file.name);
   }
   const typed =
     rule.types.includes(file.type) ||
     (file.type === '' && rule.extensions.test(file.name));
-  if (!typed) return `${file.name}: ${rule.wrongType}.`;
+  if (!typed) return words.typeRefused(file.name, words[rule.kind].wrongType);
   if (file.size > rule.maxBytes) {
-    return `${file.name} is ${formatFileSize(file.size)}; ${rule.tooLarge}.`;
+    return words.sizeRefused(
+      file.name,
+      formatsFor(locale).fileSize(file.size),
+      words[rule.kind].tooLarge,
+    );
   }
   return null;
 }
 
 /**
  * Why the API refused a file: a 415 is a file that only looks like the right
- * type (its bytes say otherwise), a 413 one that is too large.
+ * type (its bytes say otherwise), a 413 one that is too large. In English
+ * unless `locale` says otherwise; the API's own reason stays as it wrote it.
  */
-export function refusalOf(file: File, rule: FileRule, error: unknown): string {
+export function refusalOf(
+  file: File,
+  rule: FileRule,
+  error: unknown,
+  locale: Locale = 'en',
+): string {
+  const words = messagesFor(locale).shell.files;
   if (!(error instanceof ApiError)) {
-    return `${file.name}: it couldn’t be uploaded.`;
+    return words.notUploaded(file.name);
   }
-  if (error.status === 415) return `${file.name}: ${rule.wrongType}.`;
+  if (error.status === 415) {
+    return words.typeRefused(file.name, words[rule.kind].wrongType);
+  }
   if (error.status === 413) {
-    return `${file.name} is ${formatFileSize(file.size)}; ${rule.tooLarge}.`;
+    return words.sizeRefused(
+      file.name,
+      formatsFor(locale).fileSize(file.size),
+      words[rule.kind].tooLarge,
+    );
   }
   return `${file.name}: ${error.fieldError('file') ?? error.message}`;
 }

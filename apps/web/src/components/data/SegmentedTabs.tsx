@@ -3,7 +3,7 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import { type KeyboardEvent, useRef } from 'react';
-import { formatNumber } from '@/lib/format/number';
+import { useFormats } from '@/i18n/I18nProvider';
 
 export interface SegmentedTab<T extends string> {
   value: T;
@@ -34,6 +34,7 @@ export function SegmentedTabs<T extends string>({
   onChange,
   controls,
 }: SegmentedTabsProps<T>) {
+  const fmt = useFormats();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
@@ -100,7 +101,7 @@ export function SegmentedTabs<T extends string>({
             }}
           >
             {tab.label}
-            {tab.count !== undefined && ` ${formatNumber(tab.count)}`}
+            {tab.count !== undefined && ` ${fmt.number(tab.count)}`}
           </ButtonBase>
         );
       })}

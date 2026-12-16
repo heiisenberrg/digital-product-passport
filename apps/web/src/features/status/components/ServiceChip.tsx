@@ -1,18 +1,15 @@
-import Box from '@mui/material/Box';
-import type { ServiceState } from '../health-probe';
+'use client';
 
-const LABELS: Record<ServiceState, string> = {
-  up: 'Up',
-  down: 'Down',
-  off: 'Off',
-  'not-checked': 'Not checked',
-};
+import Box from '@mui/material/Box';
+import { useMessages } from '@/i18n/I18nProvider';
+import type { ServiceState } from '../health-probe';
 
 /**
  * "Up" is neutral grey, not green: the design keeps colour for things that need
  * attention ("Down" in red).
  */
 export function ServiceChip({ state }: { state: ServiceState }) {
+  const t = useMessages();
   return (
     <Box
       component="span"
@@ -50,7 +47,7 @@ export function ServiceChip({ state }: { state: ServiceState }) {
           sx={{ width: 6, height: 6, borderRadius: 3, bgcolor: 'currentColor' }}
         />
       )}
-      {LABELS[state]}
+      {t.shell.status.states[state]}
     </Box>
   );
 }

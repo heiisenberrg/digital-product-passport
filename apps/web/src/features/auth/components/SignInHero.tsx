@@ -1,7 +1,10 @@
+'use client';
+
 import CheckOutlined from '@mui/icons-material/CheckOutlined';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { LogoMark } from '@/components/brand/LogoMark';
+import { useMessages } from '@/i18n/I18nProvider';
 import { sidebar } from '@/theme/tokens';
 
 /**
@@ -16,13 +19,15 @@ const HIDDEN_WHEN_STACKED = { [STACKED]: { display: 'none' } } as const;
  * The left half of the sign-in page: what DPP Studio is, with a passport card.
  * Always dark in both themes, like the sidebar, so its colours are fixed rather
  * than tokens (the design's token-based text turned unreadable in dark mode).
- * Decorative: nothing in it can be clicked.
+ * Decorative: nothing in it can be clicked. A client component so its words
+ * follow the language switch.
  */
 export function SignInHero() {
+  const words = useMessages().shell.hero;
   return (
     <Box
       component="section"
-      aria-label="About DPP Studio"
+      aria-label={words.label}
       sx={{
         flex: '1 1 480px',
         display: 'flex',
@@ -63,7 +68,7 @@ export function SignInHero() {
               [STACKED]: { fontSize: 24, lineHeight: '32px' },
             }}
           >
-            Every product,{' '}
+            {words.headline.before}{' '}
             <Box
               component="span"
               sx={{
@@ -73,16 +78,14 @@ export function SignInHero() {
                 borderRadius: '8px',
               }}
             >
-              one
+              {words.headline.highlight}
             </Box>{' '}
-            scannable source of truth.
+            {words.headline.after}
           </Typography>
           <Typography
             sx={{ fontSize: 16, lineHeight: '26px', ...HIDDEN_WHEN_STACKED }}
           >
-            Create, publish and track Digital Product Passports — materials,
-            sustainability, certifications and documents behind a single QR
-            code.
+            {words.text}
           </Typography>
         </Box>
       </Box>
@@ -90,7 +93,7 @@ export function SignInHero() {
       <Typography
         sx={{ fontSize: 13, color: sidebar.muted, ...HIDDEN_WHEN_STACKED }}
       >
-        Digital product passports for your whole catalogue.
+        {words.footer}
       </Typography>
     </Box>
   );
@@ -98,6 +101,7 @@ export function SignInHero() {
 
 /** Two stacked cards: a product's passport, verified, with its QR code. */
 function PassportIllustration() {
+  const words = useMessages().shell.hero;
   return (
     <Box
       aria-hidden="true"
@@ -156,7 +160,7 @@ function PassportIllustration() {
             }}
           >
             <CheckOutlined sx={{ fontSize: 12 }} />
-            Verified Product
+            {words.verified}
           </Box>
           <Typography sx={{ fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>
             Arctic Trail Shell Jacket
@@ -183,7 +187,7 @@ function PassportIllustration() {
               />
             </Box>
             <Typography sx={{ fontSize: 11, color: '#555555' }}>
-              76% recycled material
+              {words.recycled}
             </Typography>
           </Box>
         </Box>

@@ -13,6 +13,7 @@ import {
   type Ref,
   useRef,
 } from 'react';
+import { useMessages } from '@/i18n/I18nProvider';
 
 interface SearchFieldProps {
   /** Its name for screen readers: "Search products". */
@@ -38,6 +39,7 @@ export function SearchField({
   inputRef,
   sx,
 }: SearchFieldProps) {
+  const t = useMessages();
   const own = useRef<HTMLInputElement>(null);
   const ref = useForkRef(own, inputRef);
   return (
@@ -68,7 +70,7 @@ export function SearchField({
           endAdornment: value ? (
             <InputAdornment position="end">
               <IconButton
-                aria-label="Clear search"
+                aria-label={t.shell.clearSearch}
                 edge="end"
                 onClick={() => {
                   onChange('');

@@ -1,3 +1,5 @@
+'use client';
+
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
@@ -8,7 +10,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { useId } from 'react';
-import type { ProbeResult, ServiceCheck } from '../health-probe';
+import { useMessages } from '@/i18n/I18nProvider';
+import { MESSAGES, type ProbeResult, type ServiceCheck } from '../health-probe';
 import { ServiceChip } from './ServiceChip';
 
 interface CheckCardProps {
@@ -20,8 +23,23 @@ interface CheckCardProps {
 
 const PENDING: ServiceCheck = { state: 'not-checked', ms: null };
 
+type Reason = keyof typeof MESSAGES;
+
+/**
+ * The probe's English sentence in the page's language: found among its
+ * sentences (MESSAGES), then said with the same key in `reasons`.
+ */
+function sayReason(message: string, reasons: Record<Reason, string>): string {
+  const reason = (Object.keys(MESSAGES) as Reason[]).find(
+    (key) => MESSAGES[key] === message,
+  );
+  return reason ? reasons[reason] : message;
+}
+
 /** One check (from the server, or from the browser) as a table, a row per service. */
 export function CheckCard({ title, description, result }: CheckCardProps) {
+  const t = useMessages();
+  const words = t.shell.status;
   const headingId = useId();
   const rows: [string, ServiceCheck][] = [
     ['API', result?.api ?? PENDING],
@@ -63,13 +81,13 @@ export function CheckCard({ title, description, result }: CheckCardProps) {
         <TableHead>
           <TableRow>
             <TableCell scope="col" sx={{ width: '50%' }}>
-              Service
+              {words.service}
             </TableCell>
             <TableCell scope="col" sx={{ width: '25%' }}>
-              Status
+              {words.state}
             </TableCell>
             <TableCell scope="col" align="right" sx={{ width: '25%' }}>
-              Response time
+              {words.responseTime}
             </TableCell>
           </TableRow>
         </TableHead>
@@ -112,7 +130,7 @@ export function CheckCard({ title, description, result }: CheckCardProps) {
         >
           <ErrorOutlineOutlined sx={{ fontSize: 16, mt: '2px' }} aria-hidden />
           <Typography variant="body1" component="p">
-            {result.message}
+            {sayReason(result.message, words.reasons)}
           </Typography>
         </Box>
       )}

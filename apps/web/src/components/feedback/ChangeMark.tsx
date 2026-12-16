@@ -1,5 +1,8 @@
+'use client';
+
 import Box from '@mui/material/Box';
 import type { ReactNode } from 'react';
+import { useMessages } from '@/i18n/I18nProvider';
 
 /** The marks' rounded highlight. */
 export const MARK_SHAPE = { borderRadius: '3px', px: 0.5 } as const;
@@ -32,6 +35,7 @@ export function ChangeMark({
   change: 'added' | 'removed';
   children: ReactNode;
 }) {
+  const t = useMessages();
   return (
     <Box
       component={change === 'added' ? 'ins' : 'del'}
@@ -40,7 +44,8 @@ export function ChangeMark({
         ...MARK_SHAPE,
         textDecoration: change === 'added' ? 'none' : 'line-through',
         '&::before': {
-          content: change === 'added' ? '"added: "' : '"removed: "',
+          // A CSS string: the words in double quotes.
+          content: `"${t.shell.changes[change]}"`,
           ...SPOKEN,
         },
       }}

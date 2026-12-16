@@ -5,11 +5,12 @@ import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import { useColorScheme } from '@mui/material/styles';
+import { useMessages } from '@/i18n/I18nProvider';
 import { sidebar } from '@/theme/tokens';
 
 const OPTIONS = [
-  { mode: 'light', label: 'Light', Icon: LightModeOutlined },
-  { mode: 'dark', label: 'Dark', Icon: DarkModeOutlined },
+  { mode: 'light', Icon: LightModeOutlined },
+  { mode: 'dark', Icon: DarkModeOutlined },
 ] as const;
 
 /**
@@ -18,13 +19,14 @@ const OPTIONS = [
  * Nothing is pressed until the page has loaded, when the theme becomes known.
  */
 export function ThemeToggle() {
+  const t = useMessages();
   const { mode, systemMode, setMode } = useColorScheme();
   const current = mode === 'system' ? systemMode : mode;
 
   return (
     <Box
       role="group"
-      aria-label="Theme"
+      aria-label={t.shell.theme.label}
       sx={{
         display: 'flex',
         gap: 1,
@@ -33,7 +35,7 @@ export function ThemeToggle() {
         bgcolor: sidebar.panel,
       }}
     >
-      {OPTIONS.map(({ mode: option, label, Icon }) => {
+      {OPTIONS.map(({ mode: option, Icon }) => {
         const on = current === option;
         return (
           <ButtonBase
@@ -54,7 +56,7 @@ export function ThemeToggle() {
             }}
           >
             <Icon sx={{ fontSize: 16 }} />
-            {label}
+            {t.shell.theme[option]}
           </ButtonBase>
         );
       })}

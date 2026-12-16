@@ -16,6 +16,8 @@ import Typography from '@mui/material/Typography';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useState } from 'react';
 import { describedBy, FormField } from '@/components/form/FormField';
+import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
+import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { useSignIn } from '../session';
 import { STACKED } from './SignInHero';
@@ -40,6 +42,8 @@ function failureOf(error: unknown): Failure {
 
 /** The right half of the sign-in page. On success, opens the Dashboard. */
 export function SignInForm() {
+  const t = useMessages();
+  const words = t.shell.signIn;
   const router = useRouter();
   const signIn = useSignIn();
   const { reset } = signIn;
@@ -51,13 +55,16 @@ export function SignInForm() {
   const apiError = signIn.error instanceof ApiError ? signIn.error : null;
   const emailError = apiError?.fieldError('email');
   const passwordError = apiError?.fieldError('password');
+  // How long the API asked to wait (Retry-After), if it said.
+  const wait = apiError?.retryAfter;
 
-  // "Try again in a minute": the button comes back after one.
+  // The button comes back when the API allows another try: after the wait it
+  // asked for, or a minute ("Try again in a minute").
   useEffect(() => {
     if (failure !== 'too-many-attempts') return;
-    const timer = setTimeout(reset, 60_000);
+    const timer = setTimeout(reset, (wait ?? 60) * 1000);
     return () => clearTimeout(timer);
-  }, [failure, reset]);
+  }, [failure, reset, wait]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -84,8 +91,13 @@ export function SignInForm() {
         px: 6,
         py: 12,
         [STACKED]: { alignItems: 'flex-start', py: 8 },
+        // For the language switch in the top corner.
+        position: 'relative',
       }}
     >
+      <Box sx={{ position: 'absolute', top: 24, right: 24 }}>
+        <LanguageSwitch variant="surface" />
+      </Box>
       <Box
         component="form"
         noValidate
@@ -99,11 +111,11 @@ export function SignInForm() {
         }}
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <Typography variant="h1">Sign in</Typography>
+          <Typography variant="h1">{t.common.signIn}</Typography>
           <Typography
             sx={{ fontSize: 15, lineHeight: '22px', color: 'text.secondary' }}
           >
-            Use your work email to access the back office.
+            {words.intro}
           </Typography>
         </Box>
 
@@ -112,7 +124,7 @@ export function SignInForm() {
             severity="error"
             icon={<ErrorOutlineOutlined fontSize="inherit" />}
           >
-            Email or password is incorrect.
+            {words.wrongCredentials}
           </Alert>
         )}
         {failure === 'too-many-attempts' && (
@@ -120,7 +132,7 @@ export function SignInForm() {
             severity="warning"
             icon={<AccessTimeOutlined fontSize="inherit" />}
           >
-            Too many sign-in attempts. Try again in a minute.
+            {words.tooManyAttempts(wait)}
           </Alert>
         )}
         {failure === 'failed' && (
@@ -128,7 +140,7 @@ export function SignInForm() {
             severity="error"
             icon={<ErrorOutlineOutlined fontSize="inherit" />}
           >
-            Couldn’t sign in: the server didn’t answer. Try again in a moment.
+            {words.failed}
           </Alert>
         )}
         {signIn.isIdle && (
@@ -138,7 +150,7 @@ export function SignInForm() {
           </Suspense>
         )}
 
-        <FormField id="email" label="Email" error={emailError} gap={2}>
+        <FormField id="email" label={words.email} error={emailError} gap={2}>
           <OutlinedInput
             id="email"
             type="email"
@@ -152,7 +164,12 @@ export function SignInForm() {
           />
         </FormField>
 
-        <FormField id="password" label="Password" error={passwordError} gap={2}>
+        <FormField
+          id="password"
+          label={words.password}
+          error={passwordError}
+          gap={2}
+        >
           <OutlinedInput
             id="password"
             type={showPassword ? 'text' : 'password'}
@@ -168,7 +185,9 @@ export function SignInForm() {
             endAdornment={
               <InputAdornment position="end">
                 <IconButton
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={
+                    showPassword ? words.hidePassword : words.showPassword
+                  }
                   onClick={() => setShowPassword((shown) => !shown)}
                   size="large"
                   sx={{ color: 'text.secondary' }}
@@ -192,7 +211,7 @@ export function SignInForm() {
             color: 'text.secondary',
           }}
         >
-          Forgot your password? Ask an administrator to reset it.
+          {words.forgot}
         </Typography>
 
         <Button
@@ -202,7 +221,7 @@ export function SignInForm() {
           disabled={failure === 'too-many-attempts'}
           sx={{ minHeight: 48, fontSize: 15, fontWeight: 600 }}
         >
-          Sign in
+          {t.common.signIn}
         </Button>
 
         <Box
@@ -224,9 +243,13 @@ export function SignInForm() {
             sx={{ fontSize: 20, mt: '1px', color: 'text.primary' }}
           />
           <span>
-            Access is role-based. <RoleWord>Administrators</RoleWord> manage
-            users and settings; <RoleWord>Editors</RoleWord> create and publish
-            product passports.
+            {words.rolesNote.map((part, index) =>
+              typeof part === 'string' ? (
+                part
+              ) : (
+                <RoleWord key={index}>{part.role}</RoleWord>
+              ),
+            )}
           </span>
         </Box>
       </Box>
@@ -244,6 +267,7 @@ function RoleWord({ children }: { children: string }) {
 
 /** "Your session ended": shown when the app sent the user here because their session ran out. */
 function SessionEndedNotice() {
+  const t = useMessages();
   const reason = useSearchParams().get('reason');
   if (reason !== 'session-ended') return null;
   return (
@@ -252,7 +276,7 @@ function SessionEndedNotice() {
       role="status"
       icon={<LockOutlined fontSize="inherit" />}
     >
-      Your session ended. Sign in again.
+      {t.shell.signIn.sessionEnded}
     </Alert>
   );
 }

@@ -9,8 +9,10 @@ import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { type ReactNode, useCallback, useState } from 'react';
 import { initials, useCurrentUser } from '@/features/auth/session';
+import { useMessages } from '@/i18n/I18nProvider';
 import { sidebar } from '@/theme/tokens';
 import { Sidebar } from './Sidebar';
+import { TabTitle } from './TabTitle';
 
 const MENU_ID = 'app-menu';
 
@@ -27,6 +29,7 @@ const ON_DARK = {
  * same sidebar in a drawer.
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  const t = useMessages();
   const [menuOpen, setMenuOpen] = useState(false);
   const openMenu = useCallback(() => setMenuOpen(true), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -39,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         bgcolor: 'background.default',
       }}
     >
+      <TabTitle />
       <Box
         sx={{
           display: { xs: 'none', md: 'flex' },
@@ -78,7 +82,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             id: MENU_ID,
             role: 'dialog',
             'aria-modal': true,
-            'aria-label': 'Menu',
+            'aria-label': t.shell.frame.menu,
             sx: { width: 288, bgcolor: sidebar.bg, border: 0 },
           },
         }}
@@ -95,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <IconButton
             size="large"
-            aria-label="Close menu"
+            aria-label={t.shell.frame.closeMenu}
             onClick={closeMenu}
             sx={ON_DARK}
           >
@@ -119,6 +123,7 @@ function MobileAppBar({
   menuOpen: boolean;
   onOpenMenu: () => void;
 }) {
+  const t = useMessages();
   const { data: user } = useCurrentUser();
   const menuButton = {
     onClick: onOpenMenu,
@@ -145,7 +150,7 @@ function MobileAppBar({
     >
       <IconButton
         size="large"
-        aria-label="Open menu"
+        aria-label={t.shell.frame.openMenu}
         {...menuButton}
         sx={{ ...ON_DARK, '& .MuiSvgIcon-root': { fontSize: 22 } }}
       >
@@ -164,7 +169,7 @@ function MobileAppBar({
       </Typography>
       <IconButton
         size="large"
-        aria-label="Account"
+        aria-label={t.shell.frame.account}
         {...menuButton}
         sx={ON_DARK}
       >

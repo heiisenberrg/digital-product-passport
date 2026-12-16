@@ -7,21 +7,14 @@ import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useTransition } from 'react';
+import { useMessages } from '@/i18n/I18nProvider';
 import {
   type OverallState,
   overallState,
   type ProbeResult,
   probeHealth,
-  STATUS_TITLE,
 } from '../health-probe';
 import { CheckCard } from './CheckCard';
-
-const BANNER_TEXT: Record<OverallState, string> = {
-  up: 'All systems up',
-  'cache-down': 'Cache down · pages come from the database',
-  'db-down': 'Database down',
-  'api-down': 'API unreachable',
-};
 
 const ERROR_TONE = {
   bgcolor: 'dpp.errorTint',
@@ -45,7 +38,7 @@ const BANNER_TONE: Record<OverallState, object> = {
   'api-down': ERROR_TONE,
 };
 
-/** 24-hour "10:41:07" in the viewer's own time zone. */
+/** 24-hour "10:41:07" in the viewer's own time zone, written the same in Italian. */
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-GB', { hour12: false });
 }
@@ -56,6 +49,8 @@ function formatTime(iso: string): string {
  * Refresh re-runs both: the server one by re-rendering the page.
  */
 export function StatusBoard({ server }: { server: ProbeResult }) {
+  const t = useMessages();
+  const words = t.shell.status;
   const router = useRouter();
   const [rerendering, startRerender] = useTransition();
   // probeHealth never throws (a failure is a result), so no retries; gcTime 0 so
@@ -74,7 +69,8 @@ export function StatusBoard({ server }: { server: ProbeResult }) {
   // The server-rendered title (generateMetadata) reflects the server check only.
   // Re-apply after every browser check, which also lands after any router.refresh()
   // has put the metadata title back, so a browser-only failure still shows.
-  const title = STATUS_TITLE[state];
+  // In the page's language: the metadata's title is English.
+  const title = words.tabTitle[state];
   useEffect(() => {
     document.title = `${title} · DPP Studio`;
   }, [title, browser]);
@@ -109,9 +105,9 @@ export function StatusBoard({ server }: { server: ProbeResult }) {
         }}
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Typography variant="h1">System status</Typography>
+          <Typography variant="h1">{words.title}</Typography>
           <Typography color="text.secondary">
-            Checked at{' '}
+            {words.checkedAt}{' '}
             <Typography
               component="span"
               variant="mono"
@@ -129,7 +125,7 @@ export function StatusBoard({ server }: { server: ProbeResult }) {
           loading={busy}
           loadingPosition="start"
         >
-          Refresh
+          {words.refresh}
         </Button>
       </Box>
 
@@ -158,18 +154,18 @@ export function StatusBoard({ server }: { server: ProbeResult }) {
           }}
         />
         <Box component="strong" sx={{ fontWeight: 600 }}>
-          {BANNER_TEXT[state]}
+          {words.banner[state]}
         </Box>
       </Box>
 
       <CheckCard
-        title="From the server"
-        description="The web server calls the API directly."
+        title={words.fromServer}
+        description={words.fromServerText}
         result={server}
       />
       <CheckCard
-        title="From your browser"
-        description="Your browser calls the API through the web app’s /api address."
+        title={words.fromBrowser}
+        description={words.fromBrowserText}
         result={browser}
       />
     </Box>

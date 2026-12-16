@@ -8,6 +8,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { type FormEvent, type ReactNode, useRef } from 'react';
+import { useMessages } from '@/i18n/I18nProvider';
 
 interface AppDialogProps {
   open: boolean;
@@ -53,6 +54,7 @@ export function AppDialog({
   actions,
   children,
 }: AppDialogProps) {
+  const t = useMessages();
   const rootRef = useRef<HTMLDivElement>(null);
   const close = () => {
     if (!busy) onClose();
@@ -106,7 +108,7 @@ export function AppDialog({
         </Box>
         <IconButton
           size="large"
-          aria-label="Close"
+          aria-label={t.common.close}
           onClick={close}
           disabled={busy}
         >

@@ -9,15 +9,19 @@ import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import type { SvgIconProps } from '@mui/material/SvgIcon';
 import type { ComponentType } from 'react';
 import type { UserRole } from '@/features/auth/session';
+import type { Messages } from '@/i18n/messages';
+
+/** A name in the word file's `shell.nav`: the Sidebar shows it in the page's language. */
+export type NavLabel = keyof Messages['shell']['nav'];
 
 export interface NavItem {
-  label: string;
+  labelKey: NavLabel;
   href: string;
   icon: ComponentType<SvgIconProps>;
 }
 
 export interface NavGroup {
-  label: string;
+  labelKey: NavLabel;
   /** Hidden, label and all, from editors. */
   adminOnly?: boolean;
   items: NavItem[];
@@ -30,30 +34,36 @@ export interface NavGroup {
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Workspace',
+    labelKey: 'workspace',
     items: [
-      { label: 'Dashboard', href: '/dashboard', icon: DashboardOutlined },
-      { label: 'Products', href: '/products', icon: Inventory2Outlined },
+      { labelKey: 'dashboard', href: '/dashboard', icon: DashboardOutlined },
+      { labelKey: 'products', href: '/products', icon: Inventory2Outlined },
       {
-        label: 'Product Passports',
+        labelKey: 'passports',
         href: '/passports',
         icon: ContactPageOutlined,
       },
-      { label: 'Analytics', href: '/analytics', icon: BarChartOutlined },
+      { labelKey: 'analytics', href: '/analytics', icon: BarChartOutlined },
     ],
   },
   {
-    label: 'Administration',
+    labelKey: 'administration',
     adminOnly: true,
     items: [
-      { label: 'Users', href: '/users', icon: PeopleOutlined },
-      { label: 'Categories', href: '/categories', icon: LocalOfferOutlined },
-      { label: 'Organization', href: '/organization', icon: BusinessOutlined },
+      { labelKey: 'users', href: '/users', icon: PeopleOutlined },
+      { labelKey: 'categories', href: '/categories', icon: LocalOfferOutlined },
+      {
+        labelKey: 'organization',
+        href: '/organization',
+        icon: BusinessOutlined,
+      },
     ],
   },
   {
-    label: 'Account',
-    items: [{ label: 'Settings', href: '/settings', icon: SettingsOutlined }],
+    labelKey: 'account',
+    items: [
+      { labelKey: 'settings', href: '/settings', icon: SettingsOutlined },
+    ],
   },
 ];
 

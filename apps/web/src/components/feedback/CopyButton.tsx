@@ -6,6 +6,7 @@ import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import { useEffect, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
+import { useMessages } from '@/i18n/I18nProvider';
 
 interface CopyButtonProps {
   value: string;
@@ -20,6 +21,7 @@ interface CopyButtonProps {
  * "Copied" to screen readers.
  */
 export function CopyButton({ value, label, size = 36 }: CopyButtonProps) {
+  const t = useMessages();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export function CopyButton({ value, label, size = 36 }: CopyButtonProps) {
   return (
     <>
       <IconButton
-        aria-label={copied ? 'Copied' : label}
+        aria-label={copied ? t.common.copied : label}
         onClick={copy}
         sx={{
           width: size,
@@ -53,7 +55,7 @@ export function CopyButton({ value, label, size = 36 }: CopyButtonProps) {
         {copied ? <CheckOutlined /> : <ContentCopyOutlined />}
       </IconButton>
       <Box component="span" role="status" sx={visuallyHidden}>
-        {copied ? 'Copied' : ''}
+        {copied ? t.common.copied : ''}
       </Box>
     </>
   );

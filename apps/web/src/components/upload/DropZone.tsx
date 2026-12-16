@@ -9,8 +9,8 @@ import type { SxProps, Theme } from '@mui/material/styles';
 import { useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import type { FileRule } from '@/lib/files/file-rules';
-import { formatFileSize } from '@/lib/format/number';
 import type { UploadRow } from './useUploadQueue';
 
 export interface DropZoneProps {
@@ -22,7 +22,7 @@ export interface DropZoneProps {
   choose: string;
   /** What the file is for, completing the links' names: "for the cover image". */
   purpose: string;
-  /** Under the prompt; the rule's own hint by default. */
+  /** Under the prompt; the rule's own hint, in the page's language, by default. */
   hint?: string;
   /** Files chosen or dropped, in their order; checking them is the caller's. */
   onFiles: (files: File[]) => void;
@@ -61,7 +61,7 @@ export function DropZone({
   prompt,
   choose,
   purpose,
-  hint = rule.hint,
+  hint,
   onFiles,
   uploads = [],
   onCancel,
@@ -70,6 +70,8 @@ export function DropZone({
   chooseId,
   describedBy,
 }: DropZoneProps) {
+  const t = useMessages();
+  const words = t.shell.upload;
   const uploading = uploads.length > 0;
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     multiple,
@@ -157,7 +159,7 @@ export function DropZone({
       {isDragActive ? (
         <>
           <FileUploadOutlined aria-hidden sx={{ fontSize: 22 }} />
-          <span>Release to upload</span>
+          <span>{words.release}</span>
         </>
       ) : uploading ? (
         <>
@@ -165,7 +167,7 @@ export function DropZone({
             <UploadLine key={row.id} row={row} onCancel={onCancel} />
           ))}
           <Box aria-live="polite" sx={visuallyHidden}>
-            {current ? `Uploading ${current.name}` : ''}
+            {current ? words.uploading(current.name) : ''}
           </Box>
         </>
       ) : refused ? (
@@ -188,7 +190,7 @@ export function DropZone({
             ))}
           </Box>
           <Box sx={{ color: 'dpp.textBody', fontWeight: 500 }}>
-            {link(multiple ? 'Choose other files' : 'Choose another file')}
+            {link(multiple ? words.chooseOther : words.chooseAnother)}
           </Box>
         </>
       ) : (
@@ -201,7 +203,7 @@ export function DropZone({
             {prompt} {link(choose)}
           </span>
           <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
-            {hint}
+            {hint ?? t.shell.files[rule.kind].hint}
           </Box>
         </>
       )}
@@ -216,12 +218,15 @@ function UploadLine({
   row: UploadRow;
   onCancel?: (id: number) => void;
 }) {
+  const t = useMessages();
+  const fmt = useFormats();
+  const words = t.shell.upload;
   const percent = Math.round(row.progress * 100);
   const status =
     row.state === 'done'
-      ? 'Uploaded'
+      ? words.uploaded
       : row.state === 'waiting'
-        ? 'Waiting'
+        ? words.waiting
         : `${percent}%`;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -250,17 +255,17 @@ function UploadLine({
             variant="outlined"
             color="inherit"
             onClick={() => onCancel(row.id)}
-            aria-label={`Cancel uploading ${row.name}`}
+            aria-label={words.cancelUploading(row.name)}
             sx={{ height: 32, minHeight: 32, px: 2.5, fontSize: 12 }}
           >
-            Cancel
+            {t.common.cancel}
           </Button>
         )}
       </Box>
       <LinearProgress
         variant="determinate"
         value={row.state === 'done' ? 100 : percent}
-        aria-label={`Uploading ${row.name}`}
+        aria-label={words.uploading(row.name)}
         sx={{
           height: 6,
           borderRadius: 3,
@@ -269,7 +274,7 @@ function UploadLine({
         }}
       />
       <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
-        {formatFileSize(row.size)}
+        {fmt.fileSize(row.size)}
       </Box>
     </Box>
   );

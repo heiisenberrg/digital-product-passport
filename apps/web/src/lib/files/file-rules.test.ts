@@ -92,3 +92,37 @@ describe('refusalOf', () => {
     );
   });
 });
+
+describe('in Italian', () => {
+  it('says why a file is refused, its size in Italian numbers', () => {
+    expect(
+      fileError(file('IMG_2041.jpg', 'image/jpeg', 7.2 * MB), IMAGE_RULE, 'it'),
+    ).toBe(
+      'IMG_2041.jpg pesa 7,2 MB; le immagini possono pesare al massimo 5 MB.',
+    );
+    expect(
+      fileError(file('care-label.docx', 'application/msword'), PDF_RULE, 'it'),
+    ).toBe('care-label.docx: sono accettati solo file PDF.');
+    expect(
+      fileError(file('arctic-cover.svg', 'image/svg+xml'), IMAGE_RULE, 'it'),
+    ).toBe('arctic-cover.svg: i file SVG non sono accettati.');
+  });
+
+  it('says why the API refused one, keeping the API’s own reason', () => {
+    const pdf = file('manual.pdf', 'application/pdf', 2 * MB);
+    expect(refusalOf(pdf, PDF_RULE, apiError(413), 'it')).toBe(
+      'manual.pdf pesa 2 MB; i PDF possono pesare al massimo 20 MB.',
+    );
+    expect(
+      refusalOf(pdf, PDF_RULE, new TypeError('Failed to fetch'), 'it'),
+    ).toBe('manual.pdf: non è stato possibile caricarlo.');
+    expect(
+      refusalOf(
+        pdf,
+        PDF_RULE,
+        apiError(422, [{ path: 'file', message: 'The gallery is full.' }]),
+        'it',
+      ),
+    ).toBe('manual.pdf: The gallery is full.');
+  });
+});

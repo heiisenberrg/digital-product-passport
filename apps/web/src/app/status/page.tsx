@@ -1,10 +1,10 @@
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { StandaloneHeader } from '@/components/layout/StandaloneHeader';
 import { StatusBoard } from '@/features/status/components/StatusBoard';
+import { StatusSkeleton } from '@/features/status/components/StatusSkeleton';
 import { overallState, STATUS_TITLE } from '@/features/status/health-probe';
 import { probeFromServer } from '@/features/status/server-probe';
 
@@ -36,28 +36,4 @@ async function ServerCheckedStatus() {
   await connection();
   const server = await probeFromServer();
   return <StatusBoard server={server} />;
-}
-
-function StatusSkeleton() {
-  return (
-    <Box
-      role="status"
-      aria-busy="true"
-      aria-label="Checking the system"
-      sx={{
-        maxWidth: 760,
-        mx: 'auto',
-        px: 6,
-        pt: 10,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 5,
-      }}
-    >
-      <Skeleton variant="rounded" width={260} height={36} />
-      <Skeleton variant="rounded" height={52} />
-      <Skeleton variant="rounded" height={220} />
-      <Skeleton variant="rounded" height={220} />
-    </Box>
-  );
 }

@@ -13,10 +13,11 @@ import { LogoMark } from '@/components/brand/LogoMark';
 import { LivePassports } from '@/features/dashboard/components/LivePassports';
 import {
   initials,
-  ROLE_LABEL,
   useCurrentUser,
+  type UserRole,
   useSignOut,
 } from '@/features/auth/session';
+import { useMessages } from '@/i18n/I18nProvider';
 import { sidebar } from '@/theme/tokens';
 import { LanguageSwitch } from './LanguageSwitch';
 import { isActive, type NavGroup, visibleNavGroups } from './nav';
@@ -37,6 +38,7 @@ interface SidebarProps {
  * Administration group.
  */
 export function Sidebar({ onNavigate }: SidebarProps) {
+  const t = useMessages();
   const { data: user } = useCurrentUser();
   const groups = visibleNavGroups(user?.role);
 
@@ -103,7 +105,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         </Box>
       </Box>
 
-      <Box component="nav" aria-label="Main">
+      <Box component="nav" aria-label={t.shell.frame.mainNav}>
         {/* Where the path is known only per request (/products/{id}/edit), the
             links show at once and the current one is marked when it streams in. */}
         <Suspense
@@ -142,7 +144,7 @@ function NavGroups({
 }: NavGroupsProps & { pathname?: string }) {
   return groups.map((group, index) => (
     <NavSection
-      key={group.label}
+      key={group.labelKey}
       group={group}
       first={index === 0}
       pathname={pathname}
@@ -162,6 +164,7 @@ function NavSection({
   pathname?: string;
   onNavigate?: () => void;
 }) {
+  const t = useMessages();
   // The sidebar renders twice on small screens (page and drawer): ids must differ.
   const labelId = useId();
   return (
@@ -179,7 +182,7 @@ function NavSection({
           color: sidebar.muted,
         }}
       >
-        {group.label}
+        {t.shell.nav[group.labelKey]}
       </Box>
       <Box
         component="ul"
@@ -193,7 +196,7 @@ function NavSection({
           gap: 1,
         }}
       >
-        {group.items.map(({ label, href, icon: Icon }) => {
+        {group.items.map(({ labelKey, href, icon: Icon }) => {
           const active = pathname !== undefined && isActive(pathname, href);
           return (
             <li key={href}>
@@ -218,7 +221,7 @@ function NavSection({
                 }}
               >
                 <Icon sx={{ fontSize: 20 }} />
-                {label}
+                {t.shell.nav[labelKey]}
               </Box>
             </li>
           );
@@ -230,8 +233,13 @@ function NavSection({
 
 /** Who is signed in, and Sign out: straight to the sign-in page, no confirmation. */
 function UserRow() {
+  const t = useMessages();
   const { data: user } = useCurrentUser();
   const signOut = useSignOut();
+  const roleName: Record<UserRole, string> = {
+    ADMIN: t.common.administrator,
+    EDITOR: t.common.editor,
+  };
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, p: 2 }}>
@@ -265,7 +273,7 @@ function UserRow() {
           sx={{ fontSize: 12, lineHeight: 1.3, color: sidebar.muted }}
         >
           {user ? (
-            ROLE_LABEL[user.role]
+            roleName[user.role]
           ) : (
             <Skeleton width={64} sx={DARK_SKELETON} />
           )}
@@ -273,7 +281,7 @@ function UserRow() {
       </Box>
       <IconButton
         size="large"
-        aria-label="Sign out"
+        aria-label={t.common.signOut}
         onClick={() => signOut.mutate()}
         disabled={signOut.isPending}
         sx={{

@@ -16,12 +16,16 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useLocale, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/error';
 import { CopyButton } from './CopyButton';
+import { errorMessage } from './error-message';
 
 type ToastContent =
   | { kind: 'success'; message: string }
-  | { kind: 'error'; title: string; reference?: string }
+  // The cause is kept and worded when shown, so an open toast follows a
+  // language switch.
+  | { kind: 'error'; cause: unknown; title?: string; reference?: string }
   | { kind: 'retry'; message: string; onRetry: () => void };
 type Toast = ToastContent & { id: number };
 
@@ -31,7 +35,8 @@ interface ToastApi {
   /**
    * A failure: stays until dismissed and shows the API's request id as a
    * copyable reference. Without a title, a duplicate, a conflict or a missing
-   * record shows the API's own sentence; anything else says to try again.
+   * record shows the API's own sentence; anything else says to try again
+   * (errorMessage).
    */
   error(cause: unknown, title?: string): void;
   /**
@@ -42,22 +47,6 @@ interface ToastApi {
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
-
-/**
- * A duplicate, a conflict or a missing record comes with a sentence written
- * for people ("Archived categories can’t be renamed."), and trying again won't
- * change it. Anything else is worth another try.
- */
-function errorTitle(cause: unknown): string {
-  if (
-    cause instanceof ApiError &&
-    (cause.status === 404 || cause.status === 409) &&
-    cause.body.detail
-  ) {
-    return cause.body.detail;
-  }
-  return 'Couldn’t save your changes. Try again.';
-}
 
 const SUCCESS_MS = 4000;
 
@@ -77,9 +66,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
     return {
       success: (message) => push({ kind: 'success', message }),
-      error: (cause, title = errorTitle(cause)) =>
+      error: (cause, title) =>
         push({
           kind: 'error',
+          cause,
           title,
           reference:
             cause instanceof ApiError && cause.body.requestId
@@ -135,6 +125,7 @@ function SuccessToast({
   toast: Extract<Toast, { kind: 'success' }>;
   onDismiss: (id: number) => void;
 }) {
+  const t = useMessages();
   useEffect(() => {
     const timer = setTimeout(() => onDismiss(toast.id), SUCCESS_MS);
     return () => clearTimeout(timer);
@@ -160,7 +151,7 @@ function SuccessToast({
       <CheckOutlined sx={{ fontSize: 18 }} />
       <Box sx={{ flex: 1, minWidth: 0 }}>{toast.message}</Box>
       <IconButton
-        aria-label="Dismiss"
+        aria-label={t.shell.dismiss}
         onClick={() => onDismiss(toast.id)}
         sx={{
           ...DISMISS,
@@ -183,6 +174,7 @@ function RetryToast({
   toast: Extract<Toast, { kind: 'retry' }>;
   onDismiss: (id: number) => void;
 }) {
+  const t = useMessages();
   return (
     <Box
       role="alert"
@@ -230,10 +222,10 @@ function RetryToast({
           },
         }}
       >
-        Try again
+        {t.common.retry}
       </Box>
       <IconButton
-        aria-label="Dismiss"
+        aria-label={t.shell.dismiss}
         onClick={() => onDismiss(toast.id)}
         sx={{
           ...DISMISS,
@@ -255,6 +247,12 @@ function ErrorToast({
   toast: Extract<Toast, { kind: 'error' }>;
   onDismiss: (id: number) => void;
 }) {
+  const t = useMessages();
+  const locale = useLocale();
+  const { title, detail } =
+    toast.title === undefined
+      ? errorMessage(toast.cause, locale)
+      : { title: toast.title, detail: undefined };
   return (
     <Box
       role="alert"
@@ -284,7 +282,11 @@ function ErrorToast({
           gap: 1.5,
         }}
       >
-        <Box sx={{ fontWeight: 600 }}>{toast.title}</Box>
+        <Box sx={{ fontWeight: 600 }}>{title}</Box>
+        {detail && (
+          // The API's sentence, in English under an Italian heading.
+          <Box lang="en">{detail}</Box>
+        )}
         {toast.reference && (
           <Box
             sx={{
@@ -295,7 +297,7 @@ function ErrorToast({
               color: 'text.secondary',
             }}
           >
-            Reference
+            {t.shell.reference.label}
             <Typography
               variant="mono"
               sx={{ fontSize: 12, color: 'text.primary', userSelect: 'all' }}
@@ -304,14 +306,14 @@ function ErrorToast({
             </Typography>
             <CopyButton
               value={toast.reference}
-              label="Copy reference"
+              label={t.shell.reference.copy}
               size={28}
             />
           </Box>
         )}
       </Box>
       <IconButton
-        aria-label="Dismiss"
+        aria-label={t.shell.dismiss}
         onClick={() => onDismiss(toast.id)}
         sx={{ ...DISMISS, mt: '-6px', '& .MuiSvgIcon-root': { fontSize: 20 } }}
       >

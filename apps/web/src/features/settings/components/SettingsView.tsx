@@ -17,9 +17,11 @@ import { type FormEvent, useId, useState } from 'react';
 import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
+import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PASSWORD_MIN, passwordError } from '@/features/auth/passwords';
 import { useCurrentUser } from '@/features/auth/session';
+import { useLocale, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { useChangePassword } from '../api';
 
@@ -31,12 +33,13 @@ const GRID = {
 /** The blocks under the heading: a rule above each. */
 const BLOCK = { pt: 4.5, borderTop: 1, borderColor: 'dpp.separator' } as const;
 
-/** Settings: your account (read-only), your password, and the theme. */
+/** Settings: your account (read-only), your password, the theme and the language. */
 export function SettingsView() {
+  const t = useMessages();
   const headingId = useId();
   return (
     <Stack sx={{ gap: 5 }}>
-      <PageHeader title="Settings" />
+      <PageHeader title={t.common.settings} />
       <Card
         component="section"
         aria-labelledby={headingId}
@@ -50,15 +53,16 @@ export function SettingsView() {
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <Typography variant="h3" component="h2" id={headingId}>
-            Your account
+            {t.shell.settings.account}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            Your profile, password and how DPP Studio looks for you.
+            {t.shell.settings.intro}
           </Typography>
         </Box>
         <Profile />
         <ChangePassword />
         <Appearance />
+        <Language />
       </Card>
     </Stack>
   );
@@ -66,10 +70,11 @@ export function SettingsView() {
 
 /** Name and email, read-only: an administrator set them. */
 function Profile() {
+  const t = useMessages();
   const user = useCurrentUser().data;
   const fields = [
-    { label: 'Name', value: user?.name },
-    { label: 'Email', value: user?.email },
+    { label: t.shell.settings.name, value: user?.name },
+    { label: t.shell.settings.email, value: user?.email },
   ];
   return (
     <Box component="dl" sx={{ ...GRID, m: 0 }}>
@@ -116,6 +121,9 @@ type PasswordErrors = Partial<Record<PasswordField, string>>;
 
 /** Current password, then the new one twice. Your other sign-ins end. */
 function ChangePassword() {
+  const t = useMessages();
+  const words = t.shell.settings;
+  const locale = useLocale();
   const toast = useToast();
   const change = useChangePassword();
   const email = useCurrentUser().data?.email ?? '';
@@ -152,11 +160,11 @@ function ChangePassword() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const found: PasswordErrors = {};
-    if (!values.current) found.current = 'Enter your current password.';
-    const tooShort = passwordError(values.next);
+    if (!values.current) found.current = words.enterCurrent;
+    const tooShort = passwordError(values.next, locale);
     if (tooShort) found.next = tooShort;
     else if (values.confirm !== values.next) {
-      found.confirm = 'Passwords don’t match.';
+      found.confirm = words.mismatch;
     }
     if (Object.keys(found).length > 0) {
       showErrors(found);
@@ -167,7 +175,7 @@ function ChangePassword() {
       {
         onSuccess: () => {
           setValues({ current: '', next: '', confirm: '' });
-          toast.success('Password changed. You’re signed out everywhere else.');
+          toast.success(words.changed);
           // The button was disabled while saving, which drops focus.
           focus(ids.submit);
         },
@@ -190,7 +198,7 @@ function ChangePassword() {
     );
   };
 
-  const nextHint = `At least ${PASSWORD_MIN} characters.`;
+  const nextHint = t.shell.password.hint(PASSWORD_MIN);
 
   return (
     <Box
@@ -201,7 +209,7 @@ function ChangePassword() {
       sx={{ ...BLOCK, display: 'flex', flexDirection: 'column', gap: 3.5 }}
     >
       <Typography variant="h5" component="h3" id={`${base}-heading`}>
-        Change password
+        {words.changePassword}
       </Typography>
       {/* For password managers: whose password this is. */}
       <input
@@ -215,7 +223,7 @@ function ChangePassword() {
       <Box sx={{ maxWidth: 400 }}>
         <FormField
           id={ids.current}
-          label="Current password"
+          label={words.currentPassword}
           error={errors.current}
         >
           <OutlinedInput
@@ -233,7 +241,7 @@ function ChangePassword() {
       <Box sx={GRID}>
         <FormField
           id={ids.next}
-          label="New password"
+          label={words.newPassword}
           error={errors.next}
           hint={nextHint}
         >
@@ -250,7 +258,7 @@ function ChangePassword() {
         </FormField>
         <FormField
           id={ids.confirm}
-          label="Confirm new password"
+          label={words.confirmPassword}
           error={errors.confirm}
         >
           <OutlinedInput
@@ -272,7 +280,7 @@ function ChangePassword() {
           color="inverse"
           loading={change.isPending}
         >
-          Change password
+          {words.changePassword}
         </Button>
       </Box>
     </Box>
@@ -281,11 +289,7 @@ function ChangePassword() {
 
 type Mode = 'light' | 'dark' | 'system';
 
-const MODES: { mode: Mode; label: string }[] = [
-  { mode: 'light', label: 'Light' },
-  { mode: 'dark', label: 'Dark' },
-  { mode: 'system', label: 'Match system' },
-];
+const MODES: Mode[] = ['light', 'dark', 'system'];
 
 /**
  * Light, Dark or Match system, applied at once and saved in this browser:
@@ -293,12 +297,13 @@ const MODES: { mode: Mode; label: string }[] = [
  * until the page has loaded and the saved setting is known.
  */
 function Appearance() {
+  const t = useMessages();
   const { mode, setMode } = useColorScheme();
   const base = useId();
   return (
     <FormControl component="fieldset" sx={{ ...BLOCK, gap: 2.5 }}>
       <FormLabel component="legend" sx={{ float: 'left', mb: 2.5 }}>
-        Appearance
+        {t.shell.settings.appearance}
       </FormLabel>
       <RadioGroup
         name={`${base}-appearance`}
@@ -313,10 +318,10 @@ function Appearance() {
         }}
       >
         {MODES.map((option) => {
-          const checked = option.mode === mode;
+          const checked = option === mode;
           return (
             <Box
-              key={option.mode}
+              key={option}
               component="label"
               sx={{
                 display: 'flex',
@@ -331,7 +336,7 @@ function Appearance() {
                 borderColor: checked ? 'primary.main' : 'dpp.inputBorder',
               }}
             >
-              <ThemePreview mode={option.mode} />
+              <ThemePreview mode={option} />
               <Box
                 sx={{
                   display: 'flex',
@@ -342,19 +347,47 @@ function Appearance() {
                 }}
               >
                 <Radio
-                  value={option.mode}
+                  value={option}
                   sx={{ p: 0, '& svg': { fontSize: 20 } }}
                 />
-                {option.label}
+                {t.shell.theme[option]}
               </Box>
             </Box>
           );
         })}
       </RadioGroup>
       <FormHelperText id={`${base}-hint`} sx={{ m: 0 }}>
-        Saved in this browser.
+        {t.shell.settings.appearanceSaved}
       </FormHelperText>
     </FormControl>
+  );
+}
+
+/**
+ * English or Italian: the sidebar's switch, here next to the theme. Applied
+ * at once and saved in this browser.
+ */
+function Language() {
+  const t = useMessages();
+  return (
+    <Box
+      sx={{
+        ...BLOCK,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        gap: 2.5,
+      }}
+    >
+      {/* The switch is a group named "Language" itself: this is its visible name. */}
+      <Typography aria-hidden sx={{ fontSize: 14, fontWeight: 500 }}>
+        {t.common.language}
+      </Typography>
+      <LanguageSwitch variant="surface" />
+      <FormHelperText sx={{ m: 0 }}>
+        {t.shell.settings.languageSaved}
+      </FormHelperText>
+    </Box>
   );
 }
 

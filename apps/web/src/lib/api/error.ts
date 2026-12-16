@@ -33,11 +33,14 @@ export function isErrorResponse(value: unknown): value is ErrorResponse {
  */
 export class ApiError extends Error {
   readonly body: ErrorResponse;
+  /** Seconds the API asked to wait before trying again (Retry-After), if it said. */
+  readonly retryAfter: number | undefined;
 
-  constructor(error: ErrorResponse) {
+  constructor(error: ErrorResponse, retryAfter?: number) {
     super(error.detail ?? error.title);
     this.name = 'ApiError';
     this.body = error;
+    this.retryAfter = retryAfter;
   }
 
   get status(): number {
@@ -69,7 +72,26 @@ export function unwrap<T>(result: {
           instance: new URL(result.response.url, 'http://local').pathname,
           requestId: result.response.headers.get('x-request-id') ?? '',
         };
-    throw new ApiError(error);
+    throw new ApiError(error, retryAfterOf(result.response.headers));
   }
   return result.data as T;
+}
+
+/**
+ * How long an answer asks to wait before trying again, in seconds, or
+ * undefined if it doesn't say. The API's limits are named, so it sends
+ * Retry-After-sign-in (or Retry-After-sign-in-address) rather than a plain
+ * Retry-After: any of them counts, and the longest wait wins.
+ */
+export function retryAfterOf(headers: Headers): number | undefined {
+  let longest: number | undefined;
+  headers.forEach((value, name) => {
+    // A date instead of seconds reads as NaN, and is left out.
+    const seconds = Number(value);
+    const retryAfter = name.toLowerCase().startsWith('retry-after');
+    if (retryAfter && seconds > (longest ?? 0)) {
+      longest = seconds;
+    }
+  });
+  return longest;
 }

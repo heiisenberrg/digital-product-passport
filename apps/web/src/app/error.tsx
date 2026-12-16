@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { useEffect } from 'react';
 import { CopyButton } from '@/components/feedback/CopyButton';
 import { StandaloneHeader } from '@/components/layout/StandaloneHeader';
+import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/error';
 
 /**
@@ -22,6 +23,7 @@ export default function ErrorPage({
   error: unknown;
   retry: () => void;
 }) {
+  const t = useMessages();
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -30,7 +32,7 @@ export default function ErrorPage({
 
   return (
     <>
-      <title>Something went wrong · DPP Studio</title>
+      <title>{`${t.shell.errorPage.title} · DPP Studio`}</title>
       <StandaloneHeader maxWidth={640} />
       <Box
         component="main"
@@ -55,14 +57,13 @@ export default function ErrorPage({
             variant="h1"
             sx={{ fontSize: 26, lineHeight: '34px' }}
           >
-            Something went wrong
+            {t.shell.errorPage.title}
           </Typography>
           <Typography
             variant="subtitle1"
             sx={{ color: 'text.secondary', maxWidth: 440 }}
           >
-            We couldn’t load this page. Try again in a moment. If it keeps
-            happening, send the reference below to your administrator.
+            {t.shell.errorPage.body}
           </Typography>
           {reference && <ReferencePill reference={reference} />}
           <Button
@@ -70,7 +71,7 @@ export default function ErrorPage({
             startIcon={<RefreshOutlined />}
             onClick={() => retry()}
           >
-            Try again
+            {t.common.retry}
           </Button>
         </Card>
       </Box>
@@ -90,6 +91,7 @@ function referenceOf(error: unknown): string | undefined {
 }
 
 function ReferencePill({ reference }: { reference: string }) {
+  const t = useMessages();
   return (
     <Box
       sx={{
@@ -107,7 +109,7 @@ function ReferencePill({ reference }: { reference: string }) {
       }}
     >
       <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-        Reference
+        {t.shell.reference.label}
       </Typography>
       <Typography
         variant="mono"
@@ -115,7 +117,7 @@ function ReferencePill({ reference }: { reference: string }) {
       >
         {reference}
       </Typography>
-      <CopyButton value={reference} label="Copy reference" />
+      <CopyButton value={reference} label={t.shell.reference.copy} />
     </Box>
   );
 }

@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import type { Metadata } from 'next';
+import { TabTitle } from '@/components/layout/TabTitle';
 import { SignInForm } from '@/features/auth/components/SignInForm';
 import { SignInHero } from '@/features/auth/components/SignInHero';
 
@@ -20,6 +21,7 @@ export default function SignInPage() {
         bgcolor: 'background.default',
       }}
     >
+      <TabTitle />
       <SignInHero />
       <SignInForm />
     </Box>

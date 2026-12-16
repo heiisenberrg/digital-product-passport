@@ -5,8 +5,8 @@ import Button from '@mui/material/Button';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import Select from '@mui/material/Select';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import type { components } from '@/lib/api/schema';
-import { formatNumber } from '@/lib/format/number';
 import { PAGE_SIZES } from '@/lib/search/list-params';
 
 export type PageMeta = components['schemas']['PageMeta'];
@@ -20,12 +20,14 @@ interface PaginationProps {
 
 /** "1–25 of 33", the rows per page, and Previous / Next. */
 export function Pagination({ meta, onPage, onPageSize, sx }: PaginationProps) {
+  const t = useMessages();
+  const fmt = useFormats();
   const first = meta.total === 0 ? 0 : (meta.page - 1) * meta.pageSize + 1;
   const last = Math.min(meta.page * meta.pageSize, meta.total);
   return (
     <Box
       component="nav"
-      aria-label="Pagination"
+      aria-label={t.shell.pagination.label}
       sx={[
         {
           display: 'flex',
@@ -40,14 +42,18 @@ export function Pagination({ meta, onPage, onPageSize, sx }: PaginationProps) {
       ]}
     >
       <span>
-        {formatNumber(first)}–{formatNumber(last)} of {formatNumber(meta.total)}
+        {t.shell.pagination.range(
+          fmt.number(first),
+          fmt.number(last),
+          fmt.number(meta.total),
+        )}
       </span>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <Box
           component="label"
           sx={{ display: 'flex', alignItems: 'center', gap: 2 }}
         >
-          Rows per page
+          {t.shell.pagination.rowsPerPage}
           <Select
             native
             value={meta.pageSize}
@@ -73,7 +79,7 @@ export function Pagination({ meta, onPage, onPageSize, sx }: PaginationProps) {
           onClick={() => onPage(meta.page - 1)}
           sx={{ minHeight: 40 }}
         >
-          Previous
+          {t.shell.pagination.previous}
         </Button>
         <Button
           variant="outlined"
@@ -82,7 +88,7 @@ export function Pagination({ meta, onPage, onPageSize, sx }: PaginationProps) {
           onClick={() => onPage(meta.page + 1)}
           sx={{ minHeight: 40 }}
         >
-          Next
+          {t.shell.pagination.next}
         </Button>
       </Box>
     </Box>

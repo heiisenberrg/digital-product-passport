@@ -1,3 +1,4 @@
+import { messagesFor } from '@/i18n/messages';
 import type { components } from '@/lib/api/schema';
 
 type HealthStatus = components['schemas']['HealthStatus'];
@@ -26,19 +27,18 @@ export type OverallState = 'up' | 'cache-down' | 'db-down' | 'api-down';
 
 export const PROBE_TIMEOUT_MS = 3_000;
 
-/** Tab title per overall state; the layout's template adds " · DPP Studio". */
-export const STATUS_TITLE: Record<OverallState, string> = {
-  up: 'System status',
-  'cache-down': 'System status · cache down',
-  'db-down': 'System status · database down',
-  'api-down': 'System status · API unreachable',
-};
+/**
+ * Tab title per overall state, in English for the page's metadata; the
+ * layout's template adds " · DPP Studio". The words live in the word file.
+ */
+export const STATUS_TITLE: Record<OverallState, string> =
+  messagesFor('en').shell.status.tabTitle;
 
-export const MESSAGES = {
-  timeout: 'Can’t reach the API (no answer after 3 seconds).',
-  unreachable: 'Can’t reach the API.',
-  databaseDown: 'The API can’t reach the database.',
-} as const;
+/**
+ * What went wrong, in English: the server's check reaches the browser as data,
+ * and CheckCard says it in the page's language by its key.
+ */
+export const MESSAGES = messagesFor('en').shell.status.reasons;
 
 /**
  * Calls the API's GET /health and turns the outcome into one row per service.
