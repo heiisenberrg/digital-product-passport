@@ -8,20 +8,15 @@ import FormLabel from '@mui/material/FormLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import type { UserRole } from '@/features/auth/session';
+import { useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 
-const OPTIONS: { role: UserRole; title: string; description: string }[] = [
-  {
-    role: 'ADMIN',
-    title: 'Administrator',
-    description:
-      'Everything, including users, organization settings, categories and deleting products.',
-  },
-  {
-    role: 'EDITOR',
-    title: 'Editor',
-    description: 'Create, edit and publish products. Read analytics.',
-  },
-];
+const ROLES: UserRole[] = ['ADMIN', 'EDITOR'];
+
+/** "Administrator" or "Editor", in the interface's language. */
+export function roleName(t: Messages, role: UserRole): string {
+  return role === 'ADMIN' ? t.common.administrator : t.common.editor;
+}
 
 interface RoleFieldProps {
   /** Prefix for the field's ids (from useId). Each radio is `${id}-${role}-input`. */
@@ -48,12 +43,13 @@ export function RoleField({
   error,
   hint,
 }: RoleFieldProps) {
+  const t = useMessages();
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   return (
     <FormControl component="fieldset" error={Boolean(error)}>
       <FormLabel component="legend" sx={{ mb: 2 }}>
-        Role
+        {t.admin.users.role}
       </FormLabel>
       <RadioGroup
         name={`${id}-role`}
@@ -65,13 +61,13 @@ export function RoleField({
         }
         sx={{ gap: 2 }}
       >
-        {OPTIONS.map((option) => {
-          const checked = option.role === value;
-          const disabled = option.role === lockedOut;
-          const titleId = `${id}-${option.role}`;
+        {ROLES.map((role) => {
+          const checked = role === value;
+          const disabled = role === lockedOut;
+          const titleId = `${id}-${role}`;
           return (
             <Box
-              key={option.role}
+              key={role}
               component="label"
               sx={{
                 display: 'flex',
@@ -85,7 +81,7 @@ export function RoleField({
               }}
             >
               <Radio
-                value={option.role}
+                value={role}
                 disabled={disabled}
                 slotProps={{
                   input: {
@@ -102,7 +98,7 @@ export function RoleField({
                   id={titleId}
                   sx={{ fontSize: 14, fontWeight: 600, lineHeight: '20px' }}
                 >
-                  {option.title}
+                  {roleName(t, role)}
                 </Box>
                 <Box
                   component="span"
@@ -113,7 +109,7 @@ export function RoleField({
                     color: disabled ? 'text.disabled' : 'text.secondary',
                   }}
                 >
-                  {option.description}
+                  {t.admin.users.roleDescription[role]}
                 </Box>
               </Box>
             </Box>

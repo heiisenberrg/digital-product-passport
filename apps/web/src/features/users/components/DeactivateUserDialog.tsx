@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import { useId } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
+import { useMessages } from '@/i18n/I18nProvider';
 import { type User, useUpdateUser } from '../api';
 
 interface DeactivateUserDialogProps {
@@ -21,6 +22,8 @@ export function DeactivateUserDialog({
   onClose,
   user,
 }: DeactivateUserDialogProps) {
+  const t = useMessages();
+  const words = t.admin.users;
   const toast = useToast();
   const update = useUpdateUser();
   const descriptionId = useId();
@@ -30,7 +33,7 @@ export function DeactivateUserDialog({
       { id: user.id, isActive: false },
       {
         onSuccess: () => {
-          toast.success(`Deactivated ${user.name}.`);
+          toast.success(words.deactivateDialog.done(user.name));
           onClose();
         },
         onError: (error) => toast.error(error),
@@ -42,7 +45,7 @@ export function DeactivateUserDialog({
       open={open}
       onClose={onClose}
       role="alertdialog"
-      title={`Deactivate ${user.name}?`}
+      title={words.deactivateDialog.title(user.name)}
       describedBy={descriptionId}
       maxWidth={480}
       busy={update.isPending}
@@ -56,10 +59,10 @@ export function DeactivateUserDialog({
             disabled={update.isPending}
             autoFocus
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button color="error" onClick={confirm} loading={update.isPending}>
-            Deactivate
+            {words.deactivate}
           </Button>
         </>
       }
@@ -75,7 +78,7 @@ export function DeactivateUserDialog({
           color: 'dpp.textBody',
         }}
       >
-        They’re signed out at once and can’t sign in until reactivated.
+        {words.deactivateDialog.body}
       </Typography>
     </AppDialog>
   );
@@ -96,18 +99,19 @@ export function CantDeactivateDialog({
   user,
   reason,
 }: CantDeactivateDialogProps) {
+  const t = useMessages();
   const descriptionId = useId();
   return (
     <AppDialog
       open={open}
       onClose={onClose}
       role="alertdialog"
-      title={`Can’t deactivate ${user.name}`}
+      title={t.admin.users.deactivateDialog.cantTitle(user.name)}
       describedBy={descriptionId}
       maxWidth={480}
       actions={
         <Button color="inverse" onClick={onClose} autoFocus>
-          OK
+          {t.admin.users.deactivateDialog.ok}
         </Button>
       }
     >

@@ -5,6 +5,7 @@ import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
+import { useMessages } from '@/i18n/I18nProvider';
 import { type Category, useArchiveCategory } from '../api';
 
 interface ArchiveCategoryDialogProps {
@@ -19,6 +20,8 @@ export function ArchiveCategoryDialog({
   onClose,
   category,
 }: ArchiveCategoryDialogProps) {
+  const t = useMessages();
+  const words = t.admin.categories;
   const toast = useToast();
   const archive = useArchiveCategory();
   const descriptionId = useId();
@@ -26,7 +29,7 @@ export function ArchiveCategoryDialog({
   const confirm = () =>
     archive.mutate(category.id, {
       onSuccess: () => {
-        toast.success(`Archived “${category.name}”.`);
+        toast.success(words.archiveDialog.done(category.name));
         onClose();
       },
       onError: (error) => toast.error(error),
@@ -37,7 +40,7 @@ export function ArchiveCategoryDialog({
       open={open}
       onClose={onClose}
       role="alertdialog"
-      title={`Archive ${category.name}?`}
+      title={words.archiveDialog.title(category.name)}
       describedBy={descriptionId}
       maxWidth={500}
       top={120}
@@ -52,10 +55,10 @@ export function ArchiveCategoryDialog({
             disabled={archive.isPending}
             autoFocus
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button color="inverse" onClick={confirm} loading={archive.isPending}>
-            Archive
+            {words.archive}
           </Button>
         </>
       }
@@ -71,8 +74,7 @@ export function ArchiveCategoryDialog({
           color: 'dpp.textBody',
         }}
       >
-        It disappears from the category picker. Products that use it keep it,
-        and the name can be used again.
+        {words.archiveDialog.body}
       </Typography>
     </AppDialog>
   );

@@ -20,9 +20,10 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { DropZone } from '@/components/upload/DropZone';
 import { useUploadQueue } from '@/components/upload/useUploadQueue';
 import { fileSrc } from '@/features/products/api';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
 import { fileError, IMAGE_RULE, refusalOf } from '@/lib/files/file-rules';
-import { formatFileSize } from '@/lib/format/number';
 import {
   type Organization,
   type OrganizationInput,
@@ -57,14 +58,15 @@ const NATIVE_SELECT = {
 
 /** The Organization page: the profile public passports show, and the time zone. */
 export function OrganizationView() {
+  const t = useMessages();
   const organization = useOrganization();
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Organization"
+        title={t.common.organization}
         subtitle={
           organization.data ? (
-            `${organization.data.name} · visible to administrators only`
+            `${organization.data.name} · ${t.admin.adminOnly}`
           ) : (
             <Skeleton width={280} />
           )
@@ -75,7 +77,7 @@ export function OrganizationView() {
         <Card
           role="status"
           aria-busy="true"
-          aria-label="Loading"
+          aria-label={t.common.loading}
           sx={{ maxWidth: 880, p: 6, display: 'grid', gap: 4.5 }}
         >
           <Skeleton width={360} />
@@ -93,11 +95,11 @@ export function OrganizationView() {
               size="small"
               onClick={() => void organization.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the organization.
+          {t.admin.organization.loadFailed}
         </Alert>
       ) : (
         <ProfileForm
@@ -114,6 +116,9 @@ export function OrganizationView() {
  * is saved as soon as it's chosen or removed (the file has to travel anyway).
  */
 function ProfileForm({ organization }: { organization: Organization }) {
+  const t = useMessages();
+  const words = t.admin.organization;
+  const fmt = useFormats();
   const toast = useToast();
   const update = useUpdateOrganization();
   const upload = useUploadLogo();
@@ -158,14 +163,14 @@ function ProfileForm({ organization }: { organization: Organization }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const found = errorsOf(values);
+    const found = errorsOf(values, words);
     if (Object.keys(found).length > 0) return show(found);
     update.mutate(changes(values, baseline), {
       onSuccess: (saved) => {
         const next = valuesOf(saved);
         setBaseline(next);
         setValues(next);
-        toast.success('Changes saved.');
+        toast.success(words.saved);
       },
       onError: (error) => {
         const fromServer = fieldErrorsOf(error);
@@ -178,9 +183,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
   const chooseLogo = async (files: File[]) => {
     const [file, ...others] = files;
     if (!file) return;
-    const reasons = others.map(
-      (other) => `${other.name}: the logo is one image.`,
-    );
+    const reasons = others.map((other) => words.oneLogo(other.name));
     const reason = fileError(file, IMAGE_RULE);
     if (reason) reasons.unshift(reason);
     setLogoError(reasons);
@@ -192,8 +195,8 @@ function ProfileForm({ organization }: { organization: Organization }) {
     if (failed) {
       setLogoError([...reasons, refusalOf(file, IMAGE_RULE, failed.error)]);
     } else if (result.uploaded.length > 0) {
-      toast.success('Logo saved.');
-      setAnnouncement('Logo saved.');
+      toast.success(words.logoSaved);
+      setAnnouncement(words.logoSaved);
     }
   };
 
@@ -201,8 +204,8 @@ function ProfileForm({ organization }: { organization: Organization }) {
     setLogoError([]);
     remove.mutate(undefined, {
       onSuccess: () => {
-        toast.success('Logo removed.');
-        setAnnouncement('Logo removed.');
+        toast.success(words.logoRemoved);
+        setAnnouncement(words.logoRemoved);
         focus(ids.logoChoose);
       },
       onError: (error) => {
@@ -220,7 +223,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
     <Card
       component="form"
       noValidate
-      aria-label="Profile"
+      aria-label={words.profile}
       onSubmit={submit}
       sx={{
         maxWidth: 880,
@@ -230,12 +233,10 @@ function ProfileForm({ organization }: { organization: Organization }) {
         gap: 4.5,
       }}
     >
-      <Typography sx={HINT}>
-        Name, logo, website and brand colour appear on public passports.
-      </Typography>
+      <Typography sx={HINT}>{words.intro}</Typography>
 
       <Box sx={GRID}>
-        <FormField id={ids.name} label="Name" error={errors.name}>
+        <FormField id={ids.name} label={t.admin.name} error={errors.name}>
           <OutlinedInput
             id={ids.name}
             value={values.name}
@@ -247,7 +248,11 @@ function ProfileForm({ organization }: { organization: Organization }) {
             }}
           />
         </FormField>
-        <FormField id={ids.website} label="Website" error={errors.website}>
+        <FormField
+          id={ids.website}
+          label={words.website}
+          error={errors.website}
+        >
           <OutlinedInput
             id={ids.website}
             type="url"
@@ -265,7 +270,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
 
       <Stack role="group" aria-labelledby={ids.logoLabel} sx={{ gap: 1.5 }}>
         <FormLabel component="span" id={ids.logoLabel}>
-          Logo
+          {words.logo}
         </FormLabel>
         <Box
           sx={{
@@ -296,7 +301,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
               <Box
                 component="img"
                 src={fileSrc(logo.url)}
-                alt="Current logo"
+                alt={words.currentLogo}
                 sx={{
                   maxWidth: '100%',
                   maxHeight: '100%',
@@ -304,27 +309,27 @@ function ProfileForm({ organization }: { organization: Organization }) {
                 }}
               />
             ) : (
-              <Typography sx={{ ...HINT, fontSize: 12 }}>No logo</Typography>
+              <Typography sx={{ ...HINT, fontSize: 12 }}>
+                {words.noLogo}
+              </Typography>
             )}
           </Box>
           <Stack sx={{ gap: 2, minWidth: 0, flex: '1 1 220px' }}>
             <Typography id={ids.logoHint} sx={HINT}>
-              Saved as soon as you choose it.
+              {words.logoHint}
             </Typography>
             {logo && (
               <Typography
                 sx={{ ...HINT, fontSize: 12, overflowWrap: 'anywhere' }}
               >
-                {logo.name} · {formatFileSize(logo.sizeBytes)}
+                {logo.name} · {fmt.fileSize(logo.sizeBytes)}
               </Typography>
             )}
             <DropZone
               rule={IMAGE_RULE}
-              prompt={
-                logo ? 'Drag a new logo here or' : 'Drag your logo here or'
-              }
-              choose="choose a file"
-              purpose={logo ? 'to replace the logo' : 'for the logo'}
+              prompt={logo ? words.dropNew : words.drop}
+              choose={words.chooseFile}
+              purpose={logo ? words.toReplace : words.forLogo}
               onFiles={(files) => void chooseLogo(files)}
               uploads={queue.rows}
               onCancel={queue.cancel}
@@ -341,9 +346,9 @@ function ProfileForm({ organization }: { organization: Organization }) {
                   color="error"
                   disabled={logoBusy}
                   onClick={removeLogo}
-                  aria-label="Remove logo"
+                  aria-label={words.removeLogo}
                 >
-                  Remove
+                  {t.common.remove}
                 </Button>
               </Box>
             )}
@@ -354,9 +359,9 @@ function ProfileForm({ organization }: { organization: Organization }) {
       <Box sx={GRID}>
         <FormField
           id={ids.brandColor}
-          label="Brand colour"
+          label={words.brandColour}
           error={errors.brandColor}
-          hint="Used on public passports"
+          hint={words.brandColourHint}
         >
           <Box sx={{ display: 'flex', gap: 2.5, alignItems: 'center' }}>
             <Box
@@ -392,9 +397,9 @@ function ProfileForm({ organization }: { organization: Organization }) {
         </FormField>
         <FormField
           id={ids.timezone}
-          label="Time zone"
+          label={words.timeZone}
           error={errors.timezone}
-          hint="Analytics days start at midnight in this time zone"
+          hint={words.timeZoneHint}
         >
           <Select
             native
@@ -413,7 +418,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
           >
             {zones.map((zone) => (
               <option key={zone} value={zone}>
-                {zone.replaceAll('_', ' ')}
+                {fmt.timeZone(zone)}
               </option>
             ))}
           </Select>
@@ -422,7 +427,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
 
       <Stack sx={{ gap: 1.5, maxWidth: 520 }}>
         <FormLabel component="span" id={ids.baseUrlLabel}>
-          Public base URL
+          {words.baseUrl}
         </FormLabel>
         <Box
           role="note"
@@ -446,7 +451,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
           {organization.publicBaseUrl}
         </Box>
         <Typography sx={{ ...HINT, fontSize: 12 }}>
-          Set by the deployment
+          {words.baseUrlHint}
         </Typography>
       </Stack>
 
@@ -459,16 +464,14 @@ function ProfileForm({ organization }: { organization: Organization }) {
           gap: 3,
         }}
       >
-        <Typography sx={HINT}>
-          Published passports show saved changes when they’re published again.
-        </Typography>
+        <Typography sx={HINT}>{words.republishHint}</Typography>
         <Button
           type="submit"
           color="inverse"
           loading={update.isPending}
           disabled={!dirty}
         >
-          Save changes
+          {t.admin.saveChanges}
         </Button>
       </Box>
 
@@ -499,16 +502,18 @@ function changes(values: Values, baseline: Values): OrganizationInput {
   return body;
 }
 
-/** The API's own checks and messages, before sending. */
-function errorsOf(values: Values): Errors {
+/** The API's own checks and messages, before sending, in the page's language. */
+function errorsOf(
+  values: Values,
+  words: Messages['admin']['organization'],
+): Errors {
   const errors: Errors = {};
-  if (!values.name.trim()) errors.name = 'Enter the organization’s name.';
+  if (!values.name.trim()) errors.name = words.enterName;
   const website = values.website.trim();
   if (website && !(/^https?:\/\/\S+$/.test(website) && URL.canParse(website)))
-    errors.website = 'Use a web address like https://nordvik.example.';
+    errors.website = words.websiteFormat;
   const colour = values.brandColor.trim();
-  if (colour && !COLOUR.test(colour))
-    errors.brandColor = 'Use a colour like #2F3281.';
+  if (colour && !COLOUR.test(colour)) errors.brandColor = words.colourFormat;
   return errors;
 }
 

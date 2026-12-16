@@ -13,8 +13,9 @@ import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
-import { PASSWORD_MIN, passwordError } from '@/features/auth/passwords';
+import { PASSWORD_MIN } from '@/features/auth/passwords';
 import type { UserRole } from '@/features/auth/session';
+import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { type UpdateUserInput, type User, useUpdateUser } from '../api';
 import { RoleField } from './RoleField';
@@ -22,11 +23,6 @@ import { RoleField } from './RoleField';
 const FIELDS = ['role', 'isActive', 'password'] as const;
 type Field = (typeof FIELDS)[number];
 type Errors = Partial<Record<Field, string>>;
-
-export const LAST_ADMIN_ROLE =
-  'You can’t change the role of the last active administrator.';
-export const LAST_ADMIN_ACTIVE = 'The last active administrator stays active.';
-export const OWN_ACCOUNT_ACTIVE = 'You can’t deactivate your own account.';
 
 const HINT = { fontSize: 13, lineHeight: '18px', color: 'text.secondary' };
 
@@ -52,6 +48,8 @@ export function EditUserDialog({
   meId,
   activeAdmins,
 }: EditUserDialogProps) {
+  const t = useMessages();
+  const words = t.admin.users;
   const toast = useToast();
   const update = useUpdateUser();
   const focus = useFocusAfterRender();
@@ -69,15 +67,15 @@ export function EditUserDialog({
   const self = user.id === meId;
   const lastAdmin = user.role === 'ADMIN' && user.isActive && activeAdmins <= 1;
   const activeHint = lastAdmin
-    ? LAST_ADMIN_ACTIVE
+    ? words.rules.lastAdminActive
     : self
-      ? OWN_ACCOUNT_ACTIVE
-      : 'Deactivated users can’t sign in.';
+      ? words.rules.ownAccountActive
+      : words.edit.deactivatedCantSignIn;
   const roleHint =
     self && role === 'EDITOR' && user.role === 'ADMIN'
-      ? 'You’ll no longer see Users, Categories or Organization.'
+      ? words.edit.ownRoleHint
       : undefined;
-  const passwordHint = `At least ${PASSWORD_MIN} characters. Use this to reset a forgotten password, then share it with them securely.`;
+  const passwordHint = words.edit.passwordHint(PASSWORD_MIN);
 
   const clear = (field: Field) =>
     setErrors((current) => {
@@ -99,9 +97,9 @@ export function EditUserDialog({
     if (role !== user.role) body.role = role;
     if (isActive !== user.isActive) body.isActive = isActive;
     if (password) {
-      const tooShort = passwordError(password);
-      if (tooShort) {
-        showErrors({ password: tooShort });
+      // The API's rule (PASSWORD_MIN), worded here so it follows the language.
+      if (password.length < PASSWORD_MIN) {
+        showErrors({ password: words.passwordTooShort(PASSWORD_MIN) });
         return;
       }
       body.password = password;
@@ -114,7 +112,7 @@ export function EditUserDialog({
       { id: user.id, ...body },
       {
         onSuccess: () => {
-          toast.success(`Saved changes to ${user.name}.`);
+          toast.success(words.edit.saved(user.name));
           onClose();
         },
         onError: (error) => {
@@ -136,7 +134,7 @@ export function EditUserDialog({
     <AppDialog
       open={open}
       onClose={onClose}
-      title={`Edit ${user.name}`}
+      title={words.editUser(user.name)}
       maxWidth={520}
       onSubmit={submit}
       busy={update.isPending}
@@ -148,10 +146,10 @@ export function EditUserDialog({
             onClick={onClose}
             disabled={update.isPending}
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button type="submit" color="inverse" loading={update.isPending}>
-            Save changes
+            {t.admin.saveChanges}
           </Button>
         </>
       }
@@ -174,7 +172,9 @@ export function EditUserDialog({
             clear('role');
           }}
           lockedOut={lastAdmin ? 'EDITOR' : undefined}
-          error={errors.role ?? (lastAdmin ? LAST_ADMIN_ROLE : undefined)}
+          error={
+            errors.role ?? (lastAdmin ? words.rules.lastAdminRole : undefined)
+          }
           hint={roleHint}
         />
 
@@ -192,19 +192,21 @@ export function EditUserDialog({
 
         {self ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <Box sx={{ fontSize: 14, fontWeight: 500 }}>Password</Box>
+            <Box sx={{ fontSize: 14, fontWeight: 500 }}>
+              {words.edit.password}
+            </Box>
             <Box sx={HINT}>
-              Change your own password in{' '}
+              {words.edit.ownPasswordBefore}
               <Link component={NextLink} href="/settings">
-                Settings
+                {t.common.settings}
               </Link>
-              , where your current one is asked for.
+              {words.edit.ownPasswordAfter}
             </Box>
           </Box>
         ) : (
           <FormField
             id={ids.password}
-            label="Set a new password"
+            label={words.edit.newPassword}
             error={errors.password}
             hint={passwordHint}
           >
@@ -212,7 +214,7 @@ export function EditUserDialog({
               id={ids.password}
               type="password"
               value={password}
-              placeholder="Leave empty to keep the current password"
+              placeholder={words.edit.newPasswordPlaceholder}
               autoComplete="new-password"
               onChange={(event) => {
                 setPassword(event.target.value);
@@ -249,6 +251,7 @@ function ActiveRow({
   error?: string;
   onChange: (checked: boolean) => void;
 }) {
+  const t = useMessages();
   const labelId = `${id}-label`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -271,7 +274,7 @@ function ActiveRow({
           id={labelId}
           sx={{ fontSize: 14, fontWeight: 500, lineHeight: '20px' }}
         >
-          Active
+          {t.admin.users.active}
         </Box>
         <Box component="span" id={hintId} sx={HINT}>
           {hint}
@@ -308,7 +311,7 @@ function ActiveRow({
           }}
           sx={SWITCH}
         />
-        <span aria-hidden>{checked ? 'Yes' : 'No'}</span>
+        <span aria-hidden>{checked ? t.common.yes : t.common.no}</span>
       </Box>
     </Box>
   );

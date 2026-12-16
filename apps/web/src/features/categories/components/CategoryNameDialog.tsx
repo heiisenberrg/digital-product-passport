@@ -7,6 +7,7 @@ import { type FormEvent, useState } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { useToast } from '@/components/feedback/Toaster';
+import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { type Category, useSaveCategory } from '../api';
 
@@ -23,19 +24,21 @@ export function CategoryNameDialog({
   onClose,
   category,
 }: CategoryNameDialogProps) {
+  const t = useMessages();
+  const words = t.admin.categories;
   const toast = useToast();
   const save = useSaveCategory();
   const [name, setName] = useState(category?.name ?? '');
   const [emptyError, setEmptyError] = useState(false);
 
   const nameError = emptyError
-    ? 'Enter a name.'
+    ? words.nameDialog.enterName
     : save.error instanceof ApiError
       ? save.error.fieldError('name')
       : undefined;
   const hint = category
-    ? `Currently “${category.name}”. Products keep their category when it’s renamed.`
-    : 'Shown in the product editor’s category picker.';
+    ? words.nameDialog.currently(category.name)
+    : words.nameDialog.pickerHint;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -48,7 +51,9 @@ export function CategoryNameDialog({
       {
         onSuccess: (saved) => {
           toast.success(
-            category ? `Renamed to “${saved.name}”.` : `Added “${saved.name}”.`,
+            category
+              ? words.nameDialog.renamed(saved.name)
+              : words.nameDialog.added(saved.name),
           );
           onClose();
         },
@@ -66,7 +71,7 @@ export function CategoryNameDialog({
     <AppDialog
       open={open}
       onClose={onClose}
-      title={category ? 'Rename category' : 'Add category'}
+      title={category ? words.nameDialog.renameTitle : words.add}
       maxWidth={500}
       top={120}
       onSubmit={submit}
@@ -79,10 +84,10 @@ export function CategoryNameDialog({
             onClick={onClose}
             disabled={save.isPending}
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button type="submit" loading={save.isPending}>
-            {category ? 'Save' : 'Add category'}
+            {category ? t.common.save : words.add}
           </Button>
         </>
       }
@@ -90,7 +95,7 @@ export function CategoryNameDialog({
       <DialogContent>
         <FormField
           id="category-name"
-          label="Name"
+          label={t.admin.name}
           error={nameError}
           hint={hint}
         >
@@ -98,7 +103,7 @@ export function CategoryNameDialog({
             id="category-name"
             autoFocus
             value={name}
-            placeholder="e.g. Headwear"
+            placeholder={words.nameDialog.placeholder}
             onChange={(event) => {
               setName(event.target.value);
               setEmptyError(false);

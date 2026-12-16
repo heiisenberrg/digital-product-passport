@@ -21,9 +21,10 @@ import { useToast } from '@/components/feedback/Toaster';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Highlight } from '@/components/search/Highlight';
 import { SearchField } from '@/components/search/SearchField';
-import { initials, ROLE_LABEL, useCurrentUser } from '@/features/auth/session';
+import { initials, useCurrentUser } from '@/features/auth/session';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
+import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
-import { formatSignIn } from '@/lib/format/date';
 import { useDebouncedValue } from '@/lib/search/useDebouncedValue';
 import { type User, useUpdateUser, useUsers } from '../api';
 import { CreateUserDialog } from './CreateUserDialog';
@@ -31,32 +32,35 @@ import {
   CantDeactivateDialog,
   DeactivateUserDialog,
 } from './DeactivateUserDialog';
-import { EditUserDialog, OWN_ACCOUNT_ACTIVE } from './EditUserDialog';
+import { EditUserDialog } from './EditUserDialog';
+import { roleName } from './RoleField';
+
+/** Why someone can't be deactivated: a rule's key, worded when shown. */
+type BlockedReason = 'lastAdminDeactivate' | 'ownAccountActive';
 
 type DialogState = { key: number; open: boolean } & (
   | { kind: 'create' }
   | { kind: 'edit' | 'deactivate'; user: User }
-  | { kind: 'blocked'; user: User; reason: string }
+  | { kind: 'blocked'; user: User; reason: BlockedReason }
 );
 type DialogRequest =
   | { kind: 'create' }
   | { kind: 'edit' | 'deactivate'; user: User }
-  | { kind: 'blocked'; user: User; reason: string };
-
-const LAST_ADMIN_DEACTIVATE =
-  'You can’t deactivate the last active administrator.';
+  | { kind: 'blocked'; user: User; reason: BlockedReason };
 
 const ROW_ACTION = { minHeight: 36, px: 4, fontSize: 13 } as const;
 const COLUMNS = [
-  { label: 'Name', width: '22%' },
-  { label: 'Email', width: '26%' },
-  { label: 'Role', width: '13%' },
-  { label: 'Status', width: '12%' },
-  { label: 'Last sign-in', width: '13%' },
+  { key: 'name', width: '22%' },
+  { key: 'email', width: '26%' },
+  { key: 'role', width: '13%' },
+  { key: 'status', width: '12%' },
+  { key: 'lastSignIn', width: '13%' },
 ] as const;
 
 /** The Users page: everyone in the organization, and the dialogs that change them. */
 export function UsersView() {
+  const t = useMessages();
+  const words = t.admin.users;
   // Everyone, for the summary and the last-administrator rule; and, while
   // searching, the people who match.
   const users = useUsers();
@@ -97,9 +101,9 @@ export function UsersView() {
 
   const onDeactivate = (user: User) => {
     if (isLastAdmin(user)) {
-      openDialog({ kind: 'blocked', user, reason: LAST_ADMIN_DEACTIVATE });
+      openDialog({ kind: 'blocked', user, reason: 'lastAdminDeactivate' });
     } else if (user.id === me?.id) {
-      openDialog({ kind: 'blocked', user, reason: OWN_ACCOUNT_ACTIVE });
+      openDialog({ kind: 'blocked', user, reason: 'ownAccountActive' });
     } else {
       openDialog({ kind: 'deactivate', user });
     }
@@ -112,7 +116,7 @@ export function UsersView() {
     reactivate.mutate(
       { id: user.id, isActive: true },
       {
-        onSuccess: () => toast.success(`Reactivated ${user.name}.`),
+        onSuccess: () => toast.success(words.reactivated(user.name)),
         onError: (error) => toast.error(error),
       },
     );
@@ -124,17 +128,17 @@ export function UsersView() {
       startIcon={<AddOutlined />}
       onClick={() => openDialog({ kind: 'create' })}
     >
-      Create user
+      {words.createUser}
     </Button>
   );
 
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Users"
+        title={t.common.users}
         subtitle={
           users.data ? (
-            `${summary(all)} · visible to administrators only`
+            `${summary(all, t)} · ${t.admin.adminOnly}`
           ) : (
             <Skeleton width={360} />
           )
@@ -142,8 +146,8 @@ export function UsersView() {
         actions={
           <>
             <SearchField
-              label="Search users"
-              placeholder="Search by name or email"
+              label={words.searchLabel}
+              placeholder={words.searchPlaceholder}
               value={text}
               onChange={setText}
               sx={{ width: { xs: '100%', sm: 260 } }}
@@ -165,13 +169,13 @@ export function UsersView() {
                 users.isError ? users.refetch() : matching.refetch()
               }
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the users.
+          {words.loadFailed}
           {failure instanceof ApiError &&
-            ` Reference ${failure.body.requestId}.`}
+            ` ${t.admin.reference(failure.body.requestId)}`}
         </Alert>
       ) : (
         <Card
@@ -184,16 +188,16 @@ export function UsersView() {
           <Table
             sx={{ minWidth: 900 }}
             aria-busy={users.isPending || searching || undefined}
-            aria-label={users.isPending ? 'Loading users' : undefined}
+            aria-label={users.isPending ? words.loading : undefined}
           >
             <TableHead>
               <TableRow>
                 {COLUMNS.map((column) => (
-                  <TableCell key={column.label} sx={{ width: column.width }}>
-                    {column.label}
+                  <TableCell key={column.key} sx={{ width: column.width }}>
+                    {words.columns[column.key]}
                   </TableCell>
                 ))}
-                <TableCell align="right">Actions</TableCell>
+                <TableCell align="right">{t.admin.actions}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -256,7 +260,7 @@ export function UsersView() {
           open={dialog.open}
           onClose={closeDialog}
           user={dialog.user}
-          reason={dialog.reason}
+          reason={words.rules[dialog.reason]}
         />
       )}
     </Stack>
@@ -279,6 +283,9 @@ function UserRow({
   onDeactivate: () => void;
   onReactivate: () => void;
 }) {
+  const t = useMessages();
+  const fmt = useFormats();
+  const words = t.admin.users;
   const muted = !user.isActive;
   return (
     <TableRow>
@@ -311,7 +318,7 @@ function UserRow({
                 sx={{ fontWeight: 400, color: 'text.secondary' }}
               >
                 {' '}
-                (you)
+                {words.you}
               </Box>
             )}
           </Box>
@@ -322,14 +329,14 @@ function UserRow({
       </TableCell>
       <TableCell>
         <Chip tone={user.role === 'ADMIN' ? 'admin' : 'editor'}>
-          {ROLE_LABEL[user.role]}
+          {roleName(t, user.role)}
         </Chip>
       </TableCell>
       <TableCell>
         {user.isActive ? (
-          <StatusPill tone="neutral">Active</StatusPill>
+          <StatusPill tone="neutral">{words.active}</StatusPill>
         ) : (
-          <Chip tone="deactivated">Deactivated</Chip>
+          <Chip tone="deactivated">{words.deactivated}</Chip>
         )}
       </TableCell>
       <TableCell
@@ -339,14 +346,14 @@ function UserRow({
         }}
       >
         {isMe
-          ? 'Now'
+          ? words.now
           : user.lastLoginAt
-            ? formatSignIn(new Date(user.lastLoginAt))
-            : 'Never'}
+            ? fmt.signIn(new Date(user.lastLoginAt))
+            : words.never}
       </TableCell>
       <TableCell align="right">
         <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}>
-          <IconButton aria-label={`Edit ${user.name}`} onClick={onEdit}>
+          <IconButton aria-label={words.editUser(user.name)} onClick={onEdit}>
             <EditOutlined sx={{ fontSize: 18 }} />
           </IconButton>
           {/* One button that changes its label, so keyboard focus stays on it
@@ -354,11 +361,15 @@ function UserRow({
           <Button
             variant="outlined"
             color={user.isActive ? 'error' : 'inherit'}
-            aria-label={`${user.isActive ? 'Deactivate' : 'Reactivate'} ${user.name}`}
+            aria-label={
+              user.isActive
+                ? words.deactivateUser(user.name)
+                : words.reactivateUser(user.name)
+            }
             onClick={user.isActive ? onDeactivate : onReactivate}
             sx={ROW_ACTION}
           >
-            {user.isActive ? 'Deactivate' : 'Reactivate'}
+            {user.isActive ? words.deactivate : words.reactivate}
           </Button>
         </Box>
       </TableCell>
@@ -420,18 +431,18 @@ function avatarColours(user: User, isMe: boolean) {
     : { bgcolor: 'dpp.draftBg', color: 'dpp.draftText' };
 }
 
-/** "5 people · 1 administrator · 4 editors": deactivated users included. */
 /** A search that finds no one: what was asked, and the way back. */
 function NoOneMatches({ q, onClear }: { q: string; onClear: () => void }) {
+  const t = useMessages();
   return (
     <TableRow>
       <TableCell colSpan={COLUMNS.length + 1} sx={{ py: 8 }}>
         <Stack sx={{ gap: 3, alignItems: 'center', textAlign: 'center' }}>
           <Box role="status" sx={{ fontSize: 15, fontWeight: 600 }}>
-            No one matches “{q}”
+            {t.admin.users.noOneMatches(q)}
           </Box>
           <Button variant="outlined" color="inherit" onClick={onClear}>
-            Clear search
+            {t.admin.users.clearSearch}
           </Button>
         </Stack>
       </TableCell>
@@ -439,18 +450,15 @@ function NoOneMatches({ q, onClear }: { q: string; onClear: () => void }) {
   );
 }
 
-function summary(users: User[]): string {
+/** "5 people · 1 administrator · 4 editors": deactivated users included. */
+function summary(users: User[], t: Messages): string {
   const admins = users.filter((user) => user.role === 'ADMIN').length;
   const editors = users.length - admins;
   return [
-    plural(users.length, 'person', 'people'),
-    plural(admins, 'administrator', 'administrators'),
-    plural(editors, 'editor', 'editors'),
+    t.admin.users.people(users.length),
+    t.admin.users.administrators(admins),
+    t.admin.users.editors(editors),
   ].join(' · ');
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 function SkeletonRow({ width }: { width: number }) {

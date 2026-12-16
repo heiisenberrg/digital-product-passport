@@ -21,8 +21,8 @@ import Typography from '@mui/material/Typography';
 import { useRef, useState } from 'react';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
-import { formatShortDate } from '@/lib/format/date';
 import { type Category, useCategories } from '../api';
 import { ArchiveCategoryDialog } from './ArchiveCategoryDialog';
 import { CategoryNameDialog } from './CategoryNameDialog';
@@ -40,6 +40,8 @@ const ROW_ACTION = { minHeight: 36, px: 4, fontSize: 13 } as const;
 
 /** The Categories page: active categories, the archived ones, and the three dialogs. */
 export function CategoriesView() {
+  const t = useMessages();
+  const words = t.admin.categories;
   const categories = useCategories();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const opened = useRef(0);
@@ -59,17 +61,17 @@ export function CategoriesView() {
       startIcon={<AddOutlined />}
       onClick={() => openDialog({ kind: 'add' })}
     >
-      Add category
+      {words.add}
     </Button>
   );
 
   return (
     <Stack sx={{ gap: 5 }}>
       <PageHeader
-        title="Categories"
+        title={t.common.categories}
         subtitle={
           categories.data ? (
-            `${countLabel(active.length)} · visible to administrators only`
+            `${words.count(active.length)} · ${t.admin.adminOnly}`
           ) : (
             <Skeleton width={280} />
           )
@@ -87,34 +89,34 @@ export function CategoriesView() {
               color="inherit"
               onClick={() => categories.refetch()}
             >
-              Try again
+              {t.common.retry}
             </Button>
           }
         >
-          Couldn’t load the categories.
+          {words.loadFailed}
           {categories.error instanceof ApiError &&
-            ` Reference ${categories.error.body.requestId}.`}
+            ` ${t.admin.reference(categories.error.body.requestId)}`}
         </Alert>
       ) : categories.isPending ? (
         <TableSkeleton />
       ) : active.length === 0 ? (
         <EmptyState
           icon={LocalOfferOutlined}
-          title="No categories yet"
+          title={words.emptyTitle}
           action={addButton}
         >
-          Every product belongs to a category. Add the ones your catalogue uses.
+          {words.emptyBody}
         </EmptyState>
       ) : (
         <Card sx={{ overflowX: 'auto' }}>
           <Table>
             <TableHead>
               <TableRow>
-                <TableCell sx={{ width: '50%' }}>Name</TableCell>
+                <TableCell sx={{ width: '50%' }}>{t.admin.name}</TableCell>
                 <TableCell sx={{ ...WIDE_ONLY, width: '22%' }}>
-                  Products
+                  {t.common.products}
                 </TableCell>
-                <TableCell align="right">Actions</TableCell>
+                <TableCell align="right">{t.admin.actions}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -128,33 +130,33 @@ export function CategoriesView() {
                     {category.name}
                     {/* On phones the count sits under the name: no room for a column. */}
                     <Box component="span" sx={NARROW_ONLY}>
-                      {productCountLabel(category.productCount)}
+                      {words.productCount(category.productCount)}
                     </Box>
                   </TableCell>
                   <TableCell sx={WIDE_ONLY}>
-                    {productCountLabel(category.productCount)}
+                    {words.productCount(category.productCount)}
                   </TableCell>
                   <TableCell align="right">
                     <Box sx={{ display: 'inline-flex', gap: 1.5 }}>
                       <Button
                         variant="outlined"
                         color="inherit"
-                        aria-label={`Rename ${category.name}`}
+                        aria-label={words.renameCategory(category.name)}
                         onClick={() => openDialog({ kind: 'rename', category })}
                         sx={ROW_ACTION}
                       >
-                        Rename
+                        {words.rename}
                       </Button>
                       <Button
                         variant="outlined"
                         color="inherit"
-                        aria-label={`Archive ${category.name}`}
+                        aria-label={words.archiveCategory(category.name)}
                         onClick={() =>
                           openDialog({ kind: 'archive', category })
                         }
                         sx={ROW_ACTION}
                       >
-                        Archive
+                        {words.archive}
                       </Button>
                     </Box>
                   </TableCell>
@@ -197,18 +199,10 @@ const NARROW_ONLY = {
   color: 'text.secondary',
 } as const;
 
-/** "18 products", "1 product". */
-function productCountLabel(count: number): string {
-  return `${count} ${count === 1 ? 'product' : 'products'}`;
-}
-
-/** "8 categories", "1 category". */
-function countLabel(count: number): string {
-  return `${count} ${count === 1 ? 'category' : 'categories'}`;
-}
-
 /** Collapsed by default. No actions: an archived category stays archived. */
 function ArchivedCategories({ categories }: { categories: Category[] }) {
+  const t = useMessages();
+  const fmt = useFormats();
   return (
     <Accordion
       disableGutters
@@ -219,7 +213,7 @@ function ArchivedCategories({ categories }: { categories: Category[] }) {
         expandIcon={<ExpandMoreOutlined />}
         sx={{ minHeight: 48, px: 4, fontSize: 14, fontWeight: 600 }}
       >
-        Archived ({categories.length})
+        {t.admin.categories.archivedCount(categories.length)}
       </AccordionSummary>
       <AccordionDetails sx={{ px: 4, py: 0 }}>
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
@@ -243,7 +237,9 @@ function ArchivedCategories({ categories }: { categories: Category[] }) {
                 {category.name}
               </Box>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                Archived {formatShortDate(new Date(category.archivedAt!))}
+                {t.admin.categories.archivedOn(
+                  fmt.shortDate(new Date(category.archivedAt!)),
+                )}
               </Typography>
             </Box>
           ))}
@@ -254,19 +250,22 @@ function ArchivedCategories({ categories }: { categories: Category[] }) {
 }
 
 function TableSkeleton() {
+  const t = useMessages();
   return (
     <Card
       role="status"
       aria-busy="true"
-      aria-label="Loading categories"
+      aria-label={t.admin.categories.loading}
       sx={{ overflowX: 'auto' }}
     >
       <Table>
         <TableHead>
           <TableRow>
-            <TableCell sx={{ width: '50%' }}>Name</TableCell>
-            <TableCell sx={{ ...WIDE_ONLY, width: '22%' }}>Products</TableCell>
-            <TableCell align="right">Actions</TableCell>
+            <TableCell sx={{ width: '50%' }}>{t.admin.name}</TableCell>
+            <TableCell sx={{ ...WIDE_ONLY, width: '22%' }}>
+              {t.common.products}
+            </TableCell>
+            <TableCell align="right">{t.admin.actions}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>

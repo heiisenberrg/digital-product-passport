@@ -1,9 +1,12 @@
+'use client';
+
 import Box from '@mui/material/Box';
 import NextLink from 'next/link';
+import { useMessages } from '@/i18n/I18nProvider';
 
 const TABS = [
-  { key: 'profile', label: 'Profile', href: '/organization' },
-  { key: 'audit-log', label: 'Audit log', href: '/organization/audit-log' },
+  { key: 'profile', href: '/organization' },
+  { key: 'audit-log', href: '/organization/audit-log' },
 ] as const;
 
 /** The Organization page's two tabs, each its own address: Profile and Audit log. */
@@ -12,10 +15,15 @@ export function OrganizationTabs({
 }: {
   current: (typeof TABS)[number]['key'];
 }) {
+  const t = useMessages();
+  const labels = {
+    profile: t.admin.organization.profile,
+    'audit-log': t.common.auditLog,
+  };
   return (
     <Box
       component="nav"
-      aria-label="Organization"
+      aria-label={t.common.organization}
       sx={{
         display: 'flex',
         mt: -1,
@@ -48,7 +56,7 @@ export function OrganizationTabs({
               borderBottomColor: selected ? 'text.primary' : 'transparent',
             }}
           >
-            {tab.label}
+            {labels[tab.key]}
           </Box>
         );
       })}

@@ -8,8 +8,9 @@ import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
-import { PASSWORD_MIN, passwordError } from '@/features/auth/passwords';
+import { PASSWORD_MIN } from '@/features/auth/passwords';
 import type { UserRole } from '@/features/auth/session';
+import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { useCreateUser } from '../api';
 import { RoleField } from './RoleField';
@@ -29,6 +30,8 @@ interface CreateUserDialogProps {
 
 /** "Create user": the administrator sets a first password and shares it. */
 export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
+  const t = useMessages();
+  const words = t.admin.users;
   const toast = useToast();
   const create = useCreateUser();
   const focus = useFocusAfterRender();
@@ -62,10 +65,11 @@ export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const found: Errors = {};
-    if (!name.trim()) found.name = 'Enter their name.';
-    if (!email.trim()) found.email = 'Enter a valid email address.';
-    const tooShort = passwordError(password);
-    if (tooShort) found.password = tooShort;
+    if (!name.trim()) found.name = words.create.enterName;
+    if (!email.trim()) found.email = words.create.enterEmail;
+    // The API's rule (PASSWORD_MIN), worded here so it follows the language.
+    if (password.length < PASSWORD_MIN)
+      found.password = words.passwordTooShort(PASSWORD_MIN);
     if (Object.keys(found).length > 0) {
       showErrors(found);
       return;
@@ -74,7 +78,7 @@ export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
       { name, email, role, password },
       {
         onSuccess: (created) => {
-          toast.success(`Added ${created.name}.`);
+          toast.success(words.create.added(created.name));
           onClose();
         },
         onError: (error) => {
@@ -92,13 +96,13 @@ export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
     );
   };
 
-  const passwordHint = `At least ${PASSWORD_MIN} characters. Share the password with them securely. They can change it in Settings.`;
+  const passwordHint = words.create.passwordHint(PASSWORD_MIN);
 
   return (
     <AppDialog
       open={open}
       onClose={onClose}
-      title="Create user"
+      title={words.createUser}
       maxWidth={520}
       onSubmit={submit}
       busy={create.isPending}
@@ -110,16 +114,16 @@ export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
             onClick={onClose}
             disabled={create.isPending}
           >
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button type="submit" loading={create.isPending}>
-            Create user
+            {words.createUser}
           </Button>
         </>
       }
     >
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <FormField id={ids.name} label="Name" error={errors.name}>
+        <FormField id={ids.name} label={t.admin.name} error={errors.name}>
           <OutlinedInput
             id={ids.name}
             autoFocus
@@ -135,7 +139,11 @@ export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
             }}
           />
         </FormField>
-        <FormField id={ids.email} label="Email" error={errors.email}>
+        <FormField
+          id={ids.email}
+          label={words.columns.email}
+          error={errors.email}
+        >
           <OutlinedInput
             id={ids.email}
             type="email"
@@ -162,7 +170,7 @@ export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
         />
         <FormField
           id={ids.password}
-          label="Initial password"
+          label={words.create.initialPassword}
           error={errors.password}
           hint={passwordHint}
         >
