@@ -38,7 +38,9 @@ export function LanguageSwitch({ variant }: LanguageSwitchProps) {
   const router = useRouter();
   const look = LOOKS[variant];
 
-  // Each language under its own name, so a screen reader says it in that language.
+  // Each language under its own name, so a screen reader says it in that
+  // language. The name starts with the code the button shows ("IT,
+  // Italiano"), so saying "click IT" to voice control finds it (WCAG 2.5.3).
   const options = [
     { value: 'en', code: 'EN', name: t.common.english },
     { value: 'it', code: 'IT', name: t.common.italian },
@@ -68,7 +70,7 @@ export function LanguageSwitch({ variant }: LanguageSwitchProps) {
           <ButtonBase
             key={value}
             lang={value}
-            aria-label={name}
+            aria-label={`${code}, ${name}`}
             aria-pressed={on}
             onClick={() => choose(value)}
             sx={{

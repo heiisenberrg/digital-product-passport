@@ -10,6 +10,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh }),
 }));
 
+/** Each button's name: what it shows, then the language in full. */
+const ENGLISH = 'EN, English';
+const ITALIAN = 'IT, Italiano';
+
 beforeEach(() => {
   refresh.mockReset();
 });
@@ -19,27 +23,40 @@ describe('LanguageSwitch', () => {
     renderWithProviders(<LanguageSwitch variant="sidebar" />);
 
     expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: ENGLISH })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: 'Italiano' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: ITALIAN })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
   });
 
+  it('names each button starting with what it shows', () => {
+    // WCAG 2.5.3, label in name: saying "click IT" to voice control finds it.
+    renderWithProviders(<LanguageSwitch variant="sidebar" />);
+
+    for (const button of screen.getAllByRole('button')) {
+      const shown = button.textContent ?? '';
+      expect(shown).not.toBe('');
+      expect(button.getAttribute('aria-label')).toMatch(
+        new RegExp(`^${shown}\\b`),
+      );
+    }
+  });
+
   it('switches to Italian in place and refreshes the server parts once', async () => {
     const { user } = renderWithProviders(<LanguageSwitch variant="surface" />);
 
-    await user.click(screen.getByRole('button', { name: 'Italiano' }));
+    await user.click(screen.getByRole('button', { name: ITALIAN }));
 
     expect(screen.getByRole('group', { name: 'Lingua' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Italiano' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: ITALIAN })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: ENGLISH })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
@@ -51,7 +68,7 @@ describe('LanguageSwitch', () => {
       locale: 'it',
     });
 
-    await user.click(screen.getByRole('button', { name: 'Italiano' }));
+    await user.click(screen.getByRole('button', { name: ITALIAN }));
 
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -59,11 +76,11 @@ describe('LanguageSwitch', () => {
   it('marks each language so screen readers pronounce it', () => {
     renderWithProviders(<LanguageSwitch variant="sidebar" />);
 
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: ENGLISH })).toHaveAttribute(
       'lang',
       'en',
     );
-    expect(screen.getByRole('button', { name: 'Italiano' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: ITALIAN })).toHaveAttribute(
       'lang',
       'it',
     );

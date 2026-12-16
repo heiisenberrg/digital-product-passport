@@ -88,7 +88,7 @@ describe('the sign-in page in Italian', () => {
   it('switches back to English from the corner of the form', async () => {
     const { user } = signInPage();
 
-    await user.click(screen.getByRole('button', { name: 'English' }));
+    await user.click(screen.getByRole('button', { name: 'EN, English' }));
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Sign in' }),

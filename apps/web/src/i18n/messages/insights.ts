@@ -512,7 +512,8 @@ export const it: typeof en = {
     trailFailed: 'Impossibile caricare il registro attività.',
     noneRecorded: 'Ancora nessuna modifica registrata.',
     recentActivity: 'Attività recenti',
-    viewAllActivity: 'Vedi tutte le attività nel registro',
+    // Starts with what the link shows, "Vedi tutto" (WCAG 2.5.3).
+    viewAllActivity: 'Vedi tutto il registro attività',
     loadingRecent: 'Caricamento delle attività recenti',
     recentFailed: 'Impossibile caricare le attività recenti.',
     noRecent:
