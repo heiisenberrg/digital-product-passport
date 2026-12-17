@@ -4,6 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, renderWithProviders } from '@/test/render';
 import { UsersView } from './UsersView';
 
+// One URL for the whole test: the search lives in it.
+const navigation = vi.hoisted(() => ({
+  params: new URLSearchParams(),
+  replace: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: navigation.replace }),
+  usePathname: () => '/users',
+  useSearchParams: () => navigation.params,
+}));
+
 const ME = {
   id: 'u1',
   email: 'elena.rossi@nordvik.example',
@@ -57,6 +69,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  navigation.params = new URLSearchParams();
+  navigation.replace.mockClear();
 });
 
 describe('UsersView', () => {
@@ -121,5 +135,41 @@ describe('UsersView', () => {
     expect(dialog).toHaveTextContent(
       'Non puoi disattivare l’ultimo amministratore attivo.',
     );
+  });
+
+  describe('search', () => {
+    it('starts from the search in the address bar, as after a reload', async () => {
+      navigation.params = new URLSearchParams('q=marco');
+      renderWithProviders(<UsersView />);
+
+      expect(
+        await screen.findByRole('searchbox', { name: 'Search users' }),
+      ).toHaveValue('marco');
+      const asked = vi
+        .mocked(fetch)
+        .mock.calls.map(([request]) => new URL((request as Request).url));
+      expect(
+        asked.some(
+          (url) =>
+            url.pathname === '/api/users' &&
+            url.searchParams.get('q') === 'marco',
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps what you type in the address bar, replacing the entry', async () => {
+      const { user } = renderWithProviders(<UsersView />);
+
+      await user.type(
+        await screen.findByRole('searchbox', { name: 'Search users' }),
+        'jonas',
+      );
+
+      await vi.waitFor(() =>
+        expect(navigation.replace).toHaveBeenCalledWith('/users?q=jonas', {
+          scroll: false,
+        }),
+      );
+    });
   });
 });

@@ -67,16 +67,27 @@ const ANSWERS: Record<string, unknown> = {
     pendingChanges: null,
     versions: [summary(3, true), summary(2, false)],
   },
-  '/api/products/p1/versions/2': { ...summary(2, false), passport: PASSPORT },
-  '/api/products/p1/versions/3': { ...summary(3, true), passport: V3 },
 };
 
+/** v2 and v3's content: the ones above unless a test says. */
+let older: PublicPassport = PASSPORT;
+let newer: PublicPassport = V3;
+
 beforeEach(() => {
+  older = PASSPORT;
+  newer = V3;
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (request: Request) =>
-      jsonResponse(200, ANSWERS[new URL(request.url).pathname]),
-    ),
+    vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/products/p1/versions/2') {
+        return jsonResponse(200, { ...summary(2, false), passport: older });
+      }
+      if (path === '/api/products/p1/versions/3') {
+        return jsonResponse(200, { ...summary(3, true), passport: newer });
+      }
+      return jsonResponse(200, ANSWERS[path]);
+    }),
   );
 });
 
@@ -117,5 +128,29 @@ describe('CompareView in Italian', () => {
     expect(
       screen.getByRole('button', { name: 'Cronologia versioni' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('CompareView', () => {
+  it('shows a gallery description and a name changed only in case', async () => {
+    const gallery = [{ url: '/passport/p/files/g1', altText: 'Front' }];
+    older = { ...PASSPORT, gallery };
+    newer = {
+      ...PASSPORT,
+      gallery: [{ ...gallery[0]!, altText: 'Front, hood up' }],
+      materials: [
+        { ...PASSPORT.materials[0]!, name: 'Recycled Polyamide' },
+        PASSPORT.materials[1]!,
+      ],
+    };
+    renderWithProviders(<CompareView />);
+
+    expect(
+      await screen.findByRole('region', { name: 'Images' }),
+    ).toHaveTextContent('Gallery image 1 description Front → Front, hood up');
+    expect(screen.getByRole('region', { name: 'Materials' })).toHaveTextContent(
+      'Recycled Polyamide · Name Recycled polyamide → Recycled Polyamide',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

@@ -5,7 +5,7 @@ import {
   DuplicateError,
   NotFoundError,
 } from '../common/errors/domain-errors.js';
-import { searchTerms } from '../common/search.js';
+import { escapeLike, searchTerms } from '../common/search.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { changesOf, valuesOf } from '../audit/audit-changes.js';
@@ -41,13 +41,18 @@ export class UsersService {
     private readonly tokens: TokenService,
   ) {}
 
-  /** Everyone in the organization, or those whose name or email has every word of q. */
+  /**
+   * Everyone in the organization, or those whose name or email has every word
+   * of q. A search with no letters or digits ("&", "@") is matched as typed,
+   * as the products list does, not read as no search.
+   */
   async list(organizationId: string, q?: string): Promise<UserView[]> {
     const words = q ? searchTerms(q) : [];
+    const terms = q && words.length === 0 ? [escapeLike(q)] : words;
     const rows = await this.prisma.user.findMany({
       where: {
         organizationId,
-        AND: words.map((word) => ({
+        AND: terms.map((word) => ({
           OR: [
             { name: { contains: word, mode: 'insensitive' as const } },
             { email: { contains: word, mode: 'insensitive' as const } },

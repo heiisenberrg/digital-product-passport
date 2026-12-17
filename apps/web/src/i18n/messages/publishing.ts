@@ -192,6 +192,9 @@ export const en = {
     galleryRemoved: (count: number) =>
       count === 1 ? 'Gallery image removed' : `${count} gallery images removed`,
     galleryReordered: 'Gallery order changed',
+    /** `position` counts from 1, in the newer gallery. */
+    galleryDescription: (position: number) =>
+      `Gallery image ${position} description`,
   },
 
   /** What changed, field by field (versions/diff.ts). */
@@ -408,6 +411,8 @@ export const it: typeof en = {
         ? 'Immagine della galleria rimossa'
         : `${count} immagini della galleria rimosse`,
     galleryReordered: 'Ordine della galleria modificato',
+    galleryDescription: (position) =>
+      `Descrizione dell’immagine ${position} della galleria`,
   },
 
   changes: {

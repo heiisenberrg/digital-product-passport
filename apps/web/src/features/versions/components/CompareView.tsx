@@ -632,6 +632,12 @@ function Images({
       {gallery.reordered && (
         <Typography sx={{ fontSize: 14 }}>{words.galleryReordered}</Typography>
       )}
+      {gallery.altTexts.map((change) => (
+        <Typography key={change.url} sx={{ fontSize: 14 }}>
+          {words.galleryDescription(change.position)}{' '}
+          <BeforeAfter before={change.before} after={change.after} />
+        </Typography>
+      ))}
     </>
   );
 }

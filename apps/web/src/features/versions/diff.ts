@@ -52,7 +52,18 @@ export interface PassportDiff {
         }
       | { kind: 'altText'; before: string | null; after: string | null }
       | null;
-    gallery: { added: ImageRef[]; removed: ImageRef[]; reordered: boolean };
+    gallery: {
+      added: ImageRef[];
+      removed: ImageRef[];
+      reordered: boolean;
+      /** Images in both whose description changed; `position` counts from 1. */
+      altTexts: {
+        url: string;
+        position: number;
+        before: string | null;
+        after: string | null;
+      }[];
+    };
   };
   /** The issuer's name, site, colour and logo, frozen with each version. */
   organization: ValueChange[];
@@ -115,7 +126,8 @@ export function sectionChanged(diff: PassportDiff, key: SectionKey): boolean {
         cover !== null ||
         gallery.added.length > 0 ||
         gallery.removed.length > 0 ||
-        gallery.reordered
+        gallery.reordered ||
+        gallery.altTexts.length > 0
       );
     }
     default:
@@ -182,6 +194,8 @@ function materials(
     share,
     (a, b) =>
       [
+        // Matched by name in any case, so "Cotton" → "cotton" is a change.
+        value(w.name, a.name, b.name),
         value('', share(a), share(b)),
         value(
           w.origin,
@@ -267,6 +281,7 @@ function certifications(
       `${certification.issuingAuthority} · ${validity(certification)}`,
     (a, b) =>
       [
+        value(w.name, a.name, b.name),
         value(w.issuedBy, a.issuingAuthority, b.issuingAuthority),
         value(w.issued, fmt.day(a.issueDate), fmt.day(b.issueDate)),
         value(
@@ -328,12 +343,26 @@ function images(
     list.filter((image) => other.has(image.url)).map((image) => image.url);
   const keptBefore = kept(before.gallery, urlsAfter);
   const keptAfter = kept(after.gallery, urlsBefore);
+  const altTexts = after.gallery.flatMap((image, index) => {
+    const old = before.gallery.find((other) => other.url === image.url);
+    return old && old.altText !== image.altText
+      ? [
+          {
+            url: image.url,
+            position: index + 1,
+            before: old.altText,
+            after: image.altText,
+          },
+        ]
+      : [];
+  });
   return {
     cover,
     gallery: {
       added: after.gallery.filter((image) => !urlsBefore.has(image.url)),
       removed: before.gallery.filter((image) => !urlsAfter.has(image.url)),
       reordered: keptBefore.some((url, i) => url !== keptAfter[i]),
+      altTexts,
     },
   };
 }

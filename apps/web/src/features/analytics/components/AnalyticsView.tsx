@@ -357,20 +357,26 @@ function Details({ data, days }: { data: Analytics; days: Period }) {
         <BreakdownCard
           title={words.countries}
           breakdown={data.countries}
-          others={words.otherCountries}
+          others={words.others}
           // A country's value is its code: "IT" is "Italy" · "Italia".
           labelOf={(item) =>
             fmt.country({ code: item.value, name: item.label })
           }
         />
-        <BreakdownCard title={words.browsers} breakdown={data.browsers} />
+        <BreakdownCard
+          title={words.browsers}
+          breakdown={data.browsers}
+          others={words.others}
+        />
         <BreakdownCard
           title={words.operatingSystems}
           breakdown={data.operatingSystems}
+          others={words.others}
         />
         <BreakdownCard
           title={words.browserLanguages}
           breakdown={data.languages}
+          others={words.otherLanguages}
           monoValues
         />
       </Box>
@@ -562,7 +568,8 @@ function BreakdownCard({
 }: {
   title: string;
   breakdown: Breakdown;
-  others?: (count: number) => string;
+  /** "19 others", in the gender of what the card counts. */
+  others: (count: number) => string;
   labelOf?: (item: Breakdown['top'][number]) => string;
   monoValues?: boolean;
 }) {
@@ -580,8 +587,9 @@ function BreakdownCard({
     row(item.value, labelOf(item), item.count, monoValues),
   );
   if (breakdown.others.count > 0) {
-    const label = others ? others(breakdown.others.values) : words.other;
-    rows.push(row('others', label, breakdown.others.count));
+    rows.push(
+      row('others', others(breakdown.others.values), breakdown.others.count),
+    );
   }
   if (breakdown.unknown > 0) {
     rows.push(row('unknown', words.unknown, breakdown.unknown));

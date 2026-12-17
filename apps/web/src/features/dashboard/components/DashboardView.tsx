@@ -45,8 +45,8 @@ const ROW = {
 /**
  * Where signing in lands: the catalogue, its passports and their views at a
  * glance, the week's scans, the most viewed products, the latest changes
- * (administrators) and what needs attention. Before the first product, a way
- * to create it.
+ * (administrators) and what needs attention. Before the first product ever,
+ * a way to create it.
  */
 export function DashboardView() {
   const dashboard = useDashboard();
@@ -54,7 +54,9 @@ export function DashboardView() {
   const t = useMessages();
   const words = t.insights.dashboard;
   const data = dashboard.data;
-  const firstRun = data?.products.total === 0;
+  // Only an organization that never had anything: once every product is
+  // deleted, its withdrawn passports and their views are still real figures.
+  const firstRun = data !== undefined && neverUsed(data);
   // The figures count up and the bars grow on the first visit, once the data
   // is there; coming back from another page, they are simply there.
   const animate = useFirstVisit('dashboard', Boolean(data));
@@ -122,6 +124,11 @@ export function DashboardView() {
       )}
     </Stack>
   );
+}
+
+/** No products, and no passport or scan ever. */
+function neverUsed({ products, passports, views }: Dashboard): boolean {
+  return products.total === 0 && passports.created === 0 && views.total === 0;
 }
 
 /** A figure's emphasised part, e.g. the "+3" of "+3 added this month". */
@@ -200,7 +207,7 @@ function Figures({ data, animate }: { data: Dashboard; animate: boolean }) {
   );
 }
 
-/** Before the first product: zeros, and what each figure waits for. */
+/** Before anything was ever made: zeros, and what each figure waits for. */
 function FirstRunFigures() {
   const t = useMessages();
   const words = t.insights.dashboard;

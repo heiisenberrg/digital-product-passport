@@ -41,7 +41,10 @@ export function startsWithPattern(text: string): string {
   return `${escapeLike(text)}%`;
 }
 
-/** LIKE's own characters (and its escape character, the backslash) taken literally. */
-function escapeLike(text: string): string {
+/**
+ * LIKE's own characters (and its escape character, the backslash) taken
+ * literally. Also for Prisma's `contains`, which passes % and _ through.
+ */
+export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (char) => `\\${char}`);
 }

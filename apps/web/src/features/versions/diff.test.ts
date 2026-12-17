@@ -211,6 +211,7 @@ describe('diffPassports', () => {
       added: [],
       removed: [],
       reordered: false,
+      altTexts: [],
     });
     expect(diff.sustainability).toEqual([]);
     expect(diff.organization).toEqual([]);
@@ -259,6 +260,54 @@ describe('diffPassports', () => {
     ]);
     expect(next.images.gallery.reordered).toBe(true);
     expect(next.general.description).toBeNull();
+  });
+
+  it('notices a gallery image’s new description, matched by its file', () => {
+    const described = diffPassports(V2, {
+      ...V2,
+      gallery: [
+        { url: '/files/g2', altText: 'Hood up' },
+        { url: '/files/g1', altText: null },
+      ],
+    });
+    expect(described.images.gallery.altTexts).toEqual([
+      { url: '/files/g2', position: 1, before: null, after: 'Hood up' },
+    ]);
+    expect(orderedSections(described)[0]).toEqual({
+      key: 'images',
+      changed: true,
+    });
+  });
+
+  it('notices a material or certification renamed only in case', () => {
+    const renamed = diffPassports(V2, {
+      ...V2,
+      materials: [
+        { ...POLYAMIDE, name: 'Recycled Polyamide (face fabric)' },
+        ...V2.materials.slice(1),
+      ],
+      certifications: [{ ...V2.certifications[0]!, name: 'Bluesign' }],
+    });
+    expect(renamed.materials.items).toEqual([
+      {
+        kind: 'changed',
+        name: 'Recycled Polyamide (face fabric)',
+        changes: [
+          {
+            label: 'Name',
+            before: 'Recycled polyamide (face fabric)',
+            after: 'Recycled Polyamide (face fabric)',
+          },
+        ],
+      },
+    ]);
+    expect(renamed.certifications).toEqual([
+      {
+        kind: 'changed',
+        name: 'Bluesign',
+        changes: [{ label: 'Name', before: 'bluesign', after: 'Bluesign' }],
+      },
+    ]);
   });
 });
 

@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatsFor } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
@@ -64,7 +64,11 @@ const LOG: AuditLog = {
   timeZone: 'Europe/Rome',
 };
 
+/** What /api/dashboard answers: the dashboard above unless a test says. */
+let answer: Dashboard = DASHBOARD;
+
 beforeEach(() => {
+  answer = DASHBOARD;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
@@ -81,7 +85,7 @@ beforeEach(() => {
           },
         });
       }
-      if (path === '/api/dashboard') return jsonResponse(200, DASHBOARD);
+      if (path === '/api/dashboard') return jsonResponse(200, answer);
       if (path === '/api/audit-logs') return jsonResponse(200, LOG);
       return jsonResponse(404, { title: 'Not found', status: 404 });
     }),
@@ -157,5 +161,43 @@ describe('DashboardView', () => {
         sentence('Elena Rossi published Arctic Trail Shell Jacket · version 1'),
       ),
     ).toBeInTheDocument();
+  });
+
+  it('offers the first product to an organization that never had one', async () => {
+    answer = {
+      ...DASHBOARD,
+      products: { total: 0, addedThisMonth: 0 },
+      passports: { live: 0, created: 0, withdrawn: 0 },
+      views: { total: 0, thisWeek: 0, previousWeek: 0, today: 0 },
+      topProducts: [],
+    };
+    show('en');
+
+    expect(await screen.findByText('Created on publish')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Create your first product' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the real figures once every product is deleted', async () => {
+    // Two passports were published, then their products deleted.
+    answer = {
+      ...DASHBOARD,
+      products: { total: 0, addedThisMonth: 0 },
+      passports: { live: 0, created: 2, withdrawn: 2 },
+      views: { total: 37, thisWeek: 0, previousWeek: 5, today: 0 },
+      topProducts: [],
+    };
+    show('en');
+
+    const figures = await screen.findByRole('region', {
+      name: 'Key figures',
+    });
+    expect(within(figures).getByText('2 withdrawn')).toBeInTheDocument();
+    expect(within(figures).getByText('37')).toBeInTheDocument();
+    expect(within(figures).queryByText('No scans yet')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Create your first product' }),
+    ).not.toBeInTheDocument();
   });
 });

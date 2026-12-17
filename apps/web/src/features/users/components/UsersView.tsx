@@ -25,7 +25,9 @@ import { initials, useCurrentUser } from '@/features/auth/session';
 import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import type { Messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/client';
-import { useDebouncedValue } from '@/lib/search/useDebouncedValue';
+import { type Params, queryOf, searchFrom } from '@/lib/search/list-params';
+import { useSearchText } from '@/lib/search/useSearchText';
+import { useUrlState } from '@/lib/search/useUrlState';
 import { type User, useUpdateUser, useUsers } from '../api';
 import { CreateUserDialog } from './CreateUserDialog';
 import {
@@ -57,15 +59,30 @@ const COLUMNS = [
   { key: 'lastSignIn', width: '13%' },
 ] as const;
 
-/** The Users page: everyone in the organization, and the dialogs that change them. */
+/** ?q= → the search. */
+function readSearch(params: Params): string {
+  return searchFrom(params);
+}
+
+function writeSearch(q: string): URLSearchParams {
+  return queryOf({ q });
+}
+
+/**
+ * The Users page: everyone in the organization, and the dialogs that change
+ * them. The search lives in the address bar, so it survives a reload; the
+ * list isn't paged, as an organization has tens of people and the page needs
+ * them all for its summary and the last-administrator rule. Reads the URL:
+ * render inside <Suspense>.
+ */
 export function UsersView() {
   const t = useMessages();
   const words = t.admin.users;
   // Everyone, for the summary and the last-administrator rule; and, while
   // searching, the people who match.
   const users = useUsers();
-  const [text, setText] = useState('');
-  const q = useDebouncedValue(text.trim());
+  const [q, setQ] = useUrlState(readSearch, writeSearch);
+  const [text, setText] = useSearchText(q, setQ);
   const matching = useUsers(q, { enabled: q !== '' });
   const me = useCurrentUser().data;
   const toast = useToast();
@@ -432,6 +449,29 @@ function avatarColours(user: User, isMe: boolean) {
 }
 
 /** A search that finds no one: what was asked, and the way back. */
+/** What the page shows while it waits to read its address (the page's Suspense). */
+export function UsersSkeleton() {
+  const t = useMessages();
+  return (
+    <Stack sx={{ gap: 5 }}>
+      <PageHeader title={t.common.users} subtitle={<Skeleton width={360} />} />
+      <Card sx={{ overflowX: 'auto' }}>
+        <Table
+          sx={{ minWidth: 900 }}
+          aria-busy
+          aria-label={t.admin.users.loading}
+        >
+          <TableBody>
+            {[140, 120, 160, 110].map((width) => (
+              <SkeletonRow key={width} width={width} />
+            ))}
+          </TableBody>
+        </Table>
+      </Card>
+    </Stack>
+  );
+}
+
 function NoOneMatches({ q, onClear }: { q: string; onClear: () => void }) {
   const t = useMessages();
   return (

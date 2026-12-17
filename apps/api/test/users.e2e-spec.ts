@@ -143,6 +143,26 @@ describe('Users (e2e)', () => {
         .expect(400);
     });
 
+    it('matches a search with no letters or digits as typed, not as no search', async () => {
+      const org = await createOrganization(prisma);
+      const admin = await signedIn(org.id, 'ADMIN', 'Mia Admin');
+      await createUser(prisma, org.id, { name: 'Berg & Holm' });
+      const names = async (q: string) =>
+        (
+          (
+            await http()
+              .get('/users')
+              .query({ q })
+              .set(admin.headers)
+              .expect(200)
+          ).body as { data: User[] }
+        ).data.map((u) => u.name);
+
+      expect(await names('&')).toEqual(['Berg & Holm']);
+      expect(await names('%')).toEqual([]);
+      expect(await names('@')).toHaveLength(2);
+    });
+
     it('is for administrators only', async () => {
       const org = await createOrganization(prisma);
       const editor = await bearerFor(app, prisma, org.id, 'EDITOR');

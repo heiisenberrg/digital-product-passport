@@ -139,10 +139,11 @@ export const en = {
     browsers: 'Browsers',
     operatingSystems: 'Operating systems',
     browserLanguages: 'Browser languages',
-    /** The countries after the top 4. */
-    otherCountries: (count: number) =>
+    /** What comes after a breakdown's top 4: countries, browsers, systems. */
+    others: (count: number) => (count === 1 ? '1 other' : `${count} others`),
+    /** The same for languages, a feminine word in Italian. */
+    otherLanguages: (count: number) =>
       count === 1 ? '1 other' : `${count} others`,
-    other: 'Other',
     unknown: 'Unknown',
     scansBySource: 'Scans by source',
     qrCode: 'QR code',
@@ -435,8 +436,8 @@ export const it: typeof en = {
     browsers: 'Browser',
     operatingSystems: 'Sistemi operativi',
     browserLanguages: 'Lingue del browser',
-    otherCountries: (count) => (count === 1 ? '1 altro' : `${count} altri`),
-    other: 'Altro',
+    others: (count) => (count === 1 ? '1 altro' : `${count} altri`),
+    otherLanguages: (count) => (count === 1 ? '1 altra' : `${count} altre`),
     unknown: 'Sconosciuto',
     scansBySource: 'Scansioni per fonte',
     qrCode: 'Codice QR',
