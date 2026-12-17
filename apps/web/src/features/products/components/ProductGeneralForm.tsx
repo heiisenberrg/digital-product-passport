@@ -16,6 +16,7 @@ import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react';
+import { ApiText } from '@/components/feedback/ApiText';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
@@ -48,7 +49,7 @@ interface Values {
 }
 type Field = keyof Values;
 /** `identity`: the SKU and serial number pair is taken (one message for both). */
-type Errors = Partial<Record<Field | 'identity', string>>;
+type Errors = Partial<Record<Field | 'identity', ReactNode>>;
 
 /** The fields in the order the form shows them: the first invalid one gets focus. */
 const FIELDS: Field[] = [
@@ -571,9 +572,9 @@ function fieldErrorsOf(error: unknown): Errors | null {
       error.status === 409 &&
       (issue.path === 'sku' || issue.path === 'serialNumber')
     ) {
-      errors.identity = issue.message;
+      errors.identity = <ApiText>{issue.message}</ApiText>;
     } else if (FIELDS.includes(issue.path as Field)) {
-      errors[issue.path as Field] = issue.message;
+      errors[issue.path as Field] = <ApiText>{issue.message}</ApiText>;
     }
   }
   return Object.keys(errors).length > 0 ? errors : null;

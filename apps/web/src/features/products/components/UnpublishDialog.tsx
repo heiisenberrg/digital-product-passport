@@ -6,7 +6,6 @@ import { useId } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { useToast } from '@/components/feedback/Toaster';
 import { useMessages } from '@/i18n/I18nProvider';
-import { ApiError } from '@/lib/api/client';
 import { type PassportBrief, useUnpublish } from '../api';
 
 interface UnpublishDialogProps {
@@ -39,18 +38,9 @@ export function UnpublishDialog({
         toast.success(words.done(product.name));
         onClose();
       },
-      onError: (error) => {
-        // A 404 or 409 comes with the API's own sentence, in English
-        // ("Only a published product can be unpublished."). English shows it
-        // alone, as the toast always has; Italian puts a heading before it.
-        const detail =
-          error instanceof ApiError &&
-          (error.status === 404 || error.status === 409)
-            ? error.body.detail
-            : undefined;
-        if (detail) toast.error(error, words.refused(detail));
-        else toast.error(error);
-      },
+      // A 404 or 409 comes with the API's own sentence ("Only a published
+      // product can be unpublished."): the toast words it as it does any.
+      onError: (error) => toast.error(error),
     });
 
   return (

@@ -7,6 +7,7 @@ import FormHelperText from '@mui/material/FormHelperText';
 import FormLabel from '@mui/material/FormLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
+import type { ReactNode } from 'react';
 import type { UserRole } from '@/features/auth/session';
 import { useMessages } from '@/i18n/I18nProvider';
 import type { Messages } from '@/i18n/messages';
@@ -26,7 +27,7 @@ interface RoleFieldProps {
   /** This role can't be chosen (Editor, for the last active administrator). */
   lockedOut?: UserRole;
   /** Red, under the cards: why a role can't be chosen, or the server's refusal. */
-  error?: string;
+  error?: ReactNode;
   /** Grey, under the cards. */
   hint?: string;
 }

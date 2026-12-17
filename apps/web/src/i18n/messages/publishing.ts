@@ -41,11 +41,6 @@ export const en = {
       `Its public passport is withdrawn: the QR code and link show ‘This passport is no longer available’. The product stays as a draft and keeps its passport ID and QR code. Publishing again makes the passport active as version ${nextVersion}.`,
     confirm: 'Unpublish',
     done: (name: string) => `Unpublished “${name}”.`,
-    /**
-     * A 404 or 409 and the API's sentence, in English: alone in English, as
-     * before; under an Italian heading in Italian.
-     */
-    refused: (detail: string) => detail,
   },
 
   qrDialog: {
@@ -264,7 +259,6 @@ export const it: typeof en = {
       `Il passaporto pubblico viene ritirato: il codice QR e il link mostrano ‘Questo passaporto non è più disponibile’. Il prodotto torna in bozza e mantiene l’ID del passaporto e il codice QR. Una nuova pubblicazione riattiva il passaporto come versione ${nextVersion}.`,
     confirm: 'Ritira',
     done: (name) => `Hai ritirato “${name}”.`,
-    refused: (detail) => `Ritiro non riuscito. ${detail}`,
   },
 
   qrDialog: {

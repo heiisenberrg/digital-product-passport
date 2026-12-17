@@ -1,4 +1,5 @@
 import { formatsFor } from '@/i18n/format';
+import { withArticle } from '@/i18n/italian';
 
 /**
  * Words for the public passport page, its PDF and the passports list. `it`
@@ -188,9 +189,10 @@ export const it: typeof en = {
   // "La certificazione": feminine.
   valid: 'Valida',
   expired: 'Scaduta',
-  issued: 'Rilasciata il',
-  expiredOn: 'Scaduta il',
-  validUntil: 'Valida fino al',
+  // Labels above a date: nouns, so no article ("il 9", "l’8") comes first.
+  issued: 'Data di rilascio',
+  expiredOn: 'Data di scadenza',
+  validUntil: 'Data di scadenza',
   doesntExpire: 'Senza scadenza',
   certificatePdf: 'PDF del certificato',
   noSustainability: 'Ancora nessun dato di sostenibilità',
@@ -201,7 +203,7 @@ export const it: typeof en = {
   createdOnPublish:
     'L’ID del passaporto e il codice QR vengono creati alla prima pubblicazione.',
   passportId: 'ID passaporto',
-  created: 'Creato il',
+  created: 'Data di creazione',
   firstPublished: 'Prima pubblicazione',
   status: 'Stato',
   active: 'Attivo',
@@ -226,7 +228,7 @@ export const it: typeof en = {
   gone: {
     withdrawnTitle: 'Questo passaporto non è più disponibile',
     withdrawnText: (organization, day) =>
-      `${organization} ha ritirato questo prodotto il ${day}.`,
+      `${organization} ha ritirato questo prodotto ${withArticle('il', day)}.`,
     notFoundTitle: 'Non troviamo questo passaporto',
     notFoundText: 'Controlla il link o scansiona di nuovo il codice QR.',
   },
@@ -248,7 +250,7 @@ export const it: typeof en = {
     title: 'Titolo',
     documentsFromLink: 'Puoi scaricare i documenti dal link del passaporto.',
     generated: (day, version, url) =>
-      `Generato il ${day} dalla versione ${version} del passaporto · ${url}`,
+      `Generato ${withArticle('il', day)} dalla versione ${version} del passaporto · ${url}`,
     pageOf: (page, total) => `Pagina ${page} di ${total}`,
     fileWord: 'passaporto',
   },
@@ -288,8 +290,8 @@ export const it: typeof en = {
     whenWithdrawn:
       'Un passaporto viene ritirato quando il suo prodotto viene eliminato o non è più pubblicato.',
     whenActive: 'Un passaporto è attivo finché il suo prodotto è pubblicato.',
-    productDeleted: (day) => `Prodotto eliminato il ${day}`,
-    unpublishedOn: (day) => `Ritirato il ${day}`,
+    productDeleted: (day) => `Prodotto eliminato ${withArticle('il', day)}`,
+    unpublishedOn: (day) => `Ritirato ${withArticle('il', day)}`,
     lastPublished: 'Ultima pubblicazione',
     actions: 'Azioni',
     showQr: (product) => `Mostra il codice QR di ${product}`,

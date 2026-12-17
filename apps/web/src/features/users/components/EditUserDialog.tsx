@@ -8,9 +8,10 @@ import Link from '@mui/material/Link';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import Switch from '@mui/material/Switch';
 import NextLink from 'next/link';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { AppDialog } from '@/components/dialogs/AppDialog';
+import { apiFieldError } from '@/components/feedback/ApiText';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { PASSWORD_MIN } from '@/features/auth/passwords';
@@ -22,7 +23,7 @@ import { RoleField } from './RoleField';
 
 const FIELDS = ['role', 'isActive', 'password'] as const;
 type Field = (typeof FIELDS)[number];
-type Errors = Partial<Record<Field, string>>;
+type Errors = Partial<Record<Field, ReactNode>>;
 
 const HINT = { fontSize: 13, lineHeight: '18px', color: 'text.secondary' };
 
@@ -119,7 +120,7 @@ export function EditUserDialog({
           const fromServer: Errors = {};
           if (error instanceof ApiError) {
             for (const field of FIELDS) {
-              const message = error.fieldError(field);
+              const message = apiFieldError(error, field);
               if (message) fromServer[field] = message;
             }
           }
@@ -248,7 +249,7 @@ function ActiveRow({
   checked: boolean;
   disabled: boolean;
   hint: string;
-  error?: string;
+  error?: ReactNode;
   onChange: (checked: boolean) => void;
 }) {
   const t = useMessages();

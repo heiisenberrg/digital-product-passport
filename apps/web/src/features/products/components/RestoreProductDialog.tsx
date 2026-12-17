@@ -7,6 +7,7 @@ import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
+import { ApiText } from '@/components/feedback/ApiText';
 import { useToast } from '@/components/feedback/Toaster';
 import { useLocale, useMessages } from '@/i18n/I18nProvider';
 import type { Messages } from '@/i18n/messages';
@@ -115,7 +116,7 @@ export function RestoreProductDialog({
             ) : (
               <>
                 <AlertTitle>{words.cantRestore}</AlertTitle>
-                {refusal}
+                <ApiText>{refusal}</ApiText>
               </>
             )}
           </Alert>

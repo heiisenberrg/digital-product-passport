@@ -6,6 +6,7 @@ import OutlinedInput from '@mui/material/OutlinedInput';
 import { type FormEvent, useState } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
 import { describedBy, FormField } from '@/components/form/FormField';
+import { apiFieldError } from '@/components/feedback/ApiText';
 import { useToast } from '@/components/feedback/Toaster';
 import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
@@ -34,7 +35,7 @@ export function CategoryNameDialog({
   const nameError = emptyError
     ? words.nameDialog.enterName
     : save.error instanceof ApiError
-      ? save.error.fieldError('name')
+      ? apiFieldError(save.error, 'name')
       : undefined;
   const hint = category
     ? words.nameDialog.currently(category.name)

@@ -15,6 +15,7 @@ import OutlinedInput from '@mui/material/OutlinedInput';
 import Typography from '@mui/material/Typography';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useState } from 'react';
+import { apiFieldError } from '@/components/feedback/ApiText';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
 import { useMessages } from '@/i18n/I18nProvider';
@@ -53,8 +54,8 @@ export function SignInForm() {
 
   const failure = failureOf(signIn.error);
   const apiError = signIn.error instanceof ApiError ? signIn.error : null;
-  const emailError = apiError?.fieldError('email');
-  const passwordError = apiError?.fieldError('password');
+  const emailError = apiFieldError(apiError, 'email');
+  const passwordError = apiFieldError(apiError, 'password');
   // How long the API asked to wait (Retry-After), if it said.
   const wait = apiError?.retryAfter;
 

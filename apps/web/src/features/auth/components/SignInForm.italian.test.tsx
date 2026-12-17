@@ -85,6 +85,31 @@ describe('the sign-in page in Italian', () => {
     expect(screen.getByRole('button', { name: 'Accedi' })).toBeDisabled();
   });
 
+  it('marks the API’s field error as English', async () => {
+    fetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Validation failed',
+          status: 400,
+          errors: [{ path: 'email', message: 'Enter a valid email address.' }],
+        }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      ),
+    );
+    const { user } = signInPage();
+    await user.type(screen.getByLabelText('Email'), 'ada');
+    await user.type(screen.getByLabelText('Password'), 'not-a-real-password');
+    await user.click(screen.getByRole('button', { name: 'Accedi' }));
+
+    expect(
+      await screen.findByText('Enter a valid email address.'),
+    ).toHaveAttribute('lang', 'en');
+  });
+
   it('switches back to English from the corner of the form', async () => {
     const { user } = signInPage();
 

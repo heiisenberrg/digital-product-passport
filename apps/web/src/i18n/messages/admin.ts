@@ -1,3 +1,5 @@
+import { withArticle } from '@/i18n/italian';
+
 /**
  * Words for users, categories and the organization. `it` has the type of
  * `en`, so a missing or misspelled key fails the build. Names of people,
@@ -277,7 +279,7 @@ export const it: typeof en = {
     archiveCategory: (name) => `Archivia ${name}`,
     // "Categoria" is feminine: archiviate, archiviata.
     archivedCount: (count) => `Archiviate (${count})`,
-    archivedOn: (date) => `Archiviata il ${date}`,
+    archivedOn: (date) => `Archiviata ${withArticle('il', date)}`,
 
     archiveDialog: {
       title: (name) => `Archiviare ${name}?`,

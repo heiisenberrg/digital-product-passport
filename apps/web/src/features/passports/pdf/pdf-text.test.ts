@@ -122,6 +122,16 @@ describe('the PDF’s words in Italian', () => {
     expect(pageOf(1, 2, 'it')).toBe('Pagina 1 di 2');
   });
 
+  it.each([
+    [8, 'Generato l’8 dic 2026'],
+    [11, 'Generato l’11 dic 2026'],
+    [1, 'Generato l’1 dic 2026'],
+  ])('elides the article before day %i', (day, start) => {
+    expect(
+      generatedLine(new Date(2026, 11, day, 9, 30), 3, 'https://x', 'it'),
+    ).toBe(`${start} dalla versione 3 del passaporto · https://x`);
+  });
+
   it('words the figures with Italian numbers and units', () => {
     expect(
       sustainabilityFigures(

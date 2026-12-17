@@ -105,6 +105,38 @@ describe('the public passport in Italian', () => {
     expect(screen.getByRole('group', { name: 'Lingua' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['2026-12-08', 'l’8 dic 2026'],
+    ['2026-12-11', 'l’11 dic 2026'],
+    ['2026-12-01', 'l’1 dic 2026'],
+  ])('elides the article before the day withdrawn, %s', (day, words) => {
+    renderWithProviders(
+      <PassportWithdrawn
+        passport={{
+          publicId: PASSPORT.passport!.publicId,
+          withdrawnOn: day,
+          organization: PASSPORT.organization,
+        }}
+        locale="it"
+      />,
+      { locale: 'it' },
+    );
+
+    expect(
+      screen.getByText(`Test Outdoor ha ritirato questo prodotto ${words}.`),
+    ).toBeInTheDocument();
+  });
+
+  it('labels its dates with nouns, which need no article', () => {
+    renderWithProviders(<PassportView passport={PASSPORT} locale="it" />, {
+      locale: 'it',
+    });
+
+    expect(screen.getByText('Data di rilascio')).toBeInTheDocument();
+    expect(screen.getByText('Data di scadenza')).toBeInTheDocument();
+    expect(screen.getByText('Data di creazione')).toBeInTheDocument();
+  });
+
   it('says in Italian when a link leads to no passport', () => {
     renderWithProviders(<PassportNotFound locale="it" />, { locale: 'it' });
 

@@ -14,11 +14,13 @@ import Typography from '@mui/material/Typography';
 import {
   type ChangeEvent,
   type FormEvent,
+  type ReactNode,
   useId,
   useRef,
   useState,
 } from 'react';
 import { AppDialog } from '@/components/dialogs/AppDialog';
+import { ApiText, apiFieldError } from '@/components/feedback/ApiText';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { DropZone } from '@/components/upload/DropZone';
@@ -36,7 +38,7 @@ const TEXT_MAX = 200;
 
 type Field = 'name' | 'issuingAuthority' | 'issueDate' | 'expiryDate' | 'file';
 type Values = Omit<CertificationInput, 'file'>;
-type Errors = Partial<Record<Field, string>>;
+type Errors = Partial<Record<Field, ReactNode>>;
 
 /** In the order they appear, for moving focus to the first error. */
 const FIELDS: readonly Field[] = [
@@ -410,11 +412,11 @@ function without(errors: Errors, field: Field): Errors {
 function fieldErrors(error: Error): Errors {
   if (!(error instanceof ApiError)) return {};
   if (error.status === 413 || error.status === 415) {
-    return { file: error.message };
+    return { file: <ApiText>{error.message}</ApiText> };
   }
   const found: Errors = {};
   for (const field of FIELDS) {
-    const message = error.fieldError(field);
+    const message = apiFieldError(error, field);
     if (message) found[field] = message;
   }
   return found;

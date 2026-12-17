@@ -15,7 +15,8 @@ import RadioGroup from '@mui/material/RadioGroup';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { ApiText } from '@/components/feedback/ApiText';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
@@ -40,7 +41,7 @@ type Figure =
 type Field = Figure | 'isRecyclable';
 /** Text as typed; '' is "not entered". */
 type Values = Record<Figure, string> & { isRecyclable: '' | 'yes' | 'no' };
-type Errors = Partial<Record<Field, string>>;
+type Errors = Partial<Record<Field, ReactNode>>;
 
 /**
  * The four figures and the API's limits. Their labels, units and range
@@ -426,7 +427,9 @@ function serverErrors(error: unknown): Errors | null {
   ]);
   const errors: Errors = {};
   for (const issue of error.body.errors ?? []) {
-    if (fields.has(issue.path)) errors[issue.path as Field] = issue.message;
+    if (fields.has(issue.path)) {
+      errors[issue.path as Field] = <ApiText>{issue.message}</ApiText>;
+    }
   }
   return Object.keys(errors).length > 0 ? errors : null;
 }

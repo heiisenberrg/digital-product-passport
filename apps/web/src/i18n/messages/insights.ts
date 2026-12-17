@@ -5,6 +5,7 @@
  * as they are.
  */
 import { formatsFor } from '@/i18n/format';
+import { withArticle } from '@/i18n/italian';
 import type { components } from '@/lib/api/schema';
 
 type AuditAction = components['schemas']['AuditAction'];
@@ -392,7 +393,7 @@ export const it: typeof en = {
     certificatesExpired: (count) =>
       count === 1 ? 'Certificato scaduto' : `${count} certificati scaduti`,
     certificationOn: (certification) => `${certification} di`,
-    expiredOn: (date) => `è scaduto il ${date}.`,
+    expiredOn: (date) => `è scaduto ${withArticle('il', date)}.`,
     draftsMissing: (count) =>
       `${itNumber(count)} ${count === 1 ? 'bozza' : 'bozze'} senza dati di sostenibilità`,
     andMore: (count) => `e altri ${count}.`,

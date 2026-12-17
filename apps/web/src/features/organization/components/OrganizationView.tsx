@@ -10,9 +10,16 @@ import Select from '@mui/material/Select';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, useId, useMemo, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
+import { ApiText } from '@/components/feedback/ApiText';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
@@ -37,7 +44,7 @@ import { OrganizationTabs } from './OrganizationTabs';
 const FIELDS = ['name', 'website', 'brandColor', 'timezone'] as const;
 type Field = (typeof FIELDS)[number];
 type Values = Record<Field, string>;
-type Errors = Partial<Record<Field, string>>;
+type Errors = Partial<Record<Field, ReactNode>>;
 
 /** The API's limits and messages (organization.schemas.ts, files/uploads.ts). */
 const NAME_MAX = 120;
@@ -527,7 +534,7 @@ function fieldErrorsOf(error: unknown): Errors | null {
   const errors: Errors = {};
   for (const issue of error.body.errors ?? []) {
     if (FIELDS.includes(issue.path as Field))
-      errors[issue.path as Field] = issue.message;
+      errors[issue.path as Field] = <ApiText>{issue.message}</ApiText>;
   }
   return Object.keys(errors).length > 0 ? errors : null;
 }

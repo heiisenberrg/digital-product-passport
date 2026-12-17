@@ -1,4 +1,5 @@
 import { formatsFor } from '@/i18n/format';
+import { withArticle } from '@/i18n/italian';
 
 /**
  * Words for the product list: filters, quick search, new product and deleted
@@ -277,7 +278,7 @@ export const it: typeof en = {
     noMatchForFilters: 'Nessun prodotto corrisponde a questi filtri',
     clearSearch: 'Cancella la ricerca',
     clearFilters: 'Rimuovi i filtri',
-    edited: (date) => `Modificato il ${date}`,
+    edited: (date) => `Modificato ${withArticle('il', date)}`,
     passportWithdrawn: 'Passaporto ritirato',
     loading: 'Caricamento dei prodotti',
   },
@@ -353,7 +354,7 @@ export const it: typeof en = {
       `${itCount(total, 'prodotto eliminato', 'prodotti eliminati')}, in ${itCount(pages, 'pagina', 'pagine')}.`,
     sku: 'SKU',
     deletedColumn: 'Eliminato',
-    deletedOn: (date) => `Eliminato il ${date}`,
+    deletedOn: (date) => `Eliminato ${withArticle('il', date)}`,
     noPassport: 'Nessun passaporto · mai pubblicato',
     restoreOf: (name) => `Ripristina ${name}`,
     loading: 'Caricamento dei prodotti eliminati',

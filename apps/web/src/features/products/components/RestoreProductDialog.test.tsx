@@ -72,6 +72,11 @@ describe('RestoreProductDialog', () => {
 
     expect(alert).toHaveTextContent(`Impossibile ripristinare${REASON}`);
     expect(screen.getByRole('button', { name: 'OK' })).toBeInTheDocument();
+    // Read out as English: the Italian heading isn't, the API's sentence is.
+    expect(screen.getByText(REASON)).toHaveAttribute('lang', 'en');
+    expect(screen.getByText('Impossibile ripristinare')).not.toHaveAttribute(
+      'lang',
+    );
   });
 
   it('keeps the English refusal as one sentence', async () => {

@@ -22,8 +22,9 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
+import { ApiText } from '@/components/feedback/ApiText';
 import { useToast } from '@/components/feedback/Toaster';
 import { useLeaveWarning } from '@/components/form/useLeaveWarning';
 import { useFormats, useMessages } from '@/i18n/I18nProvider';
@@ -48,7 +49,7 @@ interface Row {
   isRecyclable: boolean;
 }
 type Cell = 'name' | 'percentage' | 'originCountryCode';
-type RowErrors = Partial<Record<Cell, string>>;
+type RowErrors = Partial<Record<Cell, ReactNode>>;
 
 const FULL = 10_000; // 100%, in hundredths of a percent
 
@@ -99,7 +100,7 @@ function MaterialsForm({
   );
   const [rows, setRows] = useState(baseline);
   const [errors, setErrors] = useState<Record<number, RowErrors>>({});
-  const [listError, setListError] = useState<string | null>(null);
+  const [listError, setListError] = useState<ReactNode>(null);
   const [announcement, setAnnouncement] = useState('');
 
   const total = totalHundredths(rows);
@@ -527,7 +528,7 @@ function TotalMeter({ total }: { total: number }) {
   );
 }
 
-function CellError({ id, children }: { id: string; children?: string }) {
+function CellError({ id, children }: { id: string; children?: ReactNode }) {
   if (!children) return null;
   return (
     <Typography
@@ -650,7 +651,7 @@ function validate(rows: Row[], t: Messages) {
 function serverErrors(error: unknown, rows: Row[]) {
   if (!(error instanceof ApiError) || !error.body.errors?.length) return null;
   const errors: Record<number, RowErrors> = {};
-  let list: string | null = null;
+  let list: ReactNode = null;
   let first: { key: number; cell: Cell } | null = null;
   for (const issue of error.body.errors) {
     const match =
@@ -660,10 +661,13 @@ function serverErrors(error: unknown, rows: Row[]) {
     const row = match ? rows[Number(match[1])] : undefined;
     if (match && row) {
       const cell = match[2] as Cell;
-      errors[row.key] = { ...errors[row.key], [cell]: issue.message };
+      errors[row.key] = {
+        ...errors[row.key],
+        [cell]: <ApiText>{issue.message}</ApiText>,
+      };
       first ??= { key: row.key, cell };
     } else {
-      list ??= issue.message;
+      list ??= <ApiText>{issue.message}</ApiText>;
     }
   }
   return { errors, list, first };

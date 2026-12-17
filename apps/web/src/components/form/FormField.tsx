@@ -9,8 +9,11 @@ interface FormFieldProps {
   id: string;
   /** Usually text; can carry a tag such as "Needed to publish". */
   label: ReactNode;
-  /** Shown under the input in red, announced, and turns the input's border red. */
-  error?: string;
+  /**
+   * Shown under the input in red, announced, and turns the input's border
+   * red. The API's own message comes as <ApiText>.
+   */
+  error?: ReactNode;
   /** Grey help under the input; can hold a link. */
   hint?: ReactNode;
   required?: boolean;
@@ -21,7 +24,7 @@ interface FormFieldProps {
 }
 
 /** The ids of a field's messages, for the input's aria-describedby. */
-export function describedBy(id: string, error?: string, hint?: ReactNode) {
+export function describedBy(id: string, error?: ReactNode, hint?: ReactNode) {
   return (
     [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') ||
     undefined

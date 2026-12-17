@@ -13,8 +13,9 @@ import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useColorScheme } from '@mui/material/styles';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
+import { apiFieldError } from '@/components/feedback/ApiText';
 import { useToast } from '@/components/feedback/Toaster';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
@@ -117,7 +118,7 @@ function Profile() {
 
 const PASSWORD_FIELDS = ['current', 'next', 'confirm'] as const;
 type PasswordField = (typeof PASSWORD_FIELDS)[number];
-type PasswordErrors = Partial<Record<PasswordField, string>>;
+type PasswordErrors = Partial<Record<PasswordField, ReactNode>>;
 
 /** Current password, then the new one twice. Your other sign-ins end. */
 function ChangePassword() {
@@ -182,8 +183,8 @@ function ChangePassword() {
         onError: (error) => {
           const fromServer: PasswordErrors = {};
           if (error instanceof ApiError) {
-            const current = error.fieldError('currentPassword');
-            const next = error.fieldError('newPassword');
+            const current = apiFieldError(error, 'currentPassword');
+            const next = apiFieldError(error, 'newPassword');
             if (current) fromServer.current = current;
             if (next) fromServer.next = next;
           }
