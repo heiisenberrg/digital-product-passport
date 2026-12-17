@@ -5,6 +5,7 @@
   "scripts": {
     "test": "playwright test",
     "report": "playwright show-report",
+    "lint": "oxlint --type-aware .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --config ../apps/web/.prettierrc --write \"**/*.ts\"",
     "format:check": "prettier --config ../apps/web/.prettierrc --check \"**/*.ts\""
@@ -13,6 +14,8 @@
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.2",
     "@types/node": "^24.0.0",
+    "oxlint": "^1.58.0",
+    "oxlint-tsgolint": "^7.0.2001",
     "prettier": "^3.10.2",
     "typescript": "^5"
   }

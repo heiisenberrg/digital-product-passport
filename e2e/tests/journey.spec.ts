@@ -1,5 +1,31 @@
-import { expect, test, type Page } from '@playwright/test';
-import { pngImage, uniqueSku } from './support';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pdfFile, pngImage, uniqueSku } from './support';
+
+// With motion, as people see it: the one test that sees the motion end. The
+// others run with "reduce motion" (playwright.config.ts), in the final state at
+// once, so a start state that never ends (a QR code left covered, a section
+// left see-through) would pass them all.
+test.use({ reducedMotion: 'no-preference' });
+
+/** The element's computed value of a CSS property, as the browser has it now. */
+function cssOf(target: Locator, property: 'clipPath' | 'opacity') {
+  return () =>
+    target.evaluate(
+      (element, name) => getComputedStyle(element)[name],
+      property,
+    );
+}
+
+/** Chooses a file through the button that opens the file picker. */
+async function chooseFile(
+  page: Page,
+  button: Locator,
+  file: { name: string; mimeType: string; buffer: Buffer },
+) {
+  const chooser = page.waitForEvent('filechooser');
+  await button.click();
+  await (await chooser).setFiles(file);
+}
 
 /** Opens one of the product editor's tabs. */
 async function openSection(page: Page, name: string) {
@@ -81,24 +107,73 @@ test('a new product becomes a published passport that is scanned and counted', a
     await saveChanges(page);
   });
 
-  await test.step('upload a cover image', async () => {
+  await test.step('upload a cover image and a gallery picture', async () => {
     await openSection(page, 'Images');
-    const chooser = page.waitForEvent('filechooser');
-    await page
-      .getByRole('button', { name: 'Choose a file for the cover image' })
-      .click();
-    await (
-      await chooser
-    ).setFiles({
-      name: 'cover.png',
-      mimeType: 'image/png',
-      buffer: pngImage(),
-    });
+    await chooseFile(
+      page,
+      page.getByRole('button', { name: 'Choose a file for the cover image' }),
+      { name: 'cover.png', mimeType: 'image/png', buffer: pngImage() },
+    );
     // Uploaded: the zone now offers to replace it.
     await expect(
       page.getByRole('button', {
         name: 'Choose a file to replace the cover image',
       }),
+    ).toBeVisible();
+
+    await chooseFile(
+      page,
+      page.getByRole('button', { name: 'Choose files for the gallery' }),
+      { name: 'detail.png', mimeType: 'image/png', buffer: pngImage(48, 64) },
+    );
+    await expect(
+      page.getByRole('button', { name: 'Remove image 1' }),
+    ).toBeVisible();
+  });
+
+  await test.step('add a certification with its certificate', async () => {
+    await openSection(page, 'Certifications');
+    await page.getByRole('button', { name: 'Add certification' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add certification' });
+    await dialog
+      .getByRole('textbox', { name: /^Certification name/ })
+      .fill('Global Recycled Standard');
+    await dialog
+      .getByRole('textbox', { name: /^Issuing authority/ })
+      .fill('Control Union');
+    await dialog
+      .getByRole('textbox', { name: /^Issue date/ })
+      .fill('2026-03-01');
+    await chooseFile(
+      page,
+      dialog.getByRole('button', { name: 'Choose a file for the certificate' }),
+      {
+        name: 'grs.pdf',
+        mimeType: 'application/pdf',
+        buffer: pdfFile('Global Recycled Standard'),
+      },
+    );
+    await dialog.getByRole('button', { name: 'Add certification' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole('article', { name: 'Global Recycled Standard' }),
+    ).toBeVisible();
+  });
+
+  await test.step('attach its user manual', async () => {
+    await openSection(page, 'Documents');
+    await chooseFile(
+      page,
+      page.getByRole('button', { name: 'Choose a file for the user manual' }),
+      {
+        name: 'manual.pdf',
+        mimeType: 'application/pdf',
+        buffer: pdfFile('User manual'),
+      },
+    );
+    // Saved at once: the slot can now be emptied.
+    await expect(
+      page.getByRole('button', { name: 'Remove user manual' }),
     ).toBeVisible();
   });
 
@@ -119,6 +194,18 @@ test('a new product becomes a published passport that is scanned and counted', a
     const live = page.getByRole('dialog', { name: 'Version 1 is live' });
     const open = live.getByRole('link', { name: 'Open passport' });
     await expect(open).toBeVisible();
+    // The QR code draws itself in once it has loaded, and ends uncovered; the
+    // seal lands and stays.
+    const drawIn = live
+      .getByRole('img', { name: 'QR code linking to the product passport' })
+      .locator('..');
+    // Every inset 0, however the browser writes it: "inset(0px)",
+    // "inset(0px 0px 0%)". A part still covered ("37.5%") doesn't match.
+    await expect
+      .poll(cssOf(drawIn, 'clipPath'))
+      .toMatch(/^(none|inset\(0(px|%)?( 0(px|%)?){0,3}\))$/);
+    const seal = live.getByText('Published', { exact: true });
+    await expect.poll(cssOf(seal, 'opacity')).toBe('1');
     publicId = /\/passport\/([0-9a-f-]{36})/.exec(
       (await open.getAttribute('href')) ?? '',
     )![1]!;
@@ -135,6 +222,21 @@ test('a new product becomes a published passport that is scanned and counted', a
     await expect(
       page.getByText('Verified Product').filter({ visible: true }),
     ).toBeVisible();
+    // Each section rises in as it is scrolled to, and ends in place. Visible
+    // ones only, as above; a see-through one still counts as visible.
+    const sections = page.locator('[data-reveal]').filter({ visible: true });
+    expect(await sections.count()).toBeGreaterThan(0);
+    for (const section of await sections.all()) {
+      await section.scrollIntoViewIfNeeded();
+      await expect.poll(cssOf(section, 'opacity')).toBe('1');
+    }
+
+    // What the editor's other tabs added is on it too.
+    for (const text of ['Global Recycled Standard', 'User manual']) {
+      await expect(
+        page.getByText(text, { exact: true }).filter({ visible: true }).first(),
+      ).toBeVisible();
+    }
 
     const pdf = await page.request.get(`/passport/${publicId}/pdf`);
     expect(pdf.status()).toBe(200);
@@ -150,7 +252,10 @@ test('a new product becomes a published passport that is scanned and counted', a
       name: `Scan figures for ${name}`,
     });
     await expect(figures).toBeVisible();
-    const weekly = /Weekly scans\s*(\d+)/.exec(await figures.innerText());
-    expect(Number(weekly?.[1])).toBeGreaterThanOrEqual(1);
+    // Counted as a QR scan: the earlier visit was a direct one, so a count of
+    // all scans would pass even if /q counted nothing.
+    await expect(
+      page.getByRole('img', { name: /^QR code 1 scan, / }),
+    ).toBeVisible();
   });
 });

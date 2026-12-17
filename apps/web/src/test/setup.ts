@@ -9,8 +9,10 @@ import { LOCALE_COOKIE, LOCALE_PENDING_ATTRIBUTE } from '@/i18n/locale';
 afterEach(() => {
   cleanup();
   // A language a test switched to would carry on into the next: forget it.
+  // A date in the past, not Max-Age=0: happy-dom keeps a cookie that expires
+  // "now" until a millisecond has passed, and an empty one reads as English.
   if (typeof document !== 'undefined') {
-    document.cookie = `${LOCALE_COOKIE}=; Max-Age=0; Path=/`;
+    document.cookie = `${LOCALE_COOKIE}=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/`;
     document.documentElement.lang = 'en';
     document.documentElement.removeAttribute(LOCALE_PENDING_ATTRIBUTE);
   }

@@ -119,8 +119,8 @@ Run from the repository root.
 |---|---|
 | `pnpm dev:api` / `pnpm dev:web` | The API / web app with hot reload |
 | `pnpm build` | Builds both apps |
-| `pnpm lint` | oxlint (API, type-aware) and ESLint (web) |
-| `pnpm typecheck` | TypeScript in both apps |
+| `pnpm lint` | oxlint, type-aware (the API and the Playwright tests), and ESLint (web) |
+| `pnpm typecheck` | TypeScript in both apps and the Playwright tests |
 | `pnpm test` | Unit tests of both apps and the web app's component tests (Vitest) |
 | `pnpm test:int` | The API's integration tests: the real app on a real database (see *Tests*) |
 | `pnpm --filter api test:cov` | Both of the API's suites with coverage; fails below 80 % |
