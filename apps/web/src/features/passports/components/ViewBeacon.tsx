@@ -3,8 +3,14 @@
 import { useEffect } from 'react';
 import { api } from '@/lib/api/client';
 
-/** sessionStorage key of a passport already counted in this browser session. */
-const countedKey = (publicId: string) => `dpp:viewed:${publicId}`;
+/**
+ * The passports already counted in this browser session: a cookie, which every
+ * tab shares (sessionStorage is one per tab). It has no expiry, so it ends with
+ * the browser session, and only /passport pages see it.
+ */
+const VIEWED_COOKIE = 'viewed_passports';
+/** The most recent passports it keeps: 30 ids stay near 1 KB. */
+const VIEWED_MAX = 30;
 
 /**
  * Counts a visit to a public passport, once per browser session. A visit from
@@ -21,9 +27,9 @@ export function ViewBeacon({ publicId }: { publicId: string }) {
       window.history.replaceState(null, '', url);
     }
 
-    const key = countedKey(publicId);
-    if (sessionValue(key)) return;
-    remember(key);
+    const viewed = viewedPassports();
+    if (viewed.includes(publicId)) return;
+    remember([...viewed, publicId]);
     if (fromQr) return;
     // Counting is best effort: a visitor never sees it fail.
     api
@@ -37,18 +43,22 @@ export function ViewBeacon({ publicId }: { publicId: string }) {
   return null;
 }
 
-/** Storage can be turned off (some private modes): then every load counts. */
-function sessionValue(key: string): string | null {
+/** Cookies can be turned off: then nothing is remembered and every load counts. */
+function viewedPassports(): string[] {
   try {
-    return window.sessionStorage.getItem(key);
+    const pair = document.cookie
+      .split('; ')
+      .find((cookie) => cookie.startsWith(`${VIEWED_COOKIE}=`));
+    return pair ? pair.slice(VIEWED_COOKIE.length + 1).split('.') : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-function remember(key: string): void {
+/** Public ids are UUIDs, so a dot can join them. */
+function remember(ids: string[]): void {
   try {
-    window.sessionStorage.setItem(key, '1');
+    document.cookie = `${VIEWED_COOKIE}=${ids.slice(-VIEWED_MAX).join('.')}; Path=/passport; SameSite=Lax`;
   } catch {
     // Not stored: the next load counts again.
   }

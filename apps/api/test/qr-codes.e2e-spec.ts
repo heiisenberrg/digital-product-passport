@@ -3,7 +3,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './support/create-test-app.js';
-import { bearerFor, createOrganization } from './support/fixtures.js';
+import {
+  bearerFor,
+  createOrganization,
+  testClientAddress,
+} from './support/fixtures.js';
 
 type Headers = { Authorization: string };
 
@@ -178,6 +182,24 @@ describe('QR codes (e2e)', () => {
       expect(
         (preview.body as { passport: { qrCode: string } }).passport.qrCode,
       ).toBe(`/products/${productId}/qr`);
+    });
+
+    it('allows 120 a minute per address, then answers 429', async () => {
+      const { publicId } = await published();
+      const code = (address: string) =>
+        http().get(`/passport/${publicId}/qr`).set('X-Forwarded-For', address);
+      const visitor = testClientAddress();
+      for (let request = 0; request < 120; request++) {
+        await code(visitor).expect(200);
+      }
+
+      const limited = await code(visitor).expect(429);
+      expect(limited.body).toMatchObject({
+        status: 429,
+        detail: 'Too many requests. Try again in a minute.',
+      });
+      // Another visitor is not affected.
+      await code(testClientAddress()).expect(200);
     });
 
     it('is gone with the passport, and unknown for an unknown one', async () => {

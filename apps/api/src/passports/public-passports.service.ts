@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '../cache/cache.service.js';
 import { dayIn, todayIn } from '../common/dates.js';
@@ -41,11 +41,12 @@ const PASSPORT_CACHE = 'passport:v1';
 /**
  * A public passport as cached: the live version or the withdrawn notice, with
  * what decides whether it is still current: its organization's revision when
- * it was read, and the day it was read on (expiry labels depend on today).
+ * it was read (undefined when Redis couldn't say: then it isn't kept), and the
+ * day it was read on (expiry labels depend on today).
  */
 type PassportEntry = {
   organizationId: string;
-  revision: string;
+  revision: string | undefined;
   timeZone: string;
   day: string;
 } & (
@@ -64,6 +65,7 @@ export function publicFileUrl(publicId: string, fileId: string): string {
  */
 @Injectable()
 export class PublicPassportsService {
+  private readonly logger = new Logger(PublicPassportsService.name);
   private readonly publicBaseUrl: string;
 
   constructor(
@@ -76,24 +78,30 @@ export class PublicPassportsService {
 
   /**
    * The live version, with whether its content still hashes to the value saved
-   * when it was published. 404 for an unknown id, 410 once withdrawn.
+   * when it was published, and whether it came from the cache (`cache`, for
+   * the X-Cache header). 404 for an unknown id, 410 once withdrawn.
    */
-  async view(publicId: string): Promise<PublicPassport> {
-    const entry = await this.entry(publicId);
+  async view(
+    publicId: string,
+  ): Promise<{ passport: PublicPassport; cache: 'hit' | 'miss' }> {
+    const { entry, cache } = await this.entry(publicId);
     if (entry.withdrawn) {
       throw new GoneError('This passport was withdrawn.', {
         passport: entry.passport,
       });
     }
-    return entry.passport;
+    return { passport: entry.passport, cache };
   }
 
   /**
    * From the cache while its organization has changed nothing (publishing,
    * unpublishing, deleting and restoring are changes) on the same day, for an
-   * hour at most; otherwise read and kept. Unknown ids aren't cached.
+   * hour at most; otherwise read and kept. Unknown ids aren't cached. Logs
+   * which, at debug level.
    */
-  private async entry(publicId: string): Promise<PassportEntry> {
+  private async entry(
+    publicId: string,
+  ): Promise<{ entry: PassportEntry; cache: 'hit' | 'miss' }> {
     const key = `${PASSPORT_CACHE}:${publicId}`;
     const cached = await this.cache.get<PassportEntry>(key);
     // Read before the database when the organization is known, so a change
@@ -102,15 +110,21 @@ export class PublicPassportsService {
     if (cached) {
       revision = await this.cache.revision(cached.organizationId);
       if (
+        revision !== undefined &&
         cached.revision === revision &&
         cached.day === todayIn(cached.timeZone)
       ) {
-        return cached;
+        this.logger.debug(`Passport ${publicId}: cache hit`);
+        return { entry: cached, cache: 'hit' };
       }
     }
     const entry = await this.read(publicId, revision);
-    await this.cache.set(key, entry, PASSPORT_TTL_MS);
-    return entry;
+    // Without a revision, nothing could tell later whether it is still current.
+    if (entry.revision !== undefined) {
+      await this.cache.set(key, entry, PASSPORT_TTL_MS);
+    }
+    this.logger.debug(`Passport ${publicId}: cache miss`);
+    return { entry, cache: 'miss' };
   }
 
   private async read(

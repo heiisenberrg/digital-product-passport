@@ -47,7 +47,15 @@ export async function GET(
     const generatedAt = new Date();
     const pdf = await pdfs.get(
       pdfKey(passport, formatShortDate(generatedAt), locale),
-      () => renderPassportPdf(passport, generatedAt, locale),
+      // The visitor's address (instrumentation.ts added it), so the API
+      // counts the PDF's requests against them.
+      () =>
+        renderPassportPdf(
+          passport,
+          generatedAt,
+          locale,
+          request.headers.get('x-forwarded-for') ?? undefined,
+        ),
     );
     if (!pdf) {
       return errorResponse(

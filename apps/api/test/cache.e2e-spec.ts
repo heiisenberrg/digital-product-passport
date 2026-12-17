@@ -196,6 +196,17 @@ describe('Cache and rate limits on Redis (e2e)', () => {
     expect(back.body).toMatchObject({ passport: { version: 2 } });
   });
 
+  it('says in X-Cache whether the cache answered a passport', async () => {
+    const org = await organization();
+    const { publicId } = await published(org, 'NVK-C-20');
+
+    const first = await http().get(`/passport/${publicId}`).expect(200);
+    const second = await http().get(`/passport/${publicId}`).expect(200);
+
+    expect(first.headers['x-cache']).toBe('miss');
+    expect(second.headers['x-cache']).toBe('hit');
+  });
+
   it('keeps one count of sign-in attempts for every API instance', async () => {
     const { app: other } = await bootWith(REDIS_TEST_URL);
     try {

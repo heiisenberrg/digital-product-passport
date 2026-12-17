@@ -31,6 +31,14 @@ export const healthStatusSchema = z
 export type HealthStatus = z.infer<typeof healthStatusSchema>;
 
 /**
+ * How long the database check may take. A database that hangs, rather than
+ * refusing, would otherwise hold the answer for the pool's 5 s connection
+ * timeout, past the status page's 3 s: it would show "API unreachable"
+ * instead of "database down".
+ */
+export const DATABASE_CHECK_TIMEOUT_MS = 2_000;
+
+/**
  * GET /health: is the API alive, can it reach the database, and is the cache up?
  *
  * Docker (web waits for api to be healthy), hosting platforms and the web app's
@@ -90,7 +98,10 @@ export class HealthController {
   }> {
     const started = performance.now();
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await timeLimit(
+        this.prisma.$queryRaw`SELECT 1`,
+        DATABASE_CHECK_TIMEOUT_MS,
+      );
       return {
         state: 'up',
         latencyMs: Math.round(performance.now() - started),
@@ -99,6 +110,22 @@ export class HealthController {
       this.logger.warn(`Database health check failed: ${describeError(error)}`);
       return { state: 'down', latencyMs: null };
     }
+  }
+}
+
+/**
+ * The call's answer, or an error once `ms` have passed. The query itself keeps
+ * going (it can't be cancelled); its late answer is simply ignored.
+ */
+async function timeLimit<T>(call: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer in ${ms} ms`)), ms);
+  });
+  try {
+    return await Promise.race([call, late]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

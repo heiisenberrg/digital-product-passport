@@ -1,6 +1,11 @@
-import { mockCountry } from './geo-locator.js';
+import type { ConfigService } from '@nestjs/config';
+import type { Request } from 'express';
+import type { Env } from '../config/env.schema.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import { type GeoLocator, mockCountry } from './geo-locator.js';
+import { TrackingService } from './tracking.service.js';
 import { parseUserAgent } from './user-agent.js';
-import { preferredLanguage, regionOf } from './visitor.js';
+import { preferredLanguage, regionOf, visitorOf } from './visitor.js';
 
 const UA = {
   iphone:
@@ -35,6 +40,7 @@ describe('parseUserAgent', () => {
   });
 
   it('reads computers as desktops, with macOS spelled as Apple does', () => {
+    // Windows 11 sends "Windows NT 10.0" too: without Client Hints, it's 10.
     expect(parseUserAgent(UA.windows)).toEqual({
       browser: 'Chrome',
       browserVersion: '131',
@@ -46,6 +52,26 @@ describe('parseUserAgent', () => {
       os: 'macOS',
       deviceType: 'DESKTOP',
     });
+  });
+
+  it('tells Windows 11 from 10 by the Client Hints the page asked for', () => {
+    const windows = (version: string | null) => ({
+      platform: '"Windows"',
+      platformVersion: version === null ? null : `"${version}"`,
+    });
+    // Microsoft's rule: platform version 13 and up is 11, 1 to 10 is 10.
+    expect(parseUserAgent(UA.windows, windows('15.0.0')).osVersion).toBe('11');
+    expect(parseUserAgent(UA.windows, windows('13.0.0')).osVersion).toBe('11');
+    expect(parseUserAgent(UA.windows, windows('10.0.0')).osVersion).toBe('10');
+    expect(parseUserAgent(UA.windows, windows('1.0.0')).osVersion).toBe('10');
+    // No version (not asked for), or hints about another system: the user agent's.
+    expect(parseUserAgent(UA.windows, windows(null)).osVersion).toBe('10');
+    expect(
+      parseUserAgent(UA.windows, {
+        platform: '"macOS"',
+        platformVersion: '"15.0.0"',
+      }).osVersion,
+    ).toBe('10');
   });
 
   it('knows nothing about curl, or no user agent', () => {
@@ -127,5 +153,57 @@ describe('mockCountry', () => {
       expect(mockCountry({ ip, language: 'en' }, codes)).toBeNull();
     }
     expect(mockCountry({ ip: null, language: null }, codes)).toBeNull();
+  });
+});
+
+describe('a direct visit from Windows 11', () => {
+  // What Chrome sends once the passport page asked for the version (Accept-CH).
+  const headers: Record<string, string> = {
+    'user-agent': UA.windows,
+    'sec-ch-ua-platform': '"Windows"',
+    'sec-ch-ua-platform-version': '"15.0.0"',
+  };
+  const request = {
+    ip: '203.0.113.7',
+    get: (name: string) => headers[name.toLowerCase()],
+  } as unknown as Request;
+
+  it('keeps the request’s platform hints with the visitor', () => {
+    expect(visitorOf(request).clientHints).toEqual({
+      platform: '"Windows"',
+      platformVersion: '"15.0.0"',
+    });
+  });
+
+  it('is recorded as Windows 11', async () => {
+    const create = vi.fn().mockResolvedValue({});
+    const prisma = {
+      passport: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'passport-1',
+          organizationId: 'org-1',
+          status: 'PUBLISHED',
+          currentVersionId: 'version-1',
+        }),
+      },
+      scanEvent: { create },
+    } as unknown as PrismaService;
+    const geo = {
+      countryOf: () => Promise.resolve(null),
+    } as unknown as GeoLocator;
+    const config = {
+      get: () => 'http://localhost:3000',
+    } as unknown as ConfigService<Env, true>;
+    const tracking = new TrackingService(prisma, geo, config);
+
+    await tracking.recordView('passport-1', visitorOf(request));
+
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        source: 'DIRECT',
+        os: 'Windows',
+        osVersion: '11',
+      }),
+    });
   });
 });

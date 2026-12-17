@@ -1532,7 +1532,7 @@
     },
     "/passport/{publicId}": {
       "get": {
-        "description": "The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published.",
+        "description": "The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published. The `X-Cache` header says whether the cache answered (`hit`) or the database (`miss`).",
         "operationId": "PublicPassports_view",
         "parameters": [
           {
@@ -1548,6 +1548,18 @@
         ],
         "responses": {
           "200": {
+            "headers": {
+              "X-Cache": {
+                "description": "`hit`: served from the cache; `miss`: read from the database.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "hit",
+                    "miss"
+                  ]
+                }
+              }
+            },
             "description": "",
             "content": {
               "application/json": {
@@ -1865,7 +1877,7 @@
     },
     "/passport/{publicId}/qr": {
       "get": {
-        "description": "An SVG, for \"Scan to open this passport\", or a PNG for documents that can’t embed SVG, such as the passport’s PDF.",
+        "description": "An SVG, for \"Scan to open this passport\", or a PNG for documents that can’t embed SVG, such as the passport’s PDF. 120 requests a minute per client address.",
         "operationId": "QrCodes_passport",
         "parameters": [
           {
@@ -1942,6 +1954,21 @@
           },
           "410": {
             "description": "Gone: it existed but was withdrawn.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: wait and try again.",
             "content": {
               "image/svg+xml": {
                 "schema": {

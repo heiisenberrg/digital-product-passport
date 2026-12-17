@@ -181,6 +181,10 @@ erDiagram
   | Dashboard, analytics, passports list | ✓ | ✓ | |
   | Public passport, QR redirect, view beacon, health | ✓ | ✓ | ✓ |
 
+- **Public limits:** per client address, QR scans and the view beacon share 60 a minute, so
+  no one inflates a passport's views, and a passport's QR code, drawn on request, allows 120.
+  The web server's own requests for a PDF pass the visitor's address on, so they count
+  against that visitor, not against everyone.
 - **CSRF:** writes are refused when the browser reports another site (`Sec-Fetch-Site`,
   `Origin`); the web app's origin is trusted explicitly. Cookies are `SameSite=Lax`, and
   `Secure` when the app is served over https.

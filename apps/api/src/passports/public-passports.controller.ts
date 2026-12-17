@@ -37,9 +37,20 @@ export class PublicPassportsController {
     description:
       'The live version, exactly as it was published, for the public page. ' +
       '`passport.verification.verified` is false if the stored version no ' +
-      'longer hashes to the value saved when it was published.',
+      'longer hashes to the value saved when it was published. ' +
+      'The `X-Cache` header says whether the cache answered (`hit`) or the ' +
+      'database (`miss`).',
   })
-  @ApiOkResponse({ standardSchema: publicPassportSchema })
+  @ApiOkResponse({
+    standardSchema: publicPassportSchema,
+    headers: {
+      'X-Cache': {
+        description:
+          '`hit`: served from the cache; `miss`: read from the database.',
+        schema: { type: 'string', enum: ['hit', 'miss'] },
+      },
+    },
+  })
   @ApiErrorResponses(400, 404)
   @ApiResponse({
     status: 410,
@@ -47,10 +58,13 @@ export class PublicPassportsController {
       'Withdrawn (the product was deleted). `passport` says who withdrew it and when.',
     standardSchema: withdrawnPassportErrorSchema,
   })
-  view(
+  async view(
     @Param('publicId', { schema: publicId }) id: string,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<PublicPassport> {
-    return this.passports.view(id);
+    const { passport, cache } = await this.passports.view(id);
+    res.setHeader('X-Cache', cache);
+    return passport;
   }
 
   @Get('files/:fileId')

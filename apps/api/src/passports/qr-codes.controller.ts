@@ -5,6 +5,7 @@ import {
   Param,
   Query,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -19,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/authenticated-user.js';
+import { PublicThrottlerGuard } from '../common/http/public-throttler.guard.js';
 import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
 import { type QrFile, QrCodesService } from './qr-codes.service.js';
 
@@ -119,12 +121,14 @@ export class QrCodesController {
 
   @Get('passport/:publicId/qr')
   @Public()
+  @UseGuards(PublicThrottlerGuard)
   @Header('Cache-Control', 'public, max-age=300')
   @ApiOperation({
     summary: 'Get the QR code on a passport page',
     description:
       'An SVG, for "Scan to open this passport", or a PNG for documents ' +
-      'that can’t embed SVG, such as the passport’s PDF.',
+      'that can’t embed SVG, such as the passport’s PDF. 120 requests a ' +
+      'minute per client address.',
   })
   @ApiProduces('image/svg+xml', 'image/png')
   @ApiQuery({
@@ -134,7 +138,7 @@ export class QrCodesController {
     description: 'Default svg. PNG is 1024 px square.',
   })
   @ApiOkResponse(IMAGE)
-  @ApiErrorResponses(400, 404, 410)
+  @ApiErrorResponses(400, 404, 410, 429)
   async passport(
     @Param('publicId', { schema: publicId }) id: string,
     @Query({ schema: passportQrQuerySchema }) query: PassportQrQuery,

@@ -71,4 +71,23 @@ describe('HealthController', () => {
     });
     expect(status).toHaveBeenCalledWith(503);
   });
+
+  it('answers database "down" within 2 s when the query hangs', async () => {
+    vi.useFakeTimers();
+    try {
+      // A database that never answers (no refusal): the query just waits.
+      queryRaw.mockReturnValue(new Promise(() => {}));
+      let answer: unknown;
+      void controller.check(response).then((body) => (answer = body));
+
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      // Well inside the status page's 3 s, so it says "database down",
+      // not "API unreachable".
+      expect(answer).toMatchObject({ status: 'error', database: 'down' });
+      expect(status).toHaveBeenCalledWith(503);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

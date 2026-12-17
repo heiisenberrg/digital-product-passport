@@ -84,7 +84,7 @@ export class TrackingService {
         source,
         ipAddress: visitor.ip,
         userAgent: visitor.userAgent,
-        ...parseUserAgent(visitor.userAgent),
+        ...parseUserAgent(visitor.userAgent, visitor.clientHints),
         language: visitor.language,
         countryCode: await this.geo.countryOf(visitor),
       },

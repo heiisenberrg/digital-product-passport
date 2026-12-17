@@ -1,28 +1,50 @@
+import { EventEmitter } from 'node:events';
 import type { Cache } from 'cache-manager';
 import { CacheService } from './cache.service.js';
 import type { RedisConnection } from './redis.connection.js';
 
-/** A store that keeps values in a Map, or fails every call. */
+/**
+ * A store that keeps values in a Map, or fails every call (`failing`, which a
+ * test can narrow to some keys). Writes go to the Keyv store underneath
+ * (`stores`), which says whether it kept them, as the real one does.
+ */
 function fakeStore(failing = false) {
   const values = new Map<string, unknown>();
-  const fail = () => Promise.reject(new Error('ClientOfflineError'));
-  return {
+  const fake = {
     values,
-    store: {
-      get: (key: string) =>
-        failing ? fail() : Promise.resolve(values.get(key)),
-      set: (key: string, value: unknown) => {
-        if (failing) return fail();
-        values.set(key, value);
-        return Promise.resolve(value);
-      },
-    } as unknown as Cache,
+    failing: (_key: string) => failing,
+    store: {} as Cache,
   };
+  const keep = (key: string, value: unknown) => {
+    if (fake.failing(key)) return false;
+    values.set(key, value);
+    return true;
+  };
+  fake.store = {
+    get: (key: string) =>
+      fake.failing(key)
+        ? Promise.reject(new Error('ClientOfflineError'))
+        : Promise.resolve(values.get(key)),
+    stores: [
+      {
+        set: (key: string, value: unknown) => Promise.resolve(keep(key, value)),
+      },
+    ],
+  } as unknown as Cache;
+  return fake;
+}
+
+/** A Redis client: connected unless told otherwise, and says "ready" when it is back. */
+function fakeClient(state: object = {}) {
+  return Object.assign(new EventEmitter(), { isReady: true }, state);
 }
 
 function connection(client: object | null): RedisConnection {
   return { client } as unknown as RedisConnection;
 }
+
+/** Lets what a 'ready' listener started finish. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 const ORG = 'org-1';
 
@@ -42,7 +64,7 @@ describe('CacheService', () => {
 
   it('serves a second read from the cache', async () => {
     const { store } = fakeStore();
-    const cache = new CacheService(store, connection({ isReady: true }));
+    const cache = new CacheService(store, connection(fakeClient()));
     const load = vi.fn().mockResolvedValue({ products: 12 });
 
     const first = await cache.remember(ORG, 'dashboard', 30_000, load);
@@ -54,7 +76,7 @@ describe('CacheService', () => {
 
   it('reads again after the organization changes something', async () => {
     const { store } = fakeStore();
-    const cache = new CacheService(store, connection({ isReady: true }));
+    const cache = new CacheService(store, connection(fakeClient()));
     const load = vi
       .fn()
       .mockResolvedValueOnce({ products: 12 })
@@ -70,7 +92,7 @@ describe('CacheService', () => {
 
   it("keeps another organization's entries when one changes", async () => {
     const { store } = fakeStore();
-    const cache = new CacheService(store, connection({ isReady: true }));
+    const cache = new CacheService(store, connection(fakeClient()));
     const load = vi.fn().mockResolvedValue({ products: 4 });
 
     await cache.remember('org-2', 'dashboard', 30_000, load);
@@ -82,19 +104,23 @@ describe('CacheService', () => {
 
   it('loads from the source when Redis fails, without failing the read', async () => {
     const { store } = fakeStore(true);
-    const cache = new CacheService(store, connection({ isReady: true }));
+    const cache = new CacheService(store, connection(fakeClient()));
     const load = vi.fn().mockResolvedValue({ products: 12 });
 
     await expect(
       cache.remember(ORG, 'dashboard', 30_000, load),
     ).resolves.toEqual({ products: 12 });
-    await expect(cache.touch(ORG)).resolves.toBeUndefined();
+    // Not recorded, and said so rather than thrown.
+    await expect(cache.touch(ORG)).resolves.toBe(false);
     expect(load).toHaveBeenCalledTimes(1);
   });
 
   it("skips the cache while Redis isn't connected, without waiting for it", async () => {
     const { store, values } = fakeStore();
-    const cache = new CacheService(store, connection({ isReady: false }));
+    const cache = new CacheService(
+      store,
+      connection(fakeClient({ isReady: false })),
+    );
     const load = vi.fn().mockResolvedValue({ products: 12 });
 
     await cache.remember(ORG, 'dashboard', 30_000, load);
@@ -107,17 +133,80 @@ describe('CacheService', () => {
   it('gives up on a store call that hangs, as a miss', async () => {
     const hanging = {
       get: () => new Promise(() => undefined),
-      set: () => new Promise(() => undefined),
+      stores: [{ set: () => new Promise(() => undefined) }],
     } as unknown as Cache;
-    const cache = new CacheService(hanging, connection({ isReady: true }));
+    const cache = new CacheService(hanging, connection(fakeClient()));
     const load = vi.fn().mockResolvedValue({ products: 12 });
 
     const started = Date.now();
     await expect(
       cache.remember(ORG, 'dashboard', 30_000, load),
     ).resolves.toEqual({ products: 12 });
-    // Three calls (revision, entry, store), each cut short.
+    // Two calls (reading the revision, starting one), each cut short.
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it('makes a change it missed count once Redis is back, for every instance', async () => {
+    const { store } = fakeStore();
+    const client = fakeClient();
+    const here = new CacheService(store, connection(client));
+    // Another API instance, whose connection stayed up.
+    const elsewhere = new CacheService(store, connection(fakeClient()));
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce({ products: 12 })
+      .mockResolvedValueOnce({ products: 13 });
+    await elsewhere.remember(ORG, 'dashboard', 30_000, load);
+
+    // The change happens while this instance can't reach Redis.
+    client.isReady = false;
+    await here.touch(ORG);
+    client.isReady = true;
+    client.emit('ready');
+    await settle();
+
+    await expect(
+      elsewhere.remember(ORG, 'dashboard', 30_000, load),
+    ).resolves.toEqual({ products: 13 });
+  });
+
+  it('makes a change Redis refused count before the next read', async () => {
+    const fake = fakeStore();
+    const cache = new CacheService(fake.store, connection(fakeClient()));
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce({ products: 12 })
+      .mockResolvedValueOnce({ products: 13 });
+    await cache.remember(ORG, 'dashboard', 30_000, load);
+
+    // Redis fails the write but the connection stays up: no "ready" follows.
+    fake.failing = () => true;
+    await cache.touch(ORG);
+    fake.failing = () => false;
+
+    await expect(
+      cache.remember(ORG, 'dashboard', 30_000, load),
+    ).resolves.toEqual({ products: 13 });
+  });
+
+  it('counts a revision it cannot read as a miss, and keeps nothing under it', async () => {
+    const fake = fakeStore();
+    const cache = new CacheService(fake.store, connection(fakeClient()));
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce({ products: 12 })
+      .mockResolvedValueOnce({ products: 13 });
+    await cache.remember(ORG, 'dashboard', 30_000, load);
+    await cache.touch(ORG);
+
+    // The revision can't be read (nor written); the entries still can.
+    fake.failing = (key) => key.startsWith('rev:');
+    const kept = fake.values.size;
+
+    await expect(
+      cache.remember(ORG, 'dashboard', 30_000, load),
+    ).resolves.toEqual({ products: 13 });
+    expect(fake.values.size).toBe(kept);
   });
 
   describe('status', () => {
@@ -132,7 +221,7 @@ describe('CacheService', () => {
     it('is down while the client is not ready', async () => {
       const cache = new CacheService(
         fakeStore().store,
-        connection({ isReady: false }),
+        connection(fakeClient({ isReady: false })),
       );
       await expect(cache.status()).resolves.toEqual({
         state: 'down',
@@ -144,7 +233,7 @@ describe('CacheService', () => {
       const ping = vi.fn().mockResolvedValue('PONG');
       const cache = new CacheService(
         fakeStore().store,
-        connection({ isReady: true, ping }),
+        connection(fakeClient({ ping })),
       );
       await expect(cache.status()).resolves.toEqual({
         state: 'up',
@@ -156,7 +245,7 @@ describe('CacheService', () => {
       const ping = vi.fn().mockRejectedValue(new Error('TimeoutReadError'));
       const cache = new CacheService(
         fakeStore().store,
-        connection({ isReady: true, ping }),
+        connection(fakeClient({ ping })),
       );
       await expect(cache.status()).resolves.toMatchObject({ state: 'down' });
     });

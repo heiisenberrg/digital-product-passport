@@ -39,14 +39,26 @@ function revisionKey(organizationId: string): string {
  * Staleness: each organization has a revision, a random token that changes
  * after every successful change in its back office (CacheRevisionInterceptor).
  * An organization's cached reads carry the revision they were read under, so a
- * change makes them all stale at once, with nothing to list or delete.
+ * change makes them all stale at once, with nothing to list or delete. A
+ * change Redis didn't record is recorded again once it can be, and while the
+ * revision is unknown nothing is read from the cache.
  */
 @Injectable()
 export class CacheService {
+  /**
+   * Organizations whose last change Redis didn't record: their entries are
+   * still current there, so the change is recorded again at the next chance.
+   */
+  private readonly untouched = new Set<string>();
+
   constructor(
     @Inject(CACHE_MANAGER) private readonly store: Cache,
     private readonly redis: RedisConnection,
-  ) {}
+  ) {
+    // Back after an outage: the changes made meanwhile count now, for every
+    // API instance, including those whose own connection stayed up.
+    redis.client?.on('ready', () => void this.touchAgain());
+  }
 
   /** Redis is configured (it may still be down). */
   get enabled(): boolean {
@@ -64,23 +76,57 @@ export class CacheService {
     return value ?? undefined;
   }
 
-  /** `ttlMs` undefined: kept until Redis restarts. Not kept if Redis fails. */
-  async set(key: string, value: unknown, ttlMs?: number): Promise<void> {
-    if (!this.ready) return;
-    await within(
-      this.store.set(key, value, ttlMs).then(() => undefined),
-      undefined,
+  /**
+   * Keeps a value; true once Redis has. `ttlMs` undefined: kept until Redis
+   * restarts. Written to the Keyv store itself, which says whether Redis took
+   * it: cache-manager answers with the value either way.
+   */
+  async set(key: string, value: unknown, ttlMs?: number): Promise<boolean> {
+    if (!this.ready) return false;
+    const writes = this.store.stores.map((store) =>
+      store.set(key, value, ttlMs),
+    );
+    return within(
+      Promise.all(writes).then((kept) => kept.every(Boolean)),
+      false,
     );
   }
 
-  /** The organization's current revision ('0' before its first change). */
-  async revision(organizationId: string): Promise<string> {
-    return (await this.get<string>(revisionKey(organizationId))) ?? '0';
+  /**
+   * The organization's current revision, or undefined when Redis can't say:
+   * then nothing may be read from the cache or kept in it. A revision that
+   * can't be read looks the same as none (Redis restarted), so either way a
+   * new one is started: a fresh token never matches an old entry.
+   */
+  async revision(organizationId: string): Promise<string | undefined> {
+    // A change Redis missed comes first, or this read could match an entry it made stale.
+    if (this.untouched.has(organizationId)) {
+      if (!(await this.touch(organizationId))) return undefined;
+    }
+    const key = revisionKey(organizationId);
+    const current = await this.get<string>(key);
+    if (current !== undefined) return current;
+    const fresh = randomUUID();
+    return (await this.set(key, fresh)) ? fresh : undefined;
   }
 
-  /** Makes everything cached for the organization stale. */
-  async touch(organizationId: string): Promise<void> {
-    await this.set(revisionKey(organizationId), randomUUID());
+  /**
+   * Makes everything cached for the organization stale; true once Redis has
+   * recorded it. If it hasn't, the organization is remembered and touched
+   * again when Redis is back, or before its next cached read.
+   */
+  async touch(organizationId: string): Promise<boolean> {
+    const recorded = await this.set(revisionKey(organizationId), randomUUID());
+    if (recorded) this.untouched.delete(organizationId);
+    else this.untouched.add(organizationId);
+    return recorded;
+  }
+
+  private async touchAgain(): Promise<void> {
+    // touch() deletes from the Set as it goes; a Set's loop allows that.
+    for (const organizationId of this.untouched) {
+      await this.touch(organizationId);
+    }
   }
 
   /**
@@ -97,6 +143,7 @@ export class CacheService {
   ): Promise<T> {
     if (!this.enabled) return load();
     const revision = await this.revision(organizationId);
+    if (revision === undefined) return load();
     const key = `${name}:${organizationId}:${revision}`;
     const cached = await this.get<T>(key);
     if (cached !== undefined) return cached;

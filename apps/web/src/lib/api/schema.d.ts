@@ -370,7 +370,7 @@ export interface paths {
         };
         /**
          * Get a published passport
-         * @description The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published.
+         * @description The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published. The `X-Cache` header says whether the cache answered (`hit`) or the database (`miss`).
          */
         get: operations["PublicPassports_view"];
         put?: never;
@@ -430,7 +430,7 @@ export interface paths {
         };
         /**
          * Get the QR code on a passport page
-         * @description An SVG, for "Scan to open this passport", or a PNG for documents that can’t embed SVG, such as the passport’s PDF.
+         * @description An SVG, for "Scan to open this passport", or a PNG for documents that can’t embed SVG, such as the passport’s PDF. 120 requests a minute per client address.
          */
         get: operations["QrCodes_passport"];
         put?: never;
@@ -3369,6 +3369,8 @@ export interface operations {
         responses: {
             200: {
                 headers: {
+                    /** @description `hit`: served from the cache; `miss`: read from the database. */
+                    "X-Cache"?: "hit" | "miss";
                     [name: string]: unknown;
                 };
                 content: {
@@ -3580,6 +3582,16 @@ export interface operations {
             };
             /** @description Gone: it existed but was withdrawn. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests: wait and try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

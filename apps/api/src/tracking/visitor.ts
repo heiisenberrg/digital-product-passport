@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import type { Request } from 'express';
+import type { ClientHints } from './user-agent.js';
 
 /** What a request tells about who opened a passport. */
 export interface Visitor {
@@ -8,6 +9,8 @@ export interface Visitor {
   userAgent: string | null;
   /** The browser's preferred language, e.g. "it-IT". */
   language: string | null;
+  /** The platform Client Hints, which tell Windows 11 from 10 (parseUserAgent). */
+  clientHints: ClientHints;
 }
 
 export function visitorOf(request: Request): Visitor {
@@ -16,6 +19,11 @@ export function visitorOf(request: Request): Visitor {
     ip: isIP(ip) ? ip : null,
     userAgent: request.get('user-agent')?.slice(0, 512) || null,
     language: preferredLanguage(request.get('accept-language')),
+    clientHints: {
+      platform: request.get('sec-ch-ua-platform')?.slice(0, 64) || null,
+      platformVersion:
+        request.get('sec-ch-ua-platform-version')?.slice(0, 64) || null,
+    },
   };
 }
 

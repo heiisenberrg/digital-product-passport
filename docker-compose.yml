@@ -18,8 +18,9 @@ x-api-environment: &api-environment
   # The web app adds the address that reached it to X-Forwarded-For
   # (apps/web/src/instrumentation.ts): believe that one hop, and nothing a
   # client wrote before it. Safe because only the web app and this machine
-  # reach the API. "2" with a reverse proxy in front of the web app.
-  TRUST_PROXY: "1"
+  # reach the API. Set TRUST_PROXY=2 in .env with a reverse proxy in front of
+  # the web app: at 1, every visitor would get the proxy's address.
+  TRUST_PROXY: ${TRUST_PROXY:-1}
   LOG_LEVEL: ${LOG_LEVEL:-info}
 
 services:

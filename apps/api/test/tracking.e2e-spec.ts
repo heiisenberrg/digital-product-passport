@@ -17,6 +17,9 @@ const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
 const MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15';
+/** Chrome on Windows 10 and on Windows 11 alike. */
+const WINDOWS =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 /** A documentation address (RFC 5737) per test, so each has its own limit. */
 let lastHost = 0;
@@ -180,6 +183,22 @@ describe('Tracking (e2e)', () => {
         os: 'macOS',
         deviceType: 'DESKTOP',
       });
+    });
+
+    it('tells Windows 11 by the Client Hints the page asked for', async () => {
+      const { publicId } = await published();
+
+      // The scan comes first and carries no hint: Windows 10, as the agent says.
+      await scan(publicId).set('User-Agent', WINDOWS).expect(302);
+      await view(publicId)
+        .set('User-Agent', WINDOWS)
+        .set('Sec-CH-UA-Platform', '"Windows"')
+        .set('Sec-CH-UA-Platform-Version', '"15.0.0"')
+        .expect(204);
+
+      const [scanned, viewed] = await eventsOf(publicId);
+      expect(scanned).toMatchObject({ os: 'Windows', osVersion: '10' });
+      expect(viewed).toMatchObject({ os: 'Windows', osVersion: '11' });
     });
 
     it('records no country for an address that isn’t public', async () => {

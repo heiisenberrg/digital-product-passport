@@ -50,18 +50,30 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   /**
+   * The security headers on every page (`/api` and `/q` carry the API's own).
+   * On the passport pages, Accept-CH asks Chromium for the platform version:
+   * the page's view beacon then carries it, and the API tells Windows 11 from
+   * Windows 10 by it.
+   */
+  async headers() {
+    return [
+      { source: '/:path((?!api/|q/).*)', headers: SECURITY_HEADERS },
+      {
+        source: '/passport/:path*',
+        headers: [{ key: 'Accept-CH', value: 'Sec-CH-UA-Platform-Version' }],
+      },
+    ];
+  },
+
+  /**
    * The browser only ever talks to this app's own origin. `/api/products` is
    * forwarded to `${API_INTERNAL_URL}/products` (the prefix is stripped: the API's
    * paths are the brief's exact paths). One origin means the auth cookies are
    * first-party and no CORS setup is needed.
    *
-   * `/q/{publicId}` is the address in the QR codes: the API answers it with a
-   * redirect to the passport page (and, later, counts the scan).
+   * `/q/{publicId}` is the address in the QR codes: the API counts the scan
+   * and answers with a redirect to the passport page.
    */
-  async headers() {
-    return [{ source: '/:path((?!api/|q/).*)', headers: SECURITY_HEADERS }];
-  },
-
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${apiInternalUrl}/:path*` },
