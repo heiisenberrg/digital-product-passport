@@ -39,10 +39,7 @@ export class AuthService {
     private readonly refreshTokens: PrismaRefreshTokenStore,
   ) {}
 
-  async signIn(
-    email: string,
-    password: string,
-  ): Promise<{ tokens: TokenPair; user: CurrentUserProfile }> {
+  private async verifyCredentials(email: string, password: string) {
     const found = await this.users.findCredentials(email);
     // Hashes even when the email is unknown (against a dummy hash), so the response
     // time doesn't reveal which emails have an account.
@@ -53,6 +50,22 @@ export class AuthService {
       });
     }
 
+    return found;
+  }
+
+  async signIn(
+    email: string,
+    password: string,
+  ): Promise<{ tokens: TokenPair; user: CurrentUserProfile }> {
+    const found = await this.verifyCredentials(email, password);
+    if (found.mustChangePassword) {
+      throw new AuthenticationError(
+        'Replace your temporary password before signing in.',
+        {
+          code: 'password_change_required',
+        },
+      );
+    }
     const tokens = await this.tokens.issue(found.id, {
       method: 'password',
       claims: { pwv: found.passwordVersion },
@@ -64,6 +77,35 @@ export class AuthService {
     await this.users.recordSignIn(found.id, rehashed);
 
     return { tokens, user: await this.profile(found.id) };
+  }
+
+  /** A temporary credential can only be exchanged for a new password, never for a session. */
+  async completeFirstPassword(
+    email: string,
+    password: string,
+    newPassword: string,
+  ): Promise<void> {
+    const found = await this.verifyCredentials(email, password);
+    if (!found.mustChangePassword) {
+      throw new AuthenticationError(INVALID_CREDENTIALS, {
+        code: 'invalid_credentials',
+      });
+    }
+    if (password === newPassword) {
+      const message =
+        'Choose a password different from your temporary password.';
+      throw new BusinessRuleError(message, [{ path: 'newPassword', message }]);
+    }
+    const changed = await this.users.completeFirstPassword(
+      found,
+      found.passwordVersion,
+      await this.passwords.hash(newPassword),
+    );
+    if (!changed) {
+      throw new AuthenticationError(INVALID_CREDENTIALS, {
+        code: 'invalid_credentials',
+      });
+    }
   }
 
   /**

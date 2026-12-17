@@ -40,23 +40,20 @@ export function ThemeToggle() {
         return (
           <ButtonBase
             key={option}
+            aria-label={t.shell.theme[option]}
+            title={t.shell.theme[option]}
             aria-pressed={on}
             onClick={() => setMode(option)}
             sx={{
               flex: 1,
               height: 36,
-              gap: 1.5,
               borderRadius: '8px',
-              fontFamily: 'inherit',
-              fontSize: 13,
-              fontWeight: on ? 600 : 500,
               color: on ? sidebar.activeText : sidebar.inactiveToggle,
               bgcolor: on ? sidebar.activeBg : 'transparent',
               ...(!on && { '&:hover': { color: '#FFFFFF' } }),
             }}
           >
-            <Icon sx={{ fontSize: 16 }} />
-            {t.shell.theme[option]}
+            <Icon sx={{ fontSize: 18 }} />
           </ButtonBase>
         );
       })}

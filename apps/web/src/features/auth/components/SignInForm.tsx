@@ -14,12 +14,14 @@ import OutlinedInput from '@mui/material/OutlinedInput';
 import Typography from '@mui/material/Typography';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useState } from 'react';
+import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { apiFieldError } from '@/components/feedback/ApiText';
 import { describedBy, FormField } from '@/components/form/FormField';
 import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
 import { useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { useSignIn } from '../session';
+import { FirstPasswordForm } from './FirstPasswordForm';
 import { STACKED } from './SignInHero';
 
 /** Sign-in inputs are taller than the back office's (48 vs 44) and use 15px text. */
@@ -47,6 +49,12 @@ export function SignInForm() {
   const router = useRouter();
   const signIn = useSignIn();
   const { reset } = signIn;
+  const focus = useFocusAfterRender();
+  const [temporary, setTemporary] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
+  const [changed, setChanged] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -68,12 +76,28 @@ export function SignInForm() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    setChanged(false);
     signIn.mutate(
       { email: email.trim(), password },
       {
+        onError: (error, credentials) => {
+          if (
+            error instanceof ApiError &&
+            error.status === 401 &&
+            error.body.code === 'password_change_required'
+          ) {
+            setEmail(credentials.email);
+            setPassword('');
+            setShowPassword(false);
+            setTemporary(credentials);
+            reset();
+            focus('first-new-password');
+          }
+        },
         onSuccess: () => {
           // Next keeps this page in the document, hidden: don't leave the password in it.
           setPassword('');
+          reset();
           router.replace('/dashboard');
         },
       },
@@ -89,8 +113,9 @@ export function SignInForm() {
         alignItems: 'center',
         justifyContent: 'center',
         px: 6,
-        py: 12,
-        [STACKED]: { alignItems: 'flex-start', py: 8 },
+        pt: 20,
+        pb: 12,
+        [STACKED]: { alignItems: 'flex-start', pb: 8 },
         // For the language switch in the top corner.
         position: 'relative',
       }}
@@ -98,132 +123,150 @@ export function SignInForm() {
       <Box sx={{ position: 'absolute', top: 24, right: 24 }}>
         <LanguageSwitch variant="surface" />
       </Box>
-      <Box
-        component="form"
-        noValidate
-        onSubmit={submit}
-        sx={{
-          width: '100%',
-          maxWidth: 400,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 6,
-        }}
-      >
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <Typography variant="h1">{t.common.signIn}</Typography>
-          <Typography
-            sx={{ fontSize: 15, lineHeight: '22px', color: 'text.secondary' }}
-          >
-            {words.intro}
-          </Typography>
-        </Box>
-
-        {failure === 'wrong-credentials' && (
-          <Alert
-            severity="error"
-            icon={<ErrorOutlineOutlined fontSize="inherit" />}
-          >
-            {words.wrongCredentials}
-          </Alert>
-        )}
-        {failure === 'too-many-attempts' && (
-          <Alert
-            severity="warning"
-            icon={<AccessTimeOutlined fontSize="inherit" />}
-          >
-            {words.tooManyAttempts(wait)}
-          </Alert>
-        )}
-        {failure === 'failed' && (
-          <Alert
-            severity="error"
-            icon={<ErrorOutlineOutlined fontSize="inherit" />}
-          >
-            {words.failed}
-          </Alert>
-        )}
-        {signIn.isIdle && (
-          // Reads the URL, which isn't known while the page is prerendered.
-          <Suspense fallback={null}>
-            <SessionEndedNotice />
-          </Suspense>
-        )}
-
-        <FormField id="email" label={words.email} error={emailError} gap={2}>
-          <OutlinedInput
-            id="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            inputProps={{
-              'aria-describedby': describedBy('email', emailError),
-            }}
-            sx={SIGN_IN_INPUT}
-          />
-        </FormField>
-
-        <FormField
-          id="password"
-          label={words.password}
-          error={passwordError}
-          gap={2}
-        >
-          <OutlinedInput
-            id="password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            // A wrong password marks this field only: the email isn't called wrong.
-            error={Boolean(passwordError) || failure === 'wrong-credentials'}
-            inputProps={{
-              'aria-describedby': describedBy('password', passwordError),
-            }}
-            sx={{ ...SIGN_IN_INPUT, pr: '2px' }}
-            endAdornment={
-              <InputAdornment position="end">
-                <IconButton
-                  aria-label={
-                    showPassword ? words.hidePassword : words.showPassword
-                  }
-                  onClick={() => setShowPassword((shown) => !shown)}
-                  size="large"
-                  sx={{ color: 'text.secondary' }}
-                >
-                  {showPassword ? (
-                    <VisibilityOffOutlined />
-                  ) : (
-                    <VisibilityOutlined />
-                  )}
-                </IconButton>
-              </InputAdornment>
-            }
-          />
-        </FormField>
-
-        <Typography
+      {temporary ? (
+        <FirstPasswordForm
+          credentials={temporary}
+          onExit={(completed) => {
+            setTemporary(null);
+            setChanged(completed);
+            focus('password');
+          }}
+        />
+      ) : (
+        <Box
+          component="form"
+          noValidate
+          onSubmit={submit}
           sx={{
-            mt: -2,
-            fontSize: 13,
-            lineHeight: '20px',
-            color: 'text.secondary',
+            width: '100%',
+            maxWidth: 400,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
           }}
         >
-          {words.forgot}
-        </Typography>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Typography variant="h1">{t.common.signIn}</Typography>
+            <Typography
+              sx={{ fontSize: 15, lineHeight: '22px', color: 'text.secondary' }}
+            >
+              {words.intro}
+            </Typography>
+          </Box>
 
-        <Button
-          type="submit"
-          fullWidth
-          loading={signIn.isPending}
-          disabled={failure === 'too-many-attempts'}
-          sx={{ minHeight: 48, fontSize: 15, fontWeight: 600 }}
-        >
-          {t.common.signIn}
-        </Button>
-      </Box>
+          {failure === 'wrong-credentials' && (
+            <Alert
+              severity="error"
+              icon={<ErrorOutlineOutlined fontSize="inherit" />}
+            >
+              {words.wrongCredentials}
+            </Alert>
+          )}
+          {failure === 'too-many-attempts' && (
+            <Alert
+              severity="warning"
+              icon={<AccessTimeOutlined fontSize="inherit" />}
+            >
+              {words.tooManyAttempts(wait)}
+            </Alert>
+          )}
+          {failure === 'failed' && (
+            <Alert
+              severity="error"
+              icon={<ErrorOutlineOutlined fontSize="inherit" />}
+            >
+              {words.failed}
+            </Alert>
+          )}
+          {changed && (
+            <Alert severity="success" role="status">
+              {words.changed}
+            </Alert>
+          )}
+          {!changed && signIn.isIdle && (
+            // Reads the URL, which isn't known while the page is prerendered.
+            <Suspense fallback={null}>
+              <SessionEndedNotice />
+            </Suspense>
+          )}
+
+          <FormField id="email" label={words.email} error={emailError} gap={2}>
+            <OutlinedInput
+              id="email"
+              type="email"
+              readOnly={signIn.isPending}
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              inputProps={{
+                'aria-describedby': describedBy('email', emailError),
+              }}
+              sx={SIGN_IN_INPUT}
+            />
+          </FormField>
+
+          <FormField
+            id="password"
+            label={words.password}
+            error={passwordError}
+            gap={2}
+          >
+            <OutlinedInput
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              readOnly={signIn.isPending}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              // A wrong password marks this field only: the email isn't called wrong.
+              error={Boolean(passwordError) || failure === 'wrong-credentials'}
+              inputProps={{
+                'aria-describedby': describedBy('password', passwordError),
+              }}
+              sx={{ ...SIGN_IN_INPUT, pr: '2px' }}
+              endAdornment={
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label={
+                      showPassword ? words.hidePassword : words.showPassword
+                    }
+                    onClick={() => setShowPassword((shown) => !shown)}
+                    size="large"
+                    sx={{ color: 'text.secondary' }}
+                  >
+                    {showPassword ? (
+                      <VisibilityOffOutlined />
+                    ) : (
+                      <VisibilityOutlined />
+                    )}
+                  </IconButton>
+                </InputAdornment>
+              }
+            />
+          </FormField>
+
+          <Typography
+            sx={{
+              mt: -2,
+              fontSize: 13,
+              lineHeight: '20px',
+              color: 'text.secondary',
+            }}
+          >
+            {words.forgot}
+          </Typography>
+
+          <Button
+            type="submit"
+            fullWidth
+            loading={signIn.isPending}
+            disabled={failure === 'too-many-attempts'}
+            sx={{ minHeight: 48, fontSize: 15, fontWeight: 600 }}
+          >
+            {t.common.signIn}
+          </Button>
+        </Box>
+      )}
     </Box>
   );
 }

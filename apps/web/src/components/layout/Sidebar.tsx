@@ -10,7 +10,6 @@ import NextLink from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense, useId } from 'react';
 import { LogoMark } from '@/components/brand/LogoMark';
-import { LivePassports } from '@/features/dashboard/components/LivePassports';
 import {
   initials,
   useCurrentUser,
@@ -32,7 +31,7 @@ interface SidebarProps {
 }
 
 /**
- * Brand, navigation, theme, language, how many passports are live, and who
+ * Brand, navigation, theme, language, and who
  * is signed in with a way out. Dark in both
  * themes, so its colours are fixed rather than tokens. Editors don't see the
  * Administration group.
@@ -118,9 +117,16 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       <Box
         sx={{ mt: 'auto', display: 'flex', flexDirection: 'column', gap: 3 }}
       >
-        <ThemeToggle />
-        <LanguageSwitch variant="sidebar" />
-        <LivePassports />
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gap: 2,
+          }}
+        >
+          <ThemeToggle />
+          <LanguageSwitch variant="sidebar" />
+        </Box>
         <UserRow />
       </Box>
     </Box>

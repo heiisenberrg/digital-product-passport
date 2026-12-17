@@ -22,7 +22,7 @@ const LOOKS = {
 } as const;
 
 interface LanguageSwitchProps {
-  /** `sidebar` sits under ThemeToggle; `surface` on light pages (sign-in, the public passport). */
+  /** `sidebar` sits beside ThemeToggle; `surface` on light pages (sign-in, the public passport). */
   variant: 'sidebar' | 'surface';
 }
 

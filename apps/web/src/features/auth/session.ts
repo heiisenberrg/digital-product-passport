@@ -29,6 +29,7 @@ export function useCurrentUser() {
 export function useSignIn() {
   const queryClient = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: async (body: { email: string; password: string }) =>
       unwrap(await api.POST('/auth/login', { body })),
     // The answer carries the user: the shell renders without asking again.

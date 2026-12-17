@@ -73,7 +73,7 @@ export const en = {
       enterName: 'Enter their name.',
       enterEmail: 'Enter a valid email address.',
       passwordHint: (min: number) =>
-        `At least ${min} characters. Share the password with them securely. They can change it in Settings.`,
+        `At least ${min} characters. Share it securely. They must replace it before signing in.`,
       added: (name: string) => `Added ${name}.`,
     },
 
@@ -237,7 +237,7 @@ export const it: typeof en = {
       enterName: 'Inserisci il nome.',
       enterEmail: 'Inserisci un indirizzo email valido.',
       passwordHint: (min) =>
-        `Almeno ${min} caratteri. Condividi la password in modo sicuro: potrà cambiarla in Impostazioni.`,
+        `Almeno ${min} caratteri. Condividila in modo sicuro. Dovrà cambiarla prima di accedere.`,
       added: (name) => `Hai aggiunto ${name}.`,
     },
 

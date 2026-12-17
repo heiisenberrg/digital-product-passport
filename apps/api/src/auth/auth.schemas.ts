@@ -48,6 +48,12 @@ export const newPasswordSchema = z
   .min(PASSWORD_LIMITS.min, `Use at least ${PASSWORD_LIMITS.min} characters.`)
   .max(PASSWORD_LIMITS.max, `Use ${PASSWORD_LIMITS.max} characters or fewer.`);
 
+/** POST /auth/first-password. Recheck the temporary credential on submission. */
+export const firstPasswordBodySchema = signInBodySchema
+  .extend({ newPassword: newPasswordSchema })
+  .meta({ id: 'FirstPasswordRequest' });
+export type FirstPasswordBody = z.infer<typeof firstPasswordBodySchema>;
+
 /** PATCH /users/me/password. */
 export const changePasswordBodySchema = z
   .object({

@@ -88,26 +88,28 @@ enum UserRole {
 /// People who sign in to the back office. Never deleted, only deactivated (isActive),
 /// so their name stays on what they created and published.
 model User {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId  String    @map("organization_id") @db.Uuid
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
   /// Stored lowercase (a CHECK enforces it), so lookups are exact and
   /// "Elena@…" and "elena@…" can't be two accounts.
-  email           String    @unique
-  name            String
-  role            UserRole
+  email              String    @unique
+  name               String
+  role               UserRole
   /// scrypt, from PasswordHasher in @nestjs/authentication. The value names its own
   /// salt and cost ("$scrypt$ln=17,r=8,p=1$…"), so the cost can be raised later.
-  passwordHash    String    @map("password_hash")
+  passwordHash       String    @map("password_hash")
   /// Goes up with every new password. Access tokens carry the version they were
   /// issued under (the `pwv` claim), and a request whose token has an older one is
   /// refused: a new password ends every sign-in at once, not when its 15-minute
   /// access token runs out. Re-hashing the same password leaves it alone.
-  passwordVersion Int       @default(0) @map("password_version")
+  passwordVersion    Int       @default(0) @map("password_version")
+  /// Administrator-created accounts must choose their own password before sign-in.
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
   /// A deactivated user can't sign in, and requests with their tokens are refused.
-  isActive        Boolean   @default(true) @map("is_active")
-  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isActive           Boolean   @default(true) @map("is_active")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization         Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   refreshTokenFamilies RefreshTokenFamily[]

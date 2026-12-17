@@ -37,6 +37,8 @@ import {
   accessTokenSchema,
   type CurrentUserProfile,
   currentUserSchema,
+  type FirstPasswordBody,
+  firstPasswordBodySchema,
   type SignInBody,
   signInBodySchema,
   type SignInResponse,
@@ -67,7 +69,7 @@ export class AuthController {
     summary: 'Sign in with email and password',
     description:
       'Sets the `access_token` and `refresh_token` httpOnly cookies, and returns the access token for API clients. ' +
-      'Every failure answers the same 401, whichever of the email or the password was wrong. ' +
+      'Invalid credentials return 401. A valid temporary password returns 401 with code password_change_required, without tokens. Use POST /auth/first-password and sign in again. ' +
       'Limited to 5 attempts a minute per IP and email, and 20 a minute per IP ' +
       'whatever the email (429 after that).',
   })
@@ -84,6 +86,29 @@ export class AuthController {
       expiresIn: tokens.expiresIn,
       user,
     };
+  }
+
+  @Public()
+  @UseGuards(SignInThrottlerGuard)
+  @Post('first-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Replace a temporary password before first sign-in',
+    description:
+      'Send the email, temporary password and a different newPassword. Only active accounts awaiting a change qualify. Success ends existing sessions and issues no tokens. Sign in again with the new password.',
+  })
+  @ApiNoContentResponse({
+    description: 'Password changed. Sign in with the new password.',
+  })
+  @ApiErrorResponses(400, 401, 422, 429)
+  async firstPassword(
+    @Body({ schema: firstPasswordBodySchema }) body: FirstPasswordBody,
+  ): Promise<void> {
+    await this.auth.completeFirstPassword(
+      body.email,
+      body.password,
+      body.newPassword,
+    );
   }
 
   @Public()

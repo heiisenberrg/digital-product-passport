@@ -178,6 +178,14 @@ erDiagram
   exception, for a refresh whose answer was lost (a page left mid-refresh): a token
   replaced less than 30 seconds ago whose successor nobody used is exchanged again,
   and its successor is spent instead, so whoever holds that one still ends the session.
+- **First sign-in.** Administrator-created users start with `mustChangePassword`.
+  After verifying the temporary password, login returns `401 password_change_required`
+  without session cookies. The sign-in page keeps the credential in memory while the
+  user chooses a different password. The rate-limited `POST /auth/first-password`
+  verifies it again. A single transaction checks the account is active and the version
+  and flag still match, saves the new hash, clears the flag, increments the version,
+  revokes existing sessions and records the change. Only one concurrent request can win.
+  A fresh login with the new password starts the session. Seeded reviewers skip this step.
 - **Authorization:** deny by default; every route declares who may call it.
 
   | | Administrator | Editor | Signed out |

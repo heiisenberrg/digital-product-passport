@@ -247,6 +247,8 @@ docker-compose.yml      the full stack, or only the database
 
 - [x] Sign-in with email and password; Administrator and Editor roles; JWT (access token
   15 min + rotating refresh token, both in httpOnly cookies)
+- [x] Users created by an administrator must replace their temporary password on the
+  sign-in page and then sign in again. The two seeded accounts sign in directly.
 - [x] Dashboard: total products, published passports, generated QR codes, total passport views
   (plus the week's scans, most viewed and what needs attention)
 - [x] Products: name, SKU, serial number, category, description, production date, country of

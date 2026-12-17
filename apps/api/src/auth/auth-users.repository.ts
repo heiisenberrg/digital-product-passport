@@ -47,7 +47,7 @@ export class AuthUsersRepository {
   ): Promise<AuthUser | null> {
     if (!isUuid(id)) return null;
     return this.prisma.user.findFirst({
-      where: { id, isActive: true, passwordVersion },
+      where: { id, isActive: true, mustChangePassword: false, passwordVersion },
       select: AUTH_USER,
     });
   }
@@ -61,7 +61,41 @@ export class AuthUsersRepository {
         passwordHash: true,
         isActive: true,
         passwordVersion: true,
+        mustChangePassword: true,
       },
+    });
+  }
+
+  /** Only one submission can consume a temporary password, even across API replicas. */
+  completeFirstPassword(
+    user: AuthUser,
+    version: number,
+    passwordHash: string,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const result = await tx.user.updateMany({
+        where: {
+          id: user.id,
+          isActive: true,
+          mustChangePassword: true,
+          passwordVersion: version,
+        },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          passwordVersion: { increment: 1 },
+        },
+      });
+      if (!result.count) return false;
+      await tx.refreshTokenFamily.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await recordChange(tx, user, {
+        action: 'PASSWORD_CHANGED',
+        entity: { type: 'USER', id: user.id, name: user.name },
+      });
+      return true;
     });
   }
 

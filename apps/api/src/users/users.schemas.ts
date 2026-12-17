@@ -31,7 +31,7 @@ export const createUserBodySchema = z
       .meta({ example: 'jonas.holm@nordvik.example' }),
     role: roleSchema,
     password: newPasswordSchema.describe(
-      'At least 12 characters. They can change it in Settings.',
+      'Temporary password of at least 12 characters. Must be replaced before sign-in.',
     ),
   })
   .meta({ id: 'CreateUserRequest' });

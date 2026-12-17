@@ -9,11 +9,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
-// The dashboard's figures are another area's: not what this test is about.
-vi.mock('@/features/dashboard/components/LivePassports', () => ({
-  LivePassports: () => null,
-}));
-
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
@@ -53,9 +48,15 @@ describe('Sidebar in Italian', () => {
       await within(nav).findByRole('link', { name: 'Organizzazione' }),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole('group', { name: 'Tema' })).toHaveTextContent(
-      'ChiaroScuro',
+    const theme = screen.getByRole('group', { name: 'Tema' });
+    expect(theme.textContent).toBe('');
+    for (const name of ['Chiaro', 'Scuro']) {
+      expect(within(theme).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('group', { name: 'Lingua' }).parentElement).toBe(
+      theme.parentElement,
     );
+    expect(screen.queryByText('Passaporti attivi')).not.toBeInTheDocument();
     expect(screen.getByText('Amministratore')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Esci' })).toBeInTheDocument();
   });

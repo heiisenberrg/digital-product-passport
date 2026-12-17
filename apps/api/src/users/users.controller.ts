@@ -69,7 +69,7 @@ export class UsersController {
     summary: 'Create a user',
     description:
       'Administrators only. The administrator sets the first password and ' +
-      'shares it; they can change it in Settings. 409 when the email address ' +
+      'shares it securely. The user must change it before signing in. 409 when the email address ' +
       'already has an account.',
   })
   @ApiCreatedResponse({ standardSchema: userSchema })

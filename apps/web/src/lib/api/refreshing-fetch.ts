@@ -1,6 +1,7 @@
 /** The session endpoints themselves: their 401 is an answer, not an expired token. */
 const SESSION_PATHS = new Set([
   '/api/auth/login',
+  '/api/auth/first-password',
   '/api/auth/refresh',
   '/api/auth/logout',
 ]);

@@ -48,6 +48,15 @@ describe('Users (e2e)', () => {
       .post('/auth/login')
       .set('X-Forwarded-For', testClientAddress())
       .send({ email, password });
+  const firstPassword = (
+    email: string,
+    password: string,
+    newPassword: string,
+  ) =>
+    http()
+      .post('/auth/first-password')
+      .set('X-Forwarded-For', testClientAddress())
+      .send({ email, password, newPassword });
   const refreshWith = (refreshToken: string) =>
     http().post('/auth/refresh').set('Cookie', `refresh_token=${refreshToken}`);
 
@@ -172,7 +181,7 @@ describe('Users (e2e)', () => {
   });
 
   describe('POST /users', () => {
-    it('creates a user who can sign in with the password set for them', async () => {
+    it('requires a new password before issuing any session to a created user', async () => {
       const org = await createOrganization(prisma);
       const admin = await bearerFor(app, prisma, org.id, 'ADMIN');
       const email = `New.Person-${randomUUID()}@Test.Example`;
@@ -197,10 +206,74 @@ describe('Users (e2e)', () => {
         lastLoginAt: null,
       });
       expect(created).not.toHaveProperty('passwordHash');
-      const signIn = await login(email.toLowerCase(), NEW_PASSWORD).expect(200);
+      await login(email, 'incorrect')
+        .expect(401)
+        .expect(({ body }) => {
+          expect(body).toMatchObject({ code: 'invalid_credentials' });
+        });
+      const challenge = await login(email, NEW_PASSWORD).expect(401);
+      expect(challenge.body).toMatchObject({
+        code: 'password_change_required',
+      });
+      expect(challenge.body).not.toHaveProperty('accessToken');
+      expect(challenge.headers['set-cookie']).toBeUndefined();
+      expect(
+        await prisma.refreshTokenFamily.count({
+          where: { userId: created.id },
+        }),
+      ).toBe(0);
+      await firstPassword(email, 'incorrect', TEST_PASSWORD).expect(401);
+      await firstPassword(email, NEW_PASSWORD, 'too short').expect(400);
+      await firstPassword(email, NEW_PASSWORD, NEW_PASSWORD).expect(422);
+      const results = await Promise.all([
+        firstPassword(email, NEW_PASSWORD, TEST_PASSWORD),
+        firstPassword(email, NEW_PASSWORD, TEST_PASSWORD),
+      ]);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        204, 401,
+      ]);
+      for (const r of results) expect(r.headers['set-cookie']).toBeUndefined();
+      expect(
+        await prisma.user.findUniqueOrThrow({ where: { id: created.id } }),
+      ).toMatchObject({
+        lastLoginAt: null,
+        mustChangePassword: false,
+        passwordVersion: 1,
+      });
+      expect(
+        await prisma.auditLog.count({
+          where: { entityId: created.id, action: 'PASSWORD_CHANGED' },
+        }),
+      ).toBe(1);
+      await firstPassword(email, TEST_PASSWORD, NEW_PASSWORD).expect(401);
+      await login(email, NEW_PASSWORD).expect(401);
+      const signIn = await login(email.toLowerCase(), TEST_PASSWORD).expect(
+        200,
+      );
       expect((signIn.body as { user: { id: string } }).user.id).toBe(
         created.id,
       );
+    });
+
+    it('blocks existing access and refresh tokens while a first password is required', async () => {
+      const org = await createOrganization(prisma);
+      const { user, headers, refresh } = await signedIn(org.id);
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { mustChangePassword: true },
+      });
+      await http().get('/auth/me').set(headers).expect(401);
+      await refreshWith(refresh).expect(401);
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { isActive: false },
+      });
+      await firstPassword(user.email, TEST_PASSWORD, NEW_PASSWORD).expect(401);
+      await login(user.email)
+        .expect(401)
+        .expect(({ body }) => {
+          expect(body).toMatchObject({ code: 'invalid_credentials' });
+        });
     });
 
     it('answers 409 when the email address already has an account', async () => {

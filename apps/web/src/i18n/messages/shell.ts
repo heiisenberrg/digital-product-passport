@@ -181,6 +181,18 @@ export const en = {
     password: 'Password',
     showPassword: 'Show password',
     hidePassword: 'Hide password',
+    firstTitle: 'Choose a new password',
+    firstIntro: (email: string) =>
+      `You used a temporary password for ${email}. Choose a new one, then sign in again.`,
+    different: 'Choose a password different from your temporary password.',
+    firstInvalid:
+      'The temporary password is no longer valid. Go back and sign in again.',
+    firstFailed:
+      'Couldn’t confirm the change. Try signing in with your new password.',
+    changed: 'Password changed. Sign in with your new password.',
+    backToSignIn: 'Back to sign in',
+    showField: (field: string) => `Show ${field.toLowerCase()}`,
+    hideField: (field: string) => `Hide ${field.toLowerCase()}`,
     forgot: 'Forgot your password? Ask an administrator to reset it.',
   },
 
@@ -414,6 +426,18 @@ export const it: typeof en = {
     password: 'Password',
     showPassword: 'Mostra la password',
     hidePassword: 'Nascondi la password',
+    firstTitle: 'Scegli una nuova password',
+    firstIntro: (email) =>
+      `Hai usato una password temporanea per ${email}. Scegline una nuova e accedi di nuovo.`,
+    different: 'Scegli una password diversa da quella temporanea.',
+    firstInvalid:
+      'La password temporanea non è più valida. Torna indietro e accedi di nuovo.',
+    firstFailed:
+      'Impossibile confermare la modifica. Prova ad accedere con la nuova password.',
+    changed: 'Password cambiata. Accedi con la nuova password.',
+    backToSignIn: 'Torna all’accesso',
+    showField: (field) => `Mostra ${field.toLowerCase()}`,
+    hideField: (field) => `Nascondi ${field.toLowerCase()}`,
     forgot: 'Password dimenticata? Chiedi a un amministratore di reimpostarla.',
   },
 

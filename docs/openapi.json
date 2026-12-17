@@ -3,7 +3,7 @@
   "paths": {
     "/auth/login": {
       "post": {
-        "description": "Sets the `access_token` and `refresh_token` httpOnly cookies, and returns the access token for API clients. Every failure answers the same 401, whichever of the email or the password was wrong. Limited to 5 attempts a minute per IP and email, and 20 a minute per IP whatever the email (429 after that).",
+        "description": "Sets the `access_token` and `refresh_token` httpOnly cookies, and returns the access token for API clients. Invalid credentials return 401. A valid temporary password returns 401 with code password_change_required, without tokens. Use POST /auth/first-password and sign in again. Limited to 5 attempts a minute per IP and email, and 20 a minute per IP whatever the email (429 after that).",
         "operationId": "Auth_login",
         "parameters": [],
         "requestBody": {
@@ -59,6 +59,72 @@
           }
         },
         "summary": "Sign in with email and password",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/first-password": {
+      "post": {
+        "description": "Send the email, temporary password and a different newPassword. Only active accounts awaiting a change qualify. Success ends existing sessions and issues no tokens. Sign in again with the new password.",
+        "operationId": "Auth_firstPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed. Sign in with the new password."
+          },
+          "400": {
+            "description": "Invalid input: `errors` lists each field at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Breaks a business rule: `errors` lists the fields at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: wait and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace a temporary password before first sign-in",
         "tags": [
           "Auth"
         ]
@@ -1031,7 +1097,7 @@
         ]
       },
       "post": {
-        "description": "Administrators only. The administrator sets the first password and shares it; they can change it in Settings. 409 when the email address already has an account.",
+        "description": "Administrators only. The administrator sets the first password and shares it securely. The user must change it before signing in. 409 when the email address already has an account.",
         "operationId": "Users_create",
         "parameters": [],
         "requestBody": {
@@ -5097,6 +5163,32 @@
         ],
         "additionalProperties": false
       },
+      "FirstPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "newPassword"
+        ]
+      },
       "AccessToken": {
         "type": "object",
         "properties": {
@@ -5472,7 +5564,7 @@
             "type": "string",
             "minLength": 12,
             "maxLength": 1024,
-            "description": "At least 12 characters. They can change it in Settings."
+            "description": "Temporary password of at least 12 characters. Must be replaced before sign-in."
           }
         },
         "required": [

@@ -75,6 +75,7 @@ export class UsersService {
             name: body.name,
             email: body.email,
             role: body.role,
+            mustChangePassword: true,
             passwordHash,
           },
           select: USER_FIELDS,

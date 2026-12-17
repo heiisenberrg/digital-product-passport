@@ -10,7 +10,7 @@ export type Dashboard = components['schemas']['Dashboard'];
 export const dashboardRoot = ['dashboard'] as const;
 
 /**
- * The dashboard's figures; the sidebar's "Live passports" shares them. Asked
+ * The dashboard’s figures. Asked
  * for again whenever a page that shows them opens, since editing a product
  * changes what needs attention.
  */

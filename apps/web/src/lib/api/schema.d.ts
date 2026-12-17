@@ -15,9 +15,29 @@ export interface paths {
         put?: never;
         /**
          * Sign in with email and password
-         * @description Sets the `access_token` and `refresh_token` httpOnly cookies, and returns the access token for API clients. Every failure answers the same 401, whichever of the email or the password was wrong. Limited to 5 attempts a minute per IP and email, and 20 a minute per IP whatever the email (429 after that).
+         * @description Sets the `access_token` and `refresh_token` httpOnly cookies, and returns the access token for API clients. Invalid credentials return 401. A valid temporary password returns 401 with code password_change_required, without tokens. Use POST /auth/first-password and sign in again. Limited to 5 attempts a minute per IP and email, and 20 a minute per IP whatever the email (429 after that).
          */
         post: operations["Auth_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/first-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a temporary password before first sign-in
+         * @description Send the email, temporary password and a different newPassword. Only active accounts awaiting a change qualify. Success ends existing sessions and issues no tokens. Sign in again with the new password.
+         */
+        post: operations["Auth_firstPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -252,7 +272,7 @@ export interface paths {
         put?: never;
         /**
          * Create a user
-         * @description Administrators only. The administrator sets the first password and shares it; they can change it in Settings. 409 when the email address already has an account.
+         * @description Administrators only. The administrator sets the first password and shares it securely. The user must change it before signing in. 409 when the email address already has an account.
          */
         post: operations["Users_create"];
         delete?: never;
@@ -957,6 +977,12 @@ export interface components {
             /** @example Enter a valid email address. */
             message: string;
         };
+        FirstPasswordRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+            newPassword: string;
+        };
         AccessToken: {
             accessToken: string;
             expiresIn: number;
@@ -1104,7 +1130,7 @@ export interface components {
              * @enum {string}
              */
             role: "ADMIN" | "EDITOR";
-            /** @description At least 12 characters. They can change it in Settings. */
+            /** @description Temporary password of at least 12 characters. Must be replaced before sign-in. */
             password: string;
         };
         UpdateUserRequest: {
@@ -2318,6 +2344,64 @@ export interface operations {
             };
             /** @description Not signed in, or the session expired. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests: wait and try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Auth_firstPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed. Sign in with the new password. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input: `errors` lists each field at fault. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in, or the session expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Breaks a business rule: `errors` lists the fields at fault. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

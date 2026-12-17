@@ -102,9 +102,6 @@ export const en = {
     allClear: 'Nothing needs attention',
     allClearBody:
       'No certificate has expired, and every draft has its sustainability data.',
-    livePassports: 'Live passports',
-    livePublished: (live: number, total: number) =>
-      `${live} of ${total} ${total === 1 ? 'product' : 'products'} published`,
   },
 
   analytics: {
@@ -401,9 +398,6 @@ export const it: typeof en = {
     allClear: 'Tutto in ordine',
     allClearBody:
       'Nessun certificato è scaduto e ogni bozza ha i suoi dati di sostenibilità.',
-    livePassports: 'Passaporti attivi',
-    livePublished: (live, total) =>
-      `${live} di ${total} ${total === 1 ? 'prodotto pubblicato' : 'prodotti pubblicati'}`,
   },
 
   analytics: {

@@ -135,3 +135,89 @@ describe('SignInForm', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('Signing in with a temporary password', () => {
+  beforeEach(() => {
+    fetch.mockResolvedValueOnce(
+      errorResponse(401, 'Change required', {
+        code: 'password_change_required',
+      }),
+    );
+  });
+
+  it('requires a different password and confirmation, then a fresh sign-in', async () => {
+    fetch
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          user: {
+            id: 'u1',
+            email: EMAIL,
+            name: 'Ada',
+            role: 'EDITOR',
+            organizationId: 'o1',
+          },
+        }),
+      );
+    const { user } = await signIn();
+    const next = await screen.findByLabelText('New password');
+    const confirm = screen.getByLabelText('Confirm new password');
+    const submit = screen.getByRole('button', { name: 'Change password' });
+    await user.click(submit);
+    expect(screen.getByText('Use at least 12 characters.')).toBeInTheDocument();
+    await user.type(next, PASSWORD);
+    await user.click(submit);
+    expect(
+      screen.getByText(/different from your temporary/),
+    ).toBeInTheDocument();
+    const replacement = 'my-new-password';
+    await user.clear(next);
+    await user.type(next, replacement);
+    await user.click(submit);
+    expect(screen.getByText('Passwords don’t match.')).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await user.type(confirm, replacement);
+    await user.click(submit);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Password changed. Sign in with your new password.',
+    );
+    const request = fetch.mock.calls[1]?.[0] as Request;
+    expect(new URL(request.url).pathname).toBe('/api/auth/first-password');
+    expect(await request.json()).toEqual({
+      email: EMAIL,
+      password: PASSWORD,
+      newPassword: replacement,
+    });
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Email')).toHaveValue(EMAIL);
+    const input = screen.getByLabelText('Password');
+    expect(input).toHaveValue('');
+    await user.type(input, replacement);
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() =>
+      expect(navigation.replace).toHaveBeenCalledWith('/dashboard'),
+    );
+  });
+
+  it('stays signed out when the temporary password expires and clears it on return', async () => {
+    fetch.mockResolvedValueOnce(errorResponse(401, 'Invalid credentials'));
+    const { user } = await signIn();
+    await user.type(
+      await screen.findByLabelText('New password'),
+      'a-new-test-password',
+    );
+    await user.type(
+      screen.getByLabelText('Confirm new password'),
+      'a-new-test-password',
+    );
+    await user.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /no longer valid/,
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+});
