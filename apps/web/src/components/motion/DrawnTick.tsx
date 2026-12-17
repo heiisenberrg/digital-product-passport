@@ -6,7 +6,14 @@ import { DURATION, KEYFRAMES, play } from './motion';
  * once as the page opens. Without motion it's simply there. Pure CSS, so it
  * renders on the server with the rest of the passport.
  */
-export function DrawnTick({ size = 15 }: { size?: number }) {
+export function DrawnTick({
+  size = 15,
+  animate = true,
+}: {
+  size?: number;
+  /** False shows it drawn straight away. */
+  animate?: boolean;
+}) {
   return (
     <Box
       component="svg"
@@ -22,7 +29,7 @@ export function DrawnTick({ size = 15 }: { size?: number }) {
         strokeLinejoin: 'round',
         '& path': {
           strokeDasharray: '1',
-          ...play(KEYFRAMES.draw, DURATION.draw, 150),
+          ...(animate && play(KEYFRAMES.draw, DURATION.draw, 150)),
         },
       }}
     >

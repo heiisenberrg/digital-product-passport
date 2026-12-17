@@ -10,13 +10,21 @@
  */
 
 /**
- * Where motion may play: scripts run (so nothing waits for JavaScript that
- * never comes) and the system doesn't ask for less motion. Elsewhere every
- * element is simply in its final state, so hidden start states go in here
- * too. theme.ts's reduce-motion rule stays as the backstop.
+ * Where motion may play: on a screen (a printout shows everything), in a
+ * browser that runs scripts, when the system doesn't ask for less motion.
+ * Elsewhere every element is simply in its final state, so hidden start
+ * states go in here too. theme.ts's reduce-motion rule stays as the backstop.
+ *
+ * `scripting: enabled` says only that the browser may run scripts, not that
+ * the page's has arrived: on slow data it can take a while, or never come.
+ * So a section waiting for it is shown after SCRIPT_WAIT anyway (Reveal),
+ * and a figure counts only once it runs (CountUp).
  */
 export const MOTION_OK =
-  '@media (scripting: enabled) and (prefers-reduced-motion: no-preference)';
+  '@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference)';
+
+/** How long, in ms, a section waits for the page's script before it shows. */
+export const SCRIPT_WAIT = 2500;
 
 /** Quick to start, gentle to land: things arrive rather than bounce. */
 export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -97,6 +105,8 @@ export const KEYFRAMES = {
     '0%, 100%': { transform: 'translate(0, 0) scale(1)' },
     '50%': { transform: 'translate(4%, -3%) scale(1.04)' },
   }),
+  /** From a hidden start state to the element's own look. */
+  shown: keyframes('shown', { to: { opacity: 1, transform: 'none' } }),
 };
 
 /**
@@ -123,14 +133,33 @@ export function loop(frames: Keyframes, durationMs: number) {
 }
 
 /**
+ * For a <Reveal>'s hidden start state, and what waits inside it: plays it to
+ * the final look after SCRIPT_WAIT, as if seen. The Reveal comes from the
+ * server "loading"; once the page's script runs it turns "waiting", which
+ * pauses this (`animationPlayState`), so the script shows it when it's seen.
+ * If the wait was over by then, it stays shown.
+ */
+export const SHOWN_AFTER_WAIT = {
+  ...KEYFRAMES.shown.rule,
+  animation: `${KEYFRAMES.shown.name} ${DURATION.reveal}ms ${EASE_OUT} ${SCRIPT_WAIT}ms forwards`,
+} as const;
+
+/**
  * For a bar inside a <Reveal>: it waits empty, then fills to its width as
- * its section comes in (Reveal marks itself `data-reveal="waiting"` until
- * then). A transition, not keyframes, so it starts when the section does.
+ * its section comes in (Reveal marks itself `data-reveal="loading"`, then
+ * "waiting", until then). A transition, not keyframes, so it starts when the
+ * section does.
  */
 export const FILLS_ON_REVEAL = {
   transformOrigin: 'left',
   transition: `transform ${DURATION.fill}ms ${EASE_OUT} 150ms`,
-  [MOTION_OK]: { '[data-reveal="waiting"] &': { transform: 'scaleX(0)' } },
+  [MOTION_OK]: {
+    '[data-reveal="loading"] &, [data-reveal="waiting"] &': {
+      transform: 'scaleX(0)',
+      ...SHOWN_AFTER_WAIT,
+    },
+    '[data-reveal="waiting"] &': { animationPlayState: 'paused' },
+  },
 } as const;
 
 /**

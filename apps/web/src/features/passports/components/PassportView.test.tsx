@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { cssOf } from '@/test/css';
 import { PASSPORT } from '@/test/fixtures';
 import { renderWithProviders } from '@/test/render';
 import { PassportView, type PublicPassport } from './PassportView';
@@ -82,5 +83,39 @@ describe('PassportView', () => {
   it('says when there are no sustainability figures', () => {
     show({ ...PASSPORT, sustainability: null });
     expect(screen.getByText('No sustainability data yet')).toBeInTheDocument();
+  });
+});
+
+describe('PassportView’s motion', () => {
+  /** The verified badge's ring and the tick inside it. */
+  function badge() {
+    const ring = screen.getByText('Verified Product').firstElementChild!;
+    return { ring, tick: ring.querySelector('svg')! };
+  }
+
+  it('plays on the public page', () => {
+    const { container } = show(PASSPORT);
+
+    expect(container.querySelectorAll('[data-reveal]').length).toBeGreaterThan(
+      0,
+    );
+    expect(container.querySelectorAll('[data-count]').length).toBeGreaterThan(
+      0,
+    );
+    expect(cssOf(badge().tick).join('\n')).toContain('dpp-draw');
+    expect(cssOf(badge().ring).join('\n')).toContain('dpp-pulse');
+  });
+
+  it('stays still in the app, where the passport is looked at again and again', () => {
+    const { container } = renderWithProviders(
+      <PassportView passport={PASSPORT} animate={false} />,
+    );
+
+    // No section waits to rise in, no figure counts, the tick doesn't draw.
+    expect(container.querySelector('[data-reveal]')).toBeNull();
+    expect(container.querySelector('[data-count]')).toBeNull();
+    expect(screen.getByText('14.2')).toBeInTheDocument();
+    expect(cssOf(badge().tick).join('\n')).not.toContain('dpp-draw');
+    expect(cssOf(badge().ring).join('\n')).not.toContain('dpp-pulse');
   });
 });

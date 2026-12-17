@@ -87,7 +87,11 @@ export function PreviewSection({ product }: { product: Product }) {
           }
         >
           {preview.data ? (
-            <PassportView passport={preview.data} locale={locale} />
+            <PassportView
+              passport={preview.data}
+              locale={locale}
+              animate={false}
+            />
           ) : preview.isError ? (
             <Alert
               severity="error"

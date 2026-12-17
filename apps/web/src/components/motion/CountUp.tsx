@@ -6,6 +6,7 @@ import { formatsFor } from '@/i18n/format';
 import { useLocale } from '@/i18n/I18nProvider';
 import type { Locale } from '@/i18n/locale';
 import { DURATION, MOTION_OK } from './motion';
+import { useHydrated } from './useHydrated';
 import { useInView } from './useInView';
 
 /**
@@ -17,6 +18,8 @@ import { useInView } from './useInView';
  * that CSS draws from its `data-count`, hidden from screen readers, and shown
  * only where motion may play (motion.ts). With "reduce motion", or without
  * requestAnimationFrame, nothing counts and the final number just shows.
+ * Nor does it count before the page's script runs: the server's HTML holds
+ * the final number, all a page whose script never comes will show.
  *
  * Numbers are written in the interface's language ("1,234.5" · "1.234,5").
  * The public passport is rendered on the server in the visitor's language
@@ -41,6 +44,7 @@ export function CountUp({
   const chosen = useLocale();
   const formatNumber = formatsFor(locale ?? chosen).number;
   const [ref, inView] = useInView<HTMLSpanElement>();
+  const hydrated = useHydrated();
   // From 0 to 1 over the count; at 1 the stand-in is gone.
   const [progress, setProgress] = useState(animate ? 0 : 1);
   // Counted once, for good. Next hides a page you leave and shows it again
@@ -63,7 +67,7 @@ export function CountUp({
 
   // No longer to animate (the page's arrival is over) before it counted, as
   // a figure still below the fold: the final number shows.
-  const counting = animate && progress < 1;
+  const counting = hydrated && animate && progress < 1;
   return (
     <Box
       component="span"

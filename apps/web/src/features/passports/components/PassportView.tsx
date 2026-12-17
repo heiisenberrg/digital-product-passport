@@ -46,17 +46,23 @@ const src = (url: string) => `/api${url}`;
  * Its words, dates and numbers are in `locale`, a prop rather than a hook:
  * the public page renders this on the server, in the language of the
  * visitor's cookie. The brand's own data stays as it was typed.
+ *
+ * The public page moves as it opens (`animate`): the tick draws, sections
+ * rise in, figures count. Inside the app, where the same passport is opened
+ * again and again (the Preview tab, a past version), it stays still.
  */
 export function PassportView({
   passport,
   locale = 'en',
   exportPdf = false,
   languageSwitch = false,
+  animate = true,
 }: {
   passport: PublicPassport;
   locale?: Locale;
   exportPdf?: boolean;
   languageSwitch?: boolean;
+  animate?: boolean;
 }) {
   const t = messagesFor(locale);
   const fmt = formatsFor(locale);
@@ -150,6 +156,7 @@ export function PassportView({
           accent={accent}
           failed={failed}
           locale={locale}
+          animate={animate}
         />
 
         <Box
@@ -181,7 +188,11 @@ export function PassportView({
           ))}
         </Box>
 
-        <Section id="info" title={t.passport.productInformation}>
+        <Section
+          id="info"
+          title={t.passport.productInformation}
+          animate={animate}
+        >
           <Box
             sx={{ ...CARD, p: 6, display: 'flex', flexWrap: 'wrap', gap: 7 }}
           >
@@ -245,7 +256,7 @@ export function PassportView({
         </Section>
 
         {passport.materials.length > 0 && (
-          <Section id="materials" title={t.common.materials}>
+          <Section id="materials" title={t.common.materials} animate={animate}>
             <Materials
               materials={passport.materials}
               accent={accent}
@@ -255,7 +266,7 @@ export function PassportView({
         )}
 
         {passport.certifications.length > 0 && (
-          <Section id="certs" title={t.common.certifications}>
+          <Section id="certs" title={t.common.certifications} animate={animate}>
             <Box
               sx={{
                 display: 'grid',
@@ -274,16 +285,17 @@ export function PassportView({
           </Section>
         )}
 
-        <Section id="sust" title={t.common.sustainability}>
+        <Section id="sust" title={t.common.sustainability} animate={animate}>
           <Sustainability
             figures={passport.sustainability}
             accent={accent}
             locale={locale}
+            animate={animate}
           />
         </Section>
 
         {passport.documents.length > 0 && (
-          <Section id="docs" title={t.common.documents}>
+          <Section id="docs" title={t.common.documents} animate={animate}>
             <Box
               component="ul"
               sx={{
@@ -348,7 +360,7 @@ export function PassportView({
         )}
 
         {passport.gallery.length > 0 && (
-          <Section id="gallery" title={t.passport.gallery}>
+          <Section id="gallery" title={t.passport.gallery} animate={animate}>
             <Box
               component="ul"
               sx={{
@@ -382,7 +394,11 @@ export function PassportView({
           </Section>
         )}
 
-        <Section id="pp" title={t.passport.passportInformation}>
+        <Section
+          id="pp"
+          title={t.passport.passportInformation}
+          animate={animate}
+        >
           <PassportRecord
             passport={passport}
             accent={accent}
@@ -418,44 +434,46 @@ const LABEL = { fontSize: 12, color: 'text.secondary', mb: 1 } as const;
 function Section({
   id,
   title,
+  animate,
   children,
 }: {
   id: string;
   title: string;
+  animate: boolean;
   children: ReactNode;
 }) {
   const headingId = `${id}-h`;
-  // Each section fades and rises in the first time it scrolls into view.
-  return (
-    <Reveal>
+  const section = (
+    <Box
+      component="section"
+      id={id}
+      aria-labelledby={headingId}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+        scrollMarginTop: '24px',
+      }}
+    >
       <Box
-        component="section"
-        id={id}
-        aria-labelledby={headingId}
+        component="h2"
+        id={headingId}
         sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 4,
-          scrollMarginTop: '24px',
+          m: 0,
+          fontSize: 22,
+          lineHeight: '30px',
+          fontWeight: 600,
+          letterSpacing: '-0.01em',
         }}
       >
-        <Box
-          component="h2"
-          id={headingId}
-          sx={{
-            m: 0,
-            fontSize: 22,
-            lineHeight: '30px',
-            fontWeight: 600,
-            letterSpacing: '-0.01em',
-          }}
-        >
-          {title}
-        </Box>
-        {children}
+        {title}
       </Box>
-    </Reveal>
+      {children}
+    </Box>
   );
+  // Each section fades and rises in the first time it scrolls into view;
+  // without a Reveal around it, its bars are simply full.
+  return animate ? <Reveal>{section}</Reveal> : section;
 }
 
 /**
@@ -571,11 +589,13 @@ function Hero({
   accent,
   failed,
   locale,
+  animate,
 }: {
   passport: PublicPassport;
   accent: string;
   failed: boolean;
   locale: Locale;
+  animate: boolean;
 }) {
   const t = messagesFor(locale);
   const { product, coverImage, organization, preview } = passport;
@@ -670,10 +690,10 @@ function Hero({
                 alignItems: 'center',
                 justifyContent: 'center',
                 // Once the tick has drawn itself, a ring pulses out once.
-                ...pulseRing('text.primary', 400),
+                ...(animate && pulseRing('text.primary', 400)),
               }}
             >
-              <DrawnTick size={15} />
+              <DrawnTick size={15} animate={animate} />
             </Box>
             {t.common.verifiedProduct}
           </Box>
@@ -983,10 +1003,12 @@ function Sustainability({
   figures,
   accent,
   locale,
+  animate,
 }: {
   figures: PublicPassport['sustainability'];
   accent: string;
   locale: Locale;
+  animate: boolean;
 }) {
   const t = messagesFor(locale);
   if (!figures) {
@@ -1005,7 +1027,9 @@ function Sustainability({
     );
   }
   const show = (value: number | null) =>
-    value === null ? null : <CountUp value={value} locale={locale} />;
+    value === null ? null : (
+      <CountUp value={value} locale={locale} animate={animate} />
+    );
   const recycled = figures.recycledContentPct;
   return (
     <>
@@ -1036,7 +1060,7 @@ function Sustainability({
           value={
             recycled === null ? null : (
               <>
-                <CountUp value={recycled} locale={locale} />%
+                <CountUp value={recycled} locale={locale} animate={animate} />%
               </>
             )
           }

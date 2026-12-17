@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { screen } from '@testing-library/react';
+import { isInaccessible, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, renderWithProviders } from '@/test/render';
 import type { PassportBrief, Product } from '../api';
@@ -86,6 +86,8 @@ describe('PublishDialog in Italian', () => {
       screen.getByRole('link', { name: 'Apri passaporto' }),
     ).toHaveAttribute('href', PASSPORT.url);
     expect(screen.getByText('ID passaporto')).toBeInTheDocument();
+    // The seal is decoration: the title has just said the same.
+    expect(isInaccessible(screen.getByText('Pubblicato'))).toBe(true);
   });
 
   it('checks what is needed while the readiness loads', () => {

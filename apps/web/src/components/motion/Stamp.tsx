@@ -6,6 +6,9 @@ import { DURATION, KEYFRAMES, play } from './motion';
 /**
  * A label pressed on like an ink seal: it lands big and faint, then settles,
  * slightly askew. Publishing's "Published". Without motion it's simply there.
+ *
+ * Decoration: it repeats what the words beside it say ("Version 3 is
+ * live"), so screen readers skip it rather than hear the news twice.
  */
 export function Stamp({
   children,
@@ -17,6 +20,7 @@ export function Stamp({
   return (
     <Box
       component="span"
+      aria-hidden
       sx={{
         alignSelf: 'flex-start',
         display: 'inline-flex',

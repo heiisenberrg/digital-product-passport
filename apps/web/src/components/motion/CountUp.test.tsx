@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import { act, render, screen } from '@testing-library/react';
 import { Activity } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CountUp } from './CountUp';
 
@@ -122,6 +123,26 @@ describe('CountUp', () => {
     expect(frames).toHaveLength(0);
     expect(container.querySelector('[data-count]')).toBeNull();
     expect(screen.getByText('86')).toBeInTheDocument();
+  });
+
+  it('comes from the server as the final number, and counts once its script runs', () => {
+    stubMotion({ reduce: false });
+    // The server's HTML is all a page whose script is slow, or never comes,
+    // will show: the number itself, not a counter at 0.
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<CountUp value={14.2} />);
+    document.body.append(container);
+    expect(container.querySelector('[data-count]')).toBeNull();
+    expect(container).toHaveTextContent('14.2');
+
+    const consoleError = vi.spyOn(console, 'error');
+    render(<CountUp value={14.2} />, { container, hydrate: true });
+
+    expect(container.querySelector('[data-count]')).toHaveAttribute(
+      'data-count',
+      '0',
+    );
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it('shows the final number when its page’s motion ends before it counted', () => {

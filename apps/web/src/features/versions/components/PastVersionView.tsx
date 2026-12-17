@@ -106,7 +106,11 @@ function Loaded({ product, version }: { product: Product; version: number }) {
           overflow: 'hidden',
         }}
       >
-        <PassportView passport={shown.data.passport} locale={locale} />
+        <PassportView
+          passport={shown.data.passport}
+          locale={locale}
+          animate={false}
+        />
       </Box>
     </Stack>
   );
