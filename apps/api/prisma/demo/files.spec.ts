@@ -68,7 +68,15 @@ describe('placeholderPdf', () => {
     expect(text.slice(start + length)).toMatch(/^\nendstream/);
   });
 
-  it('refuses text the fonts can’t show', () => {
-    expect(() => placeholderPdf('Care – repair', [])).toThrow('Latin-1');
+  it('folds typography to ASCII and shows other text it can’t as "?"', () => {
+    // Names come from the database as an admin typed them.
+    const typed = placeholderPdf('Care – repair — guide', [
+      'Maison’s ‘Atelier’ “Nord”…',
+      'Ōsaka 東京 🧵',
+    ]).toString('latin1');
+
+    expect(typed).toContain('(Care - repair - guide) Tj');
+    expect(typed).toContain(`(Maison's 'Atelier' "Nord"...) Tj`);
+    expect(typed).toContain('(?saka ?? ?) Tj');
   });
 });

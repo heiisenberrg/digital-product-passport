@@ -2,23 +2,14 @@ import 'dotenv/config';
 import { resolve } from 'node:path';
 import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { z } from 'zod';
-import {
-  EXAMPLE_SECRET_PREFIX,
-  validateEnv,
-} from '../src/config/env.schema.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { COUNTRIES } from './data/countries.js';
 import { DEFAULT_CATEGORIES, ORGANIZATION } from './data/organization.js';
 import { SEED_COMPOSITIONS, SEED_PRODUCTS } from './data/products.js';
 import { SEED_USERS } from './data/users.js';
+import { recordSeededHistory } from './demo/history.js';
 import { seedDemo } from './demo/seed-demo.js';
-
-/** The seed's own settings: the first passwords of the seeded people. */
-const seedEnvSchema = z.object({
-  SEED_ADMIN_PASSWORD: z.string().min(12, 'must be at least 12 characters'),
-  SEED_EDITOR_PASSWORD: z.string().min(12, 'must be at least 12 characters'),
-});
+import { validateSeedEnv } from './seed-env.js';
 
 /**
  * Fills the database with the data the app needs to run: `pnpm db:seed`.
@@ -38,23 +29,7 @@ const seedEnvSchema = z.object({
  *   pictures, certificates and documents, eight published passports and their scans.
  */
 async function main(): Promise<void> {
-  const env = validateEnv(process.env);
-  const seedEnv = seedEnvSchema.safeParse(process.env);
-  if (!seedEnv.success) {
-    const errors = seedEnv.error.issues
-      .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
-      .join('\n');
-    throw new Error(`Invalid seed configuration:\n${errors}`);
-  }
-  // The .env.example passwords are published: fine on a laptop, never on a real site.
-  const examplePasswords = Object.entries(seedEnv.data)
-    .filter(([, password]) => password.startsWith(EXAMPLE_SECRET_PREFIX))
-    .map(([key]) => key);
-  if (env.APP_ORIGIN.startsWith('https:') && examplePasswords.length > 0) {
-    throw new Error(
-      `Invalid seed configuration:\n  - ${examplePasswords.join(', ')}: the published example value; set your own before serving over https`,
-    );
-  }
+  const env = validateSeedEnv(process.env);
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
   });
@@ -110,7 +85,7 @@ async function main(): Promise<void> {
           name: person.name,
           email: person.email,
           role: person.role,
-          passwordHash: await hasher.hash(seedEnv.data[person.passwordEnv]),
+          passwordHash: await hasher.hash(env[person.passwordEnv]),
         },
       });
       console.log(`user: created ${person.email} (${person.role})`);
@@ -216,6 +191,7 @@ async function main(): Promise<void> {
       adminId: admin.id,
       uploadsDir: resolve(env.UPLOADS_DIR),
     });
+    await recordSeededHistory(prisma, organization.id);
   } finally {
     await prisma.$disconnect();
   }

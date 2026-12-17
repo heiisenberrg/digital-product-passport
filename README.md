@@ -327,6 +327,8 @@ docker-compose.yml      the full stack, or only the database
 - **`migrate` exits with an error:** read it with `docker compose logs migrate`. "Invalid seed
   configuration" means `SEED_ADMIN_PASSWORD` or `SEED_EDITOR_PASSWORD` is missing or shorter
   than 12 characters.
+  The seed needs only those two, `DATABASE_URL` (Compose sets it), and `APP_ORIGIN` and
+  `UPLOADS_DIR` if you set them; not `JWT_SECRET`, which only the API checks.
 - **The API won't start:** `docker compose logs api`. "Invalid environment configuration" lists
   each setting that is missing or wrong (often `JWT_SECRET`, at least 32 characters).
 - **Signing in says the password is wrong after changing `SEED_*_PASSWORD`:** the seed sets a

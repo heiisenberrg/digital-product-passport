@@ -77,12 +77,29 @@ export function placeholderPng(color: string, size = 960): Buffer {
   ]);
 }
 
-/** Text for a PDF string: Latin-1 only (the fonts' WinAnsi encoding), with ( ) \ escaped. */
+/** Typography outside Latin-1, as its plain ASCII form. */
+const ASCII_FORMS: Record<string, string> = {
+  '‘': "'",
+  '’': "'",
+  '“': '"',
+  '”': '"',
+  '–': '-',
+  '—': '-',
+  '…': '...',
+};
+
+/**
+ * Text for a PDF string: Latin-1 only (the fonts' WinAnsi encoding), with
+ * ( ) \ escaped. Names come from the database as an admin typed them, so
+ * typography is folded to ASCII and any other character outside Latin-1 shows
+ * as "?", rather than stopping the seed.
+ */
 function pdfText(text: string): string {
-  if (!/^[ -ÿ]*$/.test(text)) {
-    throw new Error(`Only Latin-1 text fits the PDF: ${text}`);
-  }
-  return text.replace(/[\\()]/g, (character) => `\\${character}`);
+  return text
+    .normalize('NFC') // An "é" typed as "e" plus an accent becomes one "é".
+    .replace(/[‘’“”–—…]/g, (character) => ASCII_FORMS[character] ?? '?')
+    .replace(/[^ -ÿ]/gu, '?')
+    .replace(/[\\()]/g, (character) => `\\${character}`);
 }
 
 /**
