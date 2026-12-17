@@ -9,7 +9,7 @@ import OutlinedInput from '@mui/material/OutlinedInput';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useToast } from '@/components/feedback/Toaster';
@@ -104,7 +104,7 @@ function DocumentsForm({
   const [tried, setTried] = useState(false);
   /** Why the file last chosen for each slot wasn't added. */
   const [rejected, setRejected] = useState<
-    Partial<Record<DocumentKind, string[]>>
+    Partial<Record<DocumentKind, ReactNode[]>>
   >({});
   /** The slot whose file is uploading. */
   const [uploading, setUploading] = useState<DocumentKind | null>(null);

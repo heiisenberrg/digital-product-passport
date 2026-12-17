@@ -148,7 +148,7 @@ function ProfileForm({ organization }: { organization: Organization }) {
   const [values, setValues] = useState(baseline);
   const [errors, setErrors] = useState<Errors>({});
   /** Why the logo last chosen wasn't saved. */
-  const [logoError, setLogoError] = useState<string[]>([]);
+  const [logoError, setLogoError] = useState<ReactNode[]>([]);
   const [announcement, setAnnouncement] = useState('');
   // The saved zone stays choosable even if this browser doesn't list it.
   const zones = useMemo(() => timeZones(baseline.timezone), [baseline]);

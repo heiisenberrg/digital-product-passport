@@ -1,3 +1,5 @@
+import { createElement, Fragment, type ReactNode } from 'react';
+import { ApiText } from '@/components/feedback/ApiText';
 import { formatsFor } from '@/i18n/format';
 import type { Locale } from '@/i18n/locale';
 import { messagesFor } from '@/i18n/messages';
@@ -83,14 +85,15 @@ export function fileError(
 /**
  * Why the API refused a file: a 415 is a file that only looks like the right
  * type (its bytes say otherwise), a 413 one that is too large. In English
- * unless `locale` says otherwise; the API's own reason stays as it wrote it.
+ * unless `locale` says otherwise; the API's own reason stays as it wrote it,
+ * in English, marked so (ApiText) for screen readers on an Italian page.
  */
 export function refusalOf(
   file: File,
   rule: FileRule,
   error: unknown,
   locale: Locale = 'en',
-): string {
+): ReactNode {
   const words = messagesFor(locale).shell.files;
   if (!(error instanceof ApiError)) {
     return words.notUploaded(file.name);
@@ -105,7 +108,12 @@ export function refusalOf(
       words[rule.kind].tooLarge,
     );
   }
-  return `${file.name}: ${error.fieldError('file') ?? error.message}`;
+  return createElement(
+    Fragment,
+    null,
+    `${file.name}: `,
+    createElement(ApiText, null, error.fieldError('file') ?? error.message),
+  );
 }
 
 /** Whether an upload ended because someone pressed Cancel. */

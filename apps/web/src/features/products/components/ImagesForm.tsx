@@ -8,7 +8,7 @@ import OutlinedInput from '@mui/material/OutlinedInput';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useToast } from '@/components/feedback/Toaster';
 import { FormField } from '@/components/form/FormField';
@@ -108,7 +108,7 @@ function ImagesForm({
   /** The gallery's ids as reordered here, or null when not moved. */
   const [order, setOrder] = useState<string[] | null>(null);
   /** Why the files last chosen for each area weren't added. */
-  const [rejected, setRejected] = useState<Record<ImageKind, string[]>>({
+  const [rejected, setRejected] = useState<Record<ImageKind, ReactNode[]>>({
     cover: [],
     gallery: [],
   });
@@ -147,7 +147,7 @@ function ImagesForm({
 
   const choose = async (kind: ImageKind, files: File[]) => {
     if (files.length === 0) return;
-    const reasons: string[] = [];
+    const reasons: ReactNode[] = [];
     let accepted = files.filter((file) => {
       const error = fileError(file, IMAGE_RULE, locale);
       if (error) reasons.push(error);

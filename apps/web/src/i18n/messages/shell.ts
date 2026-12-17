@@ -143,6 +143,8 @@ export const en = {
     chooseAnother: 'Choose another file',
     uploaded: 'Uploaded',
     waiting: 'Waiting',
+    /** The whole file is sent and the API is saving it: too late to cancel. */
+    saving: 'Saving…',
     cancelUploading: (name: string) => `Cancel uploading ${name}`,
   },
 
@@ -387,6 +389,7 @@ export const it: typeof en = {
     chooseAnother: 'Scegli un altro file',
     uploaded: 'Caricato',
     waiting: 'In attesa',
+    saving: 'Salvataggio…',
     cancelUploading: (name) => `Annulla il caricamento di ${name}`,
   },
 

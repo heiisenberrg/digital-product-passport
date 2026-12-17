@@ -6,7 +6,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import LinearProgress from '@mui/material/LinearProgress';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { useFormats, useMessages } from '@/i18n/I18nProvider';
@@ -29,7 +29,7 @@ export interface DropZoneProps {
   uploads?: UploadRow[];
   onCancel?: (id: number) => void;
   /** Why the last files weren't taken, one line each. */
-  rejections?: string[];
+  rejections?: ReactNode[];
   disabled?: boolean;
   /** The id of the visible choose link, for moving focus to it. */
   chooseId?: string;
@@ -222,12 +222,16 @@ function UploadLine({
   const fmt = useFormats();
   const words = t.shell.upload;
   const percent = Math.round(row.progress * 100);
+  // The whole file is sent: the API saves it even if the request is aborted.
+  const saving = row.state === 'uploading' && row.progress >= 1;
   const status =
     row.state === 'done'
       ? words.uploaded
       : row.state === 'waiting'
         ? words.waiting
-        : `${percent}%`;
+        : saving
+          ? words.saving
+          : `${percent}%`;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box
@@ -250,7 +254,7 @@ function UploadLine({
         <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
           {status}
         </Box>
-        {row.state !== 'done' && onCancel && (
+        {row.state !== 'done' && !saving && onCancel && (
           <Button
             variant="outlined"
             color="inherit"

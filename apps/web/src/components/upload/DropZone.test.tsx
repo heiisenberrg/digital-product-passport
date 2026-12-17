@@ -78,6 +78,39 @@ describe('DropZone', () => {
     expect(onCancel).toHaveBeenCalledWith(7);
   });
 
+  it('offers no Cancel once the whole file is sent: the API is saving it', () => {
+    const sent = {
+      id: 7,
+      name: 'front.png',
+      size: 2048,
+      progress: 1,
+      state: 'uploading' as const,
+    };
+    const { unmount } = renderWithProviders(
+      <DropZone
+        {...COVER}
+        onFiles={vi.fn()}
+        onCancel={vi.fn()}
+        uploads={[sent]}
+      />,
+    );
+    expect(screen.getByText('Saving…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /cancel/i })).toBeNull();
+    unmount();
+
+    renderWithProviders(
+      <DropZone
+        {...COVER}
+        onFiles={vi.fn()}
+        onCancel={vi.fn()}
+        uploads={[sent]}
+      />,
+      { locale: 'it' },
+    );
+    expect(screen.getByText('Salvataggio…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /annulla/i })).toBeNull();
+  });
+
   it('says why files were refused, as an alert, and offers another choice', () => {
     renderWithProviders(
       <DropZone

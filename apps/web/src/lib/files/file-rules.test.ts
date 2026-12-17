@@ -1,3 +1,5 @@
+/** @vitest-environment happy-dom */
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/api/error';
 import { fileError, IMAGE_RULE, PDF_RULE, refusalOf } from './file-rules';
@@ -80,13 +82,14 @@ describe('refusalOf', () => {
   });
 
   it('gives the API’s reason for the file, or a plain one', () => {
-    expect(
+    const { container } = render(
       refusalOf(
         pdf,
         PDF_RULE,
         apiError(422, [{ path: 'file', message: 'The gallery is full.' }]),
       ),
-    ).toBe('manual.pdf: The gallery is full.');
+    );
+    expect(container).toHaveTextContent('manual.pdf: The gallery is full.');
     expect(refusalOf(pdf, PDF_RULE, new TypeError('Failed to fetch'))).toBe(
       'manual.pdf: it couldn’t be uploaded.',
     );
@@ -116,13 +119,20 @@ describe('in Italian', () => {
     expect(
       refusalOf(pdf, PDF_RULE, new TypeError('Failed to fetch'), 'it'),
     ).toBe('manual.pdf: non è stato possibile caricarlo.');
-    expect(
+    const { container } = render(
       refusalOf(
         pdf,
         PDF_RULE,
         apiError(422, [{ path: 'file', message: 'The gallery is full.' }]),
         'it',
       ),
-    ).toBe('manual.pdf: The gallery is full.');
+    );
+    expect(container).toHaveTextContent('manual.pdf: The gallery is full.');
+    // The API's sentence is English on an Italian page: marked so, for
+    // screen readers (WCAG 3.1.2).
+    expect(screen.getByText('The gallery is full.')).toHaveAttribute(
+      'lang',
+      'en',
+    );
   });
 });

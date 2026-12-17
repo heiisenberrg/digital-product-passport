@@ -30,11 +30,17 @@ export function useUploadQueue() {
   const nextId = useRef(0);
   const controllers = useRef(new Map<number, AbortController>());
   const cancelled = useRef(new Set<number>());
+  /** True once the upload area is gone: the queue starts no other file. */
+  const stopped = useRef(false);
 
-  // Leaving the page ends the uploads still running.
+  // Leaving the page ends the uploads: the file being sent and those waiting.
   useEffect(() => {
+    // Set again when React mounts the area once more (Strict Mode in
+    // development, or a page Next shows again).
+    stopped.current = false;
     const running = controllers.current;
     return () => {
+      stopped.current = true;
       for (const controller of running.values()) controller.abort();
     };
   }, []);
@@ -66,7 +72,7 @@ export function useUploadQueue() {
       };
 
       for (const { id, file } of items) {
-        if (cancelled.current.has(id)) {
+        if (stopped.current || cancelled.current.has(id)) {
           result.cancelled.push(file);
           continue;
         }
