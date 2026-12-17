@@ -199,6 +199,40 @@ test.describe('without scripts', () => {
     await expect(passport.locator('[aria-busy="true"]')).toHaveCount(0);
     await visitor.close();
   });
+
+  test('an unknown passport link says so', async ({ browser, baseURL }) => {
+    const visitor = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+    });
+    const passport = await visitor.newPage();
+
+    await passport.goto('/passport/00000000-0000-4000-8000-000000000000');
+
+    await expect(
+      passport.getByRole('heading', { name: 'We can’t find this passport' }),
+    ).toBeVisible();
+    await visitor.close();
+  });
+
+  test('the status page shows the server’s check', async ({
+    browser,
+    baseURL,
+  }) => {
+    const visitor = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+    });
+    const status = await visitor.newPage();
+
+    await status.goto('/status');
+
+    await expect(
+      status.getByRole('heading', { level: 1, name: 'System status' }),
+    ).toBeVisible();
+    await expect(status.getByText('From the server')).toBeVisible();
+    await visitor.close();
+  });
 });
 
 // Italian words are longer: the same checks with the interface in Italian.

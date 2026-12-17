@@ -39,9 +39,10 @@ flowchart LR
   sustainability, images, certifications, documents), `files`, `passports` (publishing,
   public passports, QR codes), `tracking`, `analytics`, `dashboard`, `health`, `cache`
   (Redis).
-- **The web app** renders the public passport on the server, whole and per visit (no
-  sign-in; nothing streams in for a script to place, so it reads with scripts off);
-  the back office is client-rendered with TanStack Query over a client generated from the
+- **The web app** renders the public pages on the server, whole and per visit: the
+  passport (live, withdrawn, or a link it can't find) and `/status`. No sign-in, and
+  nothing streams in for a script to place, so they read with scripts off. The back
+  office is client-rendered with TanStack Query over a client generated from the
   API's OpenAPI document.
 
 **Publishing a product** (`POST /products/{id}/publish`), in one transaction: lock the

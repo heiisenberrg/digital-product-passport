@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { PassportWithdrawn } from '@/features/passports/components/PassportGone';
+import {
+  PassportNotFound,
+  PassportWithdrawn,
+} from '@/features/passports/components/PassportGone';
 import { PassportView } from '@/features/passports/components/PassportView';
 import { ViewBeacon } from '@/features/passports/components/ViewBeacon';
 import { lookUpPassport } from '@/features/passports/server';
@@ -21,9 +23,9 @@ export async function generateMetadata({
   const lookup = await lookUpPassport(publicId);
   // Per visit already (the lookup above), so in the visitor's language.
   const t = messagesFor(await getLocale()).passport.meta;
-  // The page itself shows "We can’t find this passport" (not-found.tsx). Its
-  // static shell has already been sent, so the status stays 200: noindex
-  // keeps it out of search results, and the API answers 404 itself.
+  // The page itself shows "We can’t find this passport". Its static shell has
+  // already been sent, so the status stays 200: noindex keeps it out of search
+  // results, and the API answers 404 itself.
   if (lookup.kind === 'not-found') {
     return {
       title: { absolute: t.notFound },
@@ -80,18 +82,20 @@ export const instant = false;
  * /passport/{publicId}: what a product's link and QR code open, for anyone.
  * Rendered on the server from the live version, per visit, in the language of
  * the visitor's cookie; a withdrawn passport says who withdrew it and when,
- * and an unknown one is a 404. A visit is counted from the browser
- * (ViewBeacon), once per session.
+ * and an unknown or malformed link says it can't be found. A visit is counted
+ * from the browser (ViewBeacon), once per session.
  */
 export default async function PassportPage({
   params,
 }: PageProps<'/passport/[publicId]'>) {
   const { publicId } = await params;
   const lookup = await lookUpPassport(publicId);
-  if (lookup.kind === 'not-found') notFound();
   // The language switch's router.refresh() renders the page again in the new
   // language.
   const locale = await getLocale();
+  // Rendered here, not by notFound(): once the shell is sent, notFound() leaves
+  // an empty page that a script fills in, blank with scripts off.
+  if (lookup.kind === 'not-found') return <PassportNotFound locale={locale} />;
   if (lookup.kind === 'withdrawn') {
     return <PassportWithdrawn passport={lookup.withdrawn} locale={locale} />;
   }

@@ -236,7 +236,6 @@ export const en = {
     title: 'System status',
     checkedAt: 'Checked at',
     refresh: 'Refresh',
-    checking: 'Checking the system',
     /** The banner, by overall state. */
     banner: {
       up: 'All systems up',
@@ -473,7 +472,6 @@ export const it: typeof en = {
     title: 'Stato del sistema',
     checkedAt: 'Controllato alle',
     refresh: 'Aggiorna',
-    checking: 'Controllo del sistema in corso',
     banner: {
       up: 'Tutti i sistemi sono operativi',
       'cache-down': 'Cache non disponibile · le pagine arrivano dal database',
