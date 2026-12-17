@@ -74,6 +74,11 @@ export function PassportPdf({
   const failed = record.verification?.verified === false;
   const secondPage =
     passport.certifications.length > 0 ? 'certifications' : 'documents';
+  // The description's lines, a <Text> each: a "\n" inside one would pull in
+  // Helvetica (see hardWrap). Blank lines go; a gap marks each paragraph.
+  const paragraphs = (product.description ?? '')
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '');
 
   return (
     <Document
@@ -227,8 +232,12 @@ export function PassportPdf({
         </View>
 
         <Section title={t.passport.productInformation}>
-          {product.description && (
-            <Text style={{ marginBottom: pt(8) }}>{product.description}</Text>
+          {paragraphs.length > 0 && (
+            <View style={{ marginBottom: pt(8), gap: pt(4) }}>
+              {paragraphs.map((paragraph, index) => (
+                <Text key={index}>{paragraph}</Text>
+              ))}
+            </View>
           )}
           <View
             style={{

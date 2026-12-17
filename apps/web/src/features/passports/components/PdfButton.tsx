@@ -41,12 +41,11 @@ export function PdfButton({
     busy.current = true;
     setPreparing(true);
     try {
-      const address = `/passport/${encodeURIComponent(publicId)}/pdf`;
-      // English is the PDF's default, so its address stays as it was; another
-      // language is named in the link (?lang=it), so the link alone says
-      // which PDF it is, cookie or not.
+      // The language is always named in the link (?lang=en, ?lang=it), so
+      // the link alone says which PDF it is. A bare one would mean the
+      // cookie's language, which another tab may have changed since.
       const response = await fetch(
-        locale === 'en' ? address : `${address}?lang=${locale}`,
+        `/passport/${encodeURIComponent(publicId)}/pdf?lang=${locale}`,
       );
       if (!response.ok) throw new Error(`The PDF answered ${response.status}.`);
       save(

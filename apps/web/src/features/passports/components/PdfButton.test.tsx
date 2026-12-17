@@ -53,7 +53,21 @@ describe('PdfButton', () => {
     await user.click(screen.getByRole('button', { name: 'Export PDF' }));
 
     await waitFor(() => expect(saved).toEqual(['NVK-JKT-2041-passport.pdf']));
-    expect(fetch).toHaveBeenCalledWith(`/passport/${PUBLIC_ID}/pdf`);
+    expect(fetch).toHaveBeenCalledWith(`/passport/${PUBLIC_ID}/pdf?lang=en`);
+  });
+
+  it('asks for English by name, though another tab has since chosen Italian', async () => {
+    const fetch = vi.fn().mockResolvedValue(pdfResponse());
+    vi.stubGlobal('fetch', fetch);
+    const { user } = renderButton();
+    // Italian chosen in another tab: the cookie changes, this tab is English.
+    document.cookie = 'locale=it; Path=/';
+
+    await user.click(screen.getByRole('button', { name: 'Export PDF' }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    // A bare address would mean the cookie's language: an Italian PDF.
+    expect(fetch).toHaveBeenCalledWith(`/passport/${PUBLIC_ID}/pdf?lang=en`);
   });
 
   it('says the PDF is being prepared, keeps focus, and asks only once', async () => {

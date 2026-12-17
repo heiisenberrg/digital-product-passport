@@ -16,9 +16,9 @@ const pdfs = new PdfStore();
  * unknown passport and 410 for a withdrawn one: withdrawn passports have no
  * PDF. Made again whenever the passport or the day in its footer changes,
  * so it is never older than the passport; 503 while too many are being made.
- * In the language the link asks for (?lang=it, which PdfButton adds), else
- * the visitor's saved choice, else English. The error answers stay English,
- * as the API's do.
+ * In the language the link asks for (?lang=en or ?lang=it: PdfButton always
+ * names one), else the visitor's saved choice, else English. The error
+ * answers stay English, as the API's do.
  */
 export async function GET(
   request: NextRequest,

@@ -73,7 +73,16 @@ describe('the passport PDF', () => {
   });
 
   it('writes in the embedded IBM Plex fonts only', async () => {
-    const fonts = (await draw(passport))
+    // A description in paragraphs, as typed in its multiline field.
+    const paragraphs = {
+      ...passport,
+      product: {
+        ...passport.product,
+        description:
+          'A waterproof shell, 62% recycled.\n\nTaped seams, and a hood that packs into the collar.',
+      },
+    };
+    const fonts = (await draw(paragraphs))
       .toString('latin1')
       .match(/\/BaseFont\s*\/[^\s/>]+/g);
     // A "\n" in a <Text> would add Helvetica, which the PDF doesn't embed.
