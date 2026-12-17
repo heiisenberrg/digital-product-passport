@@ -179,8 +179,13 @@ cache, rate limits counted in memory). Inside Docker the API uses the stack's ow
   coverage (about 97 % of statements); it fails below 80 %.
 - **End to end** (`pnpm test:e2e`): Playwright drives the running stack (`docker compose up`,
   or the apps built and started) in Chromium:
-  - a journey: sign in, create a product, fill its tabs, upload a cover, preview, publish,
-    open the public passport and its PDF, scan its QR code, find the scan in Analytics;
+  - a journey: sign in, create a product, fill every tab (materials, sustainability, a cover
+    and a gallery picture, a certification and a user manual), preview, publish, open the
+    public passport and its PDF, scan its QR code, find the scan in Analytics. It runs with
+    motion on and checks that every animation ends in place;
+  - Italian (`italian.spec.ts`): English by default, even for an Italian browser; the switch
+    changes the words in place, is remembered after a reload and keeps what was typed; the
+    menu, the editor, the public passport and its PDF in Italian;
   - axe (WCAG 2.2 AA) on every page, light and dark: no serious or critical violation;
   - every page at 375, 768 and 1280 px: nothing scrolls sideways or escapes a scrolling
     table, a screenshot of each in the report (`pnpm --filter e2e report`);
@@ -311,6 +316,11 @@ docker-compose.yml      the full stack, or only the database
   and the version it was made from. It's made from the published version each time it's
   asked for, so it always matches the passport's link. The button says when the PDF is being
   prepared, and offers Try again if it fails
+- [x] Italian: an EN | IT switch (sign-in, the sidebar, Settings, the public passport)
+  changes every word of the interface in place, and is remembered in a cookie. Dates and
+  numbers follow ("8 dic 2026", "1.234,5"), the public passport and its PDF come in the
+  visitor's choice, and a page never flashes English first. The products' own data stays
+  as written, and the API's messages stay English (see ARCHITECTURE)
 - [x] Automated test suites and CI: component tests for the web app, a Playwright journey
   through the whole stack, axe on every page in light and dark, layouts at 375, 768 and
   1280 px, and an 80 % coverage gate on the API (it is at about 97 %). GitHub Actions runs
