@@ -15,6 +15,13 @@ const ACCESS_TOKEN_TTL = '15m';
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
+ * A refresh token replaced less than this long ago may be exchanged again if
+ * its successor was never used: the client most likely never got the answer
+ * (the page was left while the refresh was on its way).
+ */
+export const REFRESH_REPLAY_GRACE_MS = 30_000;
+
+/**
  * How access tokens are signed (TokenService) …
  * HS256 with JWT_SECRET: the API is the only party that signs or reads them.
  */

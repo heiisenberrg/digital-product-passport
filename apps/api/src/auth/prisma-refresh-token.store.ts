@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   AuthenticationStorage,
@@ -8,6 +9,17 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /**
+ * The id TokenService saves a refresh token under: its SHA-256, base64url
+ * (`sha256()` of @nestjs/authentication, which the package doesn't export).
+ */
+export function refreshTokenId(token: string): string {
+  return createHash('sha256').update(token).digest('base64url');
+}
+
+/** Rolls back a reopening whose checks failed. */
+class NotReopened extends Error {}
+
+/**
  * Where TokenService keeps refresh tokens: Postgres, so sign-ins survive a restart
  * and work across API instances. Rows hold a SHA-256 of each token, never the token.
  *
@@ -15,6 +27,9 @@ import { PrismaService } from '../prisma/prisma.service.js';
  * - a token is spent once: `markRefreshTokenUsed()` is one conditional UPDATE, so of two
  *   concurrent refreshes exactly one wins and the other is seen as a stolen token;
  * - revoking a family covers tokens saved after it: the flag lives on the family row.
+ *
+ * One addition, outside the contract: `reopenReplacedToken()`, for a refresh whose
+ * answer was lost (AuthService.refresh).
  */
 @Injectable()
 export class PrismaRefreshTokenStore implements RefreshTokenStore {
@@ -84,6 +99,56 @@ export class PrismaRefreshTokenStore implements RefreshTokenStore {
       data: { usedAt: at },
     });
     return count === 1;
+  }
+
+  /**
+   * Not part of TokenService's contract: lets a refresh token be exchanged
+   * again when its answer was most likely lost. That is, it was replaced less
+   * than `graceMs` before `now`, no other token of its family was spent since,
+   * and its successor is the family's one unspent token. The successor is
+   * spent instead (whoever holds it is taken for a thief if they use it), and
+   * the token is unspent again, for TokenService to rotate as usual.
+   *
+   * `false`, with nothing changed, otherwise: TokenService then sees a reuse.
+   * A revoked or ended sign-in isn't checked here: TokenService refuses it next.
+   */
+  async reopenReplacedToken(
+    id: string,
+    now: Date,
+    graceMs: number,
+  ): Promise<boolean> {
+    const token = await this.prisma.refreshToken.findUnique({
+      where: { id },
+      select: { familyId: true, usedAt: true },
+    });
+    const usedAt = token?.usedAt;
+    if (!token || !usedAt || now.getTime() - usedAt.getTime() > graceMs) {
+      return false;
+    }
+    const { familyId } = token;
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const spentSince = await tx.refreshToken.count({
+          where: { familyId, id: { not: id }, usedAt: { gte: usedAt } },
+        });
+        if (spentSince > 0) throw new NotReopened();
+        const successor = await tx.refreshToken.updateMany({
+          where: { familyId, usedAt: null },
+          data: { usedAt: now },
+        });
+        if (successor.count !== 1) throw new NotReopened();
+        // Matches only while the token is still spent as read: of two at once, one wins.
+        const reopened = await tx.refreshToken.updateMany({
+          where: { id, usedAt },
+          data: { usedAt: null },
+        });
+        if (reopened.count !== 1) throw new NotReopened();
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof NotReopened) return false;
+      throw error;
+    }
   }
 
   async revokeRefreshTokenFamily(familyId: string): Promise<void> {

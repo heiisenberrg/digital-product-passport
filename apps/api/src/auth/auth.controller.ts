@@ -93,7 +93,9 @@ export class AuthController {
     summary: 'Trade the refresh token cookie for a new token pair',
     description:
       'The refresh token is single use: this replaces both cookies. A token used twice ' +
-      'revokes its whole sign-in (someone else holds it). On any failure the cookies are cleared.',
+      'revokes its whole sign-in (someone else holds it), unless it was replaced less than ' +
+      '30 seconds ago and its successor is unused: its answer was lost, and it is exchanged ' +
+      'again. On any failure the cookies are cleared.',
   })
   @ApiOkResponse({ standardSchema: accessTokenSchema })
   @ApiErrorResponses(401)

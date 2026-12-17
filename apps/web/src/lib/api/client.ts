@@ -8,7 +8,7 @@ let refreshing: Promise<boolean> | null = null;
 /**
  * Trades the refresh cookie for a new token pair, once at a time for the whole
  * page: the refresh token is single use, so the API client and an upload
- * refreshing together would look like a stolen token.
+ * refreshing together would spend it twice.
  */
 function refreshSession(): Promise<boolean> {
   refreshing ??= fetch('/api/auth/refresh', { method: 'POST' })

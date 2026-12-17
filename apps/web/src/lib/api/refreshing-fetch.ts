@@ -25,12 +25,13 @@ export interface RefreshingFetchOptions {
  * it refreshes the session once and repeats the request.
  *
  * The refresh token is single use: the API takes a second refresh with the same
- * token for a stolen one and ends the session. So requests of one tab that fail
- * together share one refresh, and tabs, which share the cookies, refresh one at
- * a time (a Web Lock). A tab that had to wait tries its request again first,
- * with the cookies the other tab's refresh set, and refreshes only if that
- * still gets a 401. Without Web Locks (an older browser, or a page not served
- * over HTTPS) tabs don't wait for each other.
+ * token for a stolen one and ends the session (it forgives one only for a lost
+ * answer: within 30 seconds, while the successor is unused). So requests of one
+ * tab that fail together share one refresh, and tabs, which share the cookies,
+ * refresh one at a time (a Web Lock). A tab that had to wait tries its request
+ * again first, with the cookies the other tab's refresh set, and refreshes only
+ * if that still gets a 401. Without Web Locks (an older browser, or a page not
+ * served over HTTPS) tabs don't wait for each other.
  */
 export function createRefreshingFetch({
   send = (request) => fetch(request),

@@ -62,7 +62,7 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **Modular monolith**, not microservices | One team, one database, transactions across products and passports | Modules keep their boundaries by discipline |
 | **Frozen snapshot per version** (`passport_versions.snapshot` jsonb + content hash) | A published passport must not change when the draft is edited; the hash makes the "Verified" badge checkable | Data is copied per version (a few KB) |
 | **QR code points at a redirect** (`/q/{uuid}`), drawn on request | Scans are counted without JavaScript; the code never changes, even across versions; nothing to store | A scan costs one extra round trip |
-| **JWT access token (15 min) + rotating refresh token (7 days), both httpOnly cookies** | No token in JavaScript (XSS can't steal it); reuse of a rotated refresh token revokes the whole family | Cookies need CSRF protection (below). Tabs share the cookies, so the web app refreshes in one tab at a time (a Web Lock, `dpp-refresh`): a tab that waited tries its request again with the cookies the other tab set, and refreshes only if that still gets a 401 |
+| **JWT access token (15 min) + rotating refresh token (7 days), both httpOnly cookies** | No token in JavaScript (XSS can't steal it); reuse of a rotated refresh token revokes the whole family | Cookies need CSRF protection (below). Tabs share the cookies, so the web app refreshes in one tab at a time (a Web Lock, `dpp-refresh`): a tab that waited tries its request again with the cookies the other tab set, and refreshes only if that still gets a 401. A page left mid-refresh releases the lock before the API has answered, and never gets the answer: the API takes copies of one token in turn and exchanges a token replaced under 30 s ago again while its successor is unused. The turns are per API process: copies reaching two instances at the same moment still end the session |
 | **Every query scoped by the signed-in user's organization** | Company data is isolated by construction; the organization never comes from the request | Shared tables rather than a schema per company |
 | **Exact brief paths, no `/api` prefix on the API** | The brief's endpoints are literal; the prefix exists only on the web origin | Two path spaces to keep in mind |
 | **One schema per contract** (Zod → validation, OpenAPI, web types) | Request validation, Swagger and the web app's types can't drift apart | Schemas are written with OpenAPI in mind |
@@ -172,7 +172,10 @@ erDiagram
   per IP whatever the email, so one client can't try a password on many accounts (each try
   costs a deliberately slow hash). Access tokens are
   HS256 JWTs signed with `JWT_SECRET`; refresh tokens are random, stored as SHA-256 hashes,
-  single use, grouped in families so a replayed token ends that session everywhere.
+  single use, grouped in families so a replayed token ends that session everywhere. One
+  exception, for a refresh whose answer was lost (a page left mid-refresh): a token
+  replaced less than 30 seconds ago whose successor nobody used is exchanged again,
+  and its successor is spent instead, so whoever holds that one still ends the session.
 - **Authorization:** deny by default; every route declares who may call it.
 
   | | Administrator | Editor | Signed out |

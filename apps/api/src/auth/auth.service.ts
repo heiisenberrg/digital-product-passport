@@ -10,8 +10,13 @@ import {
   AuthUsersRepository,
   passwordVersionOf,
 } from './auth-users.repository.js';
+import { REFRESH_REPLAY_GRACE_MS } from './auth.constants.js';
 import type { CurrentUserProfile } from './auth.schemas.js';
 import type { AuthUser } from './authenticated-user.js';
+import {
+  PrismaRefreshTokenStore,
+  refreshTokenId,
+} from './prisma-refresh-token.store.js';
 
 /** The one answer to every failed sign-in: it never says whether the email or the password was wrong. */
 export const INVALID_CREDENTIALS = 'Email or password is incorrect.';
@@ -20,14 +25,18 @@ export const INVALID_CREDENTIALS = 'Email or password is incorrect.';
  * Sign-in, token refresh and sign-out. Tokens come from TokenService
  * (@nestjs/authentication): a 15-minute JWT, and a single-use refresh token that
  * rotates on every refresh. A refresh token presented twice means two parties hold
- * it, so its whole sign-in is revoked.
+ * it, so its whole sign-in is revoked: unless its answer was lost (see `refresh`).
  */
 @Injectable()
 export class AuthService {
+  /** Refreshes on their way in this process, by token id. */
+  private readonly refreshing = new Map<string, Promise<TokenPair>>();
+
   constructor(
     private readonly users: AuthUsersRepository,
     private readonly passwords: PasswordHasher,
     private readonly tokens: TokenService,
+    private readonly refreshTokens: PrismaRefreshTokenStore,
   ) {}
 
   async signIn(
@@ -57,8 +66,39 @@ export class AuthService {
     return { tokens, user: await this.profile(found.id) };
   }
 
-  /** A new token pair for a refresh token. Refused once the account is deactivated. */
+  /**
+   * A new token pair for a refresh token. Refused once the account is deactivated.
+   *
+   * A refresh whose answer never arrived (the page was left mid-refresh) leaves
+   * the client with the token it just spent. So a token replaced less than 30
+   * seconds ago whose successor nobody used is exchanged again, instead of
+   * ending the sign-in (PrismaRefreshTokenStore.reopenReplacedToken). Copies of
+   * one token that arrive together take turns, so the later copy finds the
+   * token the first one just replaced, and is treated the same way. Turns are
+   * kept per API process: two copies that reach different instances at the
+   * same moment still end the sign-in.
+   */
   refresh(refreshToken: string): Promise<TokenPair> {
+    const id = refreshTokenId(refreshToken);
+    const previous = this.refreshing.get(id) ?? Promise.resolve();
+    const current = previous
+      .catch(() => undefined)
+      .then(() => this.rotate(refreshToken, id));
+    this.refreshing.set(id, current);
+    void current
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.refreshing.get(id) === current) this.refreshing.delete(id);
+      });
+    return current;
+  }
+
+  private async rotate(refreshToken: string, id: string): Promise<TokenPair> {
+    await this.refreshTokens.reopenReplacedToken(
+      id,
+      new Date(),
+      REFRESH_REPLAY_GRACE_MS,
+    );
     return this.tokens.refresh(refreshToken, {
       // Runs before the token is spent: throwing refuses the refresh.
       claims: async (current, userId) => {

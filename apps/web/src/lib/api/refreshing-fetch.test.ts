@@ -41,6 +41,8 @@ function fakeLocks() {
  * The API, and the cookies every tab of the browser shares. The access cookie
  * has lapsed; the refresh token is single use, as in the API's token store: a
  * token sent a second time is taken for a stolen one, and the session ends.
+ * (The API forgives a second use within 30 seconds for a lost answer; this
+ * fake doesn't, so a client that sends a token twice fails here.)
  */
 function fakeServer() {
   const cookies = { access: 'lapsed', refresh: 'r1' };

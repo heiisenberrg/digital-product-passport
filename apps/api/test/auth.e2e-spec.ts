@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { refreshTokenId } from '../src/auth/prisma-refresh-token.store.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './support/create-test-app.js';
 import {
@@ -52,6 +53,10 @@ describe('Auth (e2e)', () => {
     request(app.getHttpServer())
       .post('/auth/refresh')
       .set('Cookie', `refresh_token=${refreshToken}`);
+
+  /** Refreshes with `refreshToken`; returns the new refresh token. */
+  const rotate = async (refreshToken: string) =>
+    cookieValue(await refreshWith(refreshToken).expect(200), 'refresh_token')!;
 
   describe('POST /auth/login', () => {
     it('signs in: returns the user and sets both cookies httpOnly', async () => {
@@ -234,18 +239,72 @@ describe('Auth (e2e)', () => {
       expect(cookieValue(response, 'access_token')).toBeTruthy();
     });
 
-    it('treats a refresh token used twice as stolen: the whole sign-in ends', async () => {
+    it('treats a replaced token used after its successor as stolen: the whole sign-in ends', async () => {
       const { refresh } = await signedIn();
-      const rotated = cookieValue(
-        await refreshWith(refresh).expect(200),
-        'refresh_token',
-      )!;
+      const second = await rotate(refresh);
+      const third = await rotate(second);
 
       const reused = await refreshWith(refresh).expect(401);
       // The cookies are cleared so the browser stops sending them.
       expect(cookieValue(reused, 'refresh_token')).toBe('');
-      // The newer token was revoked with its family.
-      await refreshWith(rotated).expect(401);
+      // The newest token was revoked with its family.
+      await refreshWith(third).expect(401);
+    });
+
+    it('treats a replaced token as stolen 30 seconds on, even if its successor was never used', async () => {
+      const { user, refresh } = await signedIn();
+      const next = await rotate(refresh);
+      await prisma.refreshToken.updateMany({
+        where: { usedAt: { not: null }, family: { userId: user.id } },
+        data: { usedAt: new Date(Date.now() - 31_000) },
+      });
+
+      await refreshWith(refresh).expect(401);
+      await refreshWith(next).expect(401);
+    });
+
+    it('exchanges a token replaced moments ago again while its successor is unused: the answer was lost', async () => {
+      const { refresh } = await signedIn();
+      const lost = await rotate(refresh);
+
+      const again = await rotate(refresh);
+
+      expect(again).not.toBe(lost);
+      // The sign-in goes on with the new token.
+      await refreshWith(again).expect(200);
+    });
+
+    it("spends the lost answer's token: using it afterwards ends the sign-in", async () => {
+      const { refresh } = await signedIn();
+      const lost = await rotate(refresh);
+      const again = await rotate(refresh);
+
+      await refreshWith(lost).expect(401);
+      await refreshWith(again).expect(401);
+    });
+
+    it('answers two refreshes sent together with one token, and the sign-in goes on', async () => {
+      const { user, refresh } = await signedIn();
+
+      const answers = await Promise.all([
+        refreshWith(refresh),
+        refreshWith(refresh),
+      ]);
+
+      expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+      const families = await prisma.refreshTokenFamily.findMany({
+        where: { userId: user.id },
+        select: { revokedAt: true },
+      });
+      expect(families).toEqual([{ revokedAt: null }]);
+      // The answer that came second carries the live token (a browser keeps the later cookie).
+      const live = await prisma.refreshToken.findFirstOrThrow({
+        where: { usedAt: null, family: { userId: user.id } },
+      });
+      const token = answers
+        .map((answer) => cookieValue(answer, 'refresh_token')!)
+        .find((value) => refreshTokenId(value) === live.id);
+      await refreshWith(token!).expect(200);
     });
 
     it('answers 401 without a refresh token', async () => {
