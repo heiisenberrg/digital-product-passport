@@ -1,13 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { config as loadEnv } from 'dotenv';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { COUNTRIES } from '../../prisma/data/countries.js';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { databaseName, testDatabaseUrl } from './test-database.js';
 
 /**
  * Runs once before the e2e suite: creates the test database if it doesn't exist yet,
- * then applies every migration to it (`prisma migrate deploy` only applies what's
- * missing, so a second run is quick).
+ * applies every migration to it (`prisma migrate deploy` only applies what's
+ * missing, so a second run is quick), then puts in the countries, the reference
+ * data every seeded database has. Without them a file passes only after another
+ * file has added the countries it uses, which a new database (CI's) doesn't do.
  */
 export default async function setup(): Promise<void> {
   loadEnv({ quiet: true });
@@ -34,4 +37,16 @@ export default async function setup(): Promise<void> {
     env: { ...process.env, DATABASE_URL: testUrl },
     stdio: 'pipe',
   });
+
+  const test = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: testUrl }),
+  });
+  try {
+    await test.country.createMany({
+      data: [...COUNTRIES],
+      skipDuplicates: true,
+    });
+  } finally {
+    await test.$disconnect();
+  }
 }
