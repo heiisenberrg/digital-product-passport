@@ -170,6 +170,37 @@ test.describe('layout', () => {
   }
 });
 
+// A browser with scripts off gets the server's HTML and nothing else: the
+// public passport must be whole in it. Motion is allowed, as the strictest case.
+test.describe('without scripts', () => {
+  test('the public passport shows every section', async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const live = await liveProduct(page);
+    const visitor = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+      reducedMotion: 'no-preference',
+    });
+    const passport = await visitor.newPage();
+
+    await passport.goto(`/passport/${live.publicId}`);
+
+    await expect(passport.getByRole('heading', { level: 1 })).toBeVisible();
+    for (const name of [
+      'Product information',
+      'Sustainability',
+      'Passport information',
+    ]) {
+      await expect(passport.getByRole('heading', { name }), name).toBeVisible();
+    }
+    await expect(passport.locator('[aria-busy="true"]')).toHaveCount(0);
+    await visitor.close();
+  });
+});
+
 // Italian words are longer: the same checks with the interface in Italian.
 test.describe('in Italian', () => {
   test.beforeEach(async ({ context, baseURL }) => {

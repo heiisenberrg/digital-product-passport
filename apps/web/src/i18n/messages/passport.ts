@@ -64,7 +64,6 @@ export const en = {
   privacy:
     'When this page is opened we record the time, IP address, browser, operating system, language and approximate country, to count visits.',
   poweredBy: 'Powered by DPP Studio',
-  loading: 'Loading the passport',
 
   /** The page's title and description: tabs, search results, link previews. */
   meta: {
@@ -215,7 +214,6 @@ export const it: typeof en = {
   privacy:
     'Quando apri questa pagina registriamo l’ora, l’indirizzo IP, il browser, il sistema operativo, la lingua e il paese approssimativo, per contare le visite.',
   poweredBy: 'Realizzato con DPP Studio',
-  loading: 'Caricamento del passaporto',
 
   meta: {
     notFound: 'Passaporto non trovato',

@@ -1,8 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
 import { PassportWithdrawn } from '@/features/passports/components/PassportGone';
-import { PassportSkeleton } from '@/features/passports/components/PassportSkeleton';
 import { PassportView } from '@/features/passports/components/PassportView';
 import { ViewBeacon } from '@/features/passports/components/ViewBeacon';
 import { lookUpPassport } from '@/features/passports/server';
@@ -70,31 +68,29 @@ export async function generateMetadata({
 }
 
 /**
+ * Rendered whole before anything is sent, not streamed in parts: a part that
+ * streams in later arrives hidden, and only a script puts it in place. A QR
+ * code may open this page in any browser, with scripts or without. The cost:
+ * the page shows once the passport is read (one cached API call), with no
+ * skeleton meanwhile.
+ */
+export const instant = false;
+
+/**
  * /passport/{publicId}: what a product's link and QR code open, for anyone.
  * Rendered on the server from the live version, per visit, in the language of
  * the visitor's cookie; a withdrawn passport says who withdrew it and when,
  * and an unknown one is a 404. A visit is counted from the browser
  * (ViewBeacon), once per session.
  */
-export default function PassportPage({
+export default async function PassportPage({
   params,
 }: PageProps<'/passport/[publicId]'>) {
-  return (
-    <Suspense fallback={<PassportSkeleton />}>
-      <Passport params={params} />
-    </Suspense>
-  );
-}
-
-async function Passport({
-  params,
-}: Pick<PageProps<'/passport/[publicId]'>, 'params'>) {
   const { publicId } = await params;
   const lookup = await lookUpPassport(publicId);
   if (lookup.kind === 'not-found') notFound();
-  // Inside the Suspense boundary, which renders per visit anyway: reading the
-  // cookie here leaves the rest of the page prebuilt. The language switch's
-  // router.refresh() renders this part again in the new language.
+  // The language switch's router.refresh() renders the page again in the new
+  // language.
   const locale = await getLocale();
   if (lookup.kind === 'withdrawn') {
     return <PassportWithdrawn passport={lookup.withdrawn} locale={locale} />;

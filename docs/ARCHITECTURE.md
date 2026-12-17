@@ -39,7 +39,8 @@ flowchart LR
   sustainability, images, certifications, documents), `files`, `passports` (publishing,
   public passports, QR codes), `tracking`, `analytics`, `dashboard`, `health`, `cache`
   (Redis).
-- **The web app** renders the public passport on the server (no sign-in, cacheable shell);
+- **The web app** renders the public passport on the server, whole and per visit (no
+  sign-in; nothing streams in for a script to place, so it reads with scripts off);
   the back office is client-rendered with TanStack Query over a client generated from the
   API's OpenAPI document.
 
