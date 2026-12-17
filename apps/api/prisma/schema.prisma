@@ -503,7 +503,7 @@ model ScanEvent {
   deviceType     DeviceType? @map("device_type")
   /// The browser's preferred language, e.g. "it-IT".
   language       String?     @db.VarChar(35)
-  /// Approximate: see MockGeoLocator. Null when it can't be told.
+  /// Approximate: see IpGeoLocator. Null when it can't be told.
   countryCode    String?     @map("country_code") @db.Char(2)
 
   passport     Passport     @relation(fields: [passportId], references: [id], onDelete: Restrict)

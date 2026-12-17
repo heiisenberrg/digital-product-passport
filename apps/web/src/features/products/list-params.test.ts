@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  productQuery,
-  productSearchHref,
-  readProductList,
-  writeProductList,
-} from './list-params';
+import { productQuery, readProductList, writeProductList } from './list-params';
 
 const CATEGORY = '0b6f1f63-3c7e-4f53-9a51-7f3c1c9d2e10';
 
@@ -66,10 +61,5 @@ describe('the products list in the address bar', () => {
       page: 3,
       pageSize: 100,
     });
-  });
-
-  it('links to a search', () => {
-    expect(productSearchHref('trail tent')).toBe('/products?q=trail+tent');
-    expect(productSearchHref('')).toBe('/products');
   });
 });

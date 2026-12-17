@@ -3,7 +3,6 @@
 import AccessTimeOutlined from '@mui/icons-material/AccessTimeOutlined';
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
-import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
 import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import Alert from '@mui/material/Alert';
@@ -224,44 +223,7 @@ export function SignInForm() {
         >
           {t.common.signIn}
         </Button>
-
-        <Box
-          sx={{
-            display: 'flex',
-            gap: 3,
-            px: 4,
-            py: 3.5,
-            borderRadius: '10px',
-            bgcolor: 'background.paper',
-            border: 1,
-            borderColor: 'divider',
-            fontSize: 13,
-            lineHeight: '20px',
-            color: 'dpp.textBody',
-          }}
-        >
-          <VerifiedUserOutlined
-            sx={{ fontSize: 20, mt: '1px', color: 'text.primary' }}
-          />
-          <span>
-            {words.rolesNote.map((part, index) =>
-              typeof part === 'string' ? (
-                part
-              ) : (
-                <RoleWord key={index}>{part.role}</RoleWord>
-              ),
-            )}
-          </span>
-        </Box>
       </Box>
-    </Box>
-  );
-}
-
-function RoleWord({ children }: { children: string }) {
-  return (
-    <Box component="strong" sx={{ fontWeight: 600, color: 'text.primary' }}>
-      {children}
     </Box>
   );
 }

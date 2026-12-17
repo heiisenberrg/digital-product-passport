@@ -6,9 +6,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import FormControl from '@mui/material/FormControl';
-import FormHelperText from '@mui/material/FormHelperText';
 import FormLabel from '@mui/material/FormLabel';
-import Link from '@mui/material/Link';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
@@ -184,17 +182,9 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
       sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}
     >
       <Section>
-        <Stack sx={{ gap: 1 }}>
-          <Typography variant="h3" component="h2">
-            {words.identification}
-          </Typography>
-          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            <Box component="span" aria-hidden sx={{ color: 'error.main' }}>
-              *
-            </Box>{' '}
-            {words.requiredToSave}
-          </Typography>
-        </Stack>
+        <Typography variant="h3" component="h2">
+          {words.identification}
+        </Typography>
         <FormField
           id={ids.name}
           label={words.name}
@@ -224,6 +214,11 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
               <OutlinedInput
                 id={ids[field]}
                 value={values[field]}
+                placeholder={
+                  field === 'sku'
+                    ? words.skuPlaceholder
+                    : words.serialPlaceholder
+                }
                 onChange={(event) => set(field)(event.target.value)}
                 error={Boolean(errors[field] ?? errors.identity)}
                 sx={{
@@ -266,23 +261,6 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
             label={words.category}
             required
             error={errors.categoryId}
-            hint={
-              <>
-                {words.activeCategoriesOnly}
-                {isAdmin && (
-                  <>
-                    {' '}
-                    <Link
-                      component={NextLink}
-                      href="/categories"
-                      sx={{ fontWeight: 600, color: 'text.primary' }}
-                    >
-                      {words.manageCategories}
-                    </Link>
-                  </>
-                )}
-              </>
-            }
           >
             <Select
               native
@@ -295,7 +273,6 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
                 'aria-describedby': describedBy(
                   ids.categoryId,
                   errors.categoryId,
-                  true,
                 ),
               }}
             >
@@ -379,13 +356,6 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
           >
             <NeededToPublish>{words.description}</NeededToPublish>
           </FormLabel>
-          <FormHelperText
-            id={`${ids.description}-hint`}
-            error={false}
-            sx={{ mt: -1 }}
-          >
-            {words.descriptionHint}
-          </FormHelperText>
           <OutlinedInput
             id={ids.description}
             multiline
@@ -398,7 +368,6 @@ export function ProductGeneralForm({ product }: ProductGeneralFormProps) {
               'aria-describedby': describedBy(
                 ids.description,
                 errors.description,
-                true,
               ),
             }}
           />

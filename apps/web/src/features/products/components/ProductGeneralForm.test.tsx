@@ -84,6 +84,8 @@ describe('ProductGeneralForm in Italian', () => {
       </>,
     );
 
+    expect(screen.getByPlaceholderText('e.g. NVK-JKT-2041')).toBeRequired();
+    expect(screen.getByPlaceholderText('e.g. NV2041-00087')).toBeRequired();
     await user.type(screen.getByLabelText(/Product name/), 'Giacca');
     await user.type(screen.getByLabelText(/Description/), 'Calda');
     expect(screen.getByText('5 / 2,000')).toBeInTheDocument();

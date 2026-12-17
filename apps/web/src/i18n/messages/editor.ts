@@ -51,20 +51,18 @@ export const en = {
   /** The General information tab. */
   general: {
     identification: 'Identification',
-    requiredToSave: 'Required to save',
     name: 'Product name',
     namePlaceholder: 'e.g. Arctic Trail Shell Jacket',
+    skuPlaceholder: 'e.g. NVK-JKT-2041',
+    serialPlaceholder: 'e.g. NV2041-00087',
     identityHint: 'The SKU and serial number together must be unique.',
     classification: 'Classification & origin',
     category: 'Category',
-    activeCategoriesOnly: 'Only active categories are listed.',
-    manageCategories: 'Manage categories',
     categoryPlaceholder: 'Choose a category',
     archivedCategory: (name: string) => `${name} (archived)`,
     productionDate: 'Production date',
     countryPlaceholder: 'Choose a country',
     description: 'Description',
-    descriptionHint: 'Plain language for consumers.',
     descriptionPlaceholder:
       'What the product is, what it’s made for and how to care for it.',
     status: 'Status',
@@ -82,8 +80,6 @@ export const en = {
   materials: {
     loadError: 'Couldn’t load the materials.',
     title: 'Material composition',
-    intro:
-      'Optional. If you add materials, they must total 100%. The passport shows these names exactly as written.',
     over: (total: string) =>
       `The total is ${total}. Bring it down to 100% to save the list.`,
     nameColumn: 'Material name',
@@ -103,7 +99,6 @@ export const en = {
     moved: (name: string, position: number, count: number) =>
       `Moved ${name} to position ${position} of ${count}.`,
     none: 'No materials added',
-    noneHint: 'Optional. If you add materials, they must total 100%.',
     add: 'Add material',
     total: 'Material total',
     ready: '100% · ready to publish',
@@ -132,28 +127,24 @@ export const en = {
         short: 'Carbon footprint',
         unit: 'kg CO₂e',
         range: 'Use a number from 0 to 99,999,999.99.',
-        hint: '',
       },
       waterConsumptionLiters: {
         label: 'Water consumption',
         short: 'Water consumption',
         unit: 'litres',
         range: 'Use a number from 0 to 9,999,999,999.99.',
-        hint: '',
       },
       recycledContentPct: {
         label: 'Recycled material',
         short: 'Recycled material',
         unit: '%',
         range: 'Use a percentage from 0 to 100.',
-        hint: '',
       },
       repairabilityScore: {
         label: 'Repairability score',
         short: 'Repairability',
         unit: '/ 10',
         range: 'Use a score from 0 to 10.',
-        hint: '0–10, one decimal',
       },
     },
     recyclable: 'Recyclable',
@@ -358,20 +349,18 @@ export const it: typeof en = {
 
   general: {
     identification: 'Identificazione',
-    requiredToSave: 'Obbligatorio per salvare',
     name: 'Nome del prodotto',
     namePlaceholder: 'es. Giacca impermeabile Arctic Trail',
+    skuPlaceholder: 'es. NVK-JKT-2041',
+    serialPlaceholder: 'es. NV2041-00087',
     identityHint: 'La coppia SKU e numero di serie deve essere unica.',
     classification: 'Classificazione e origine',
     category: 'Categoria',
-    activeCategoriesOnly: 'Sono elencate solo le categorie attive.',
-    manageCategories: 'Gestisci categorie',
     categoryPlaceholder: 'Scegli una categoria',
     archivedCategory: (name) => `${name} (archiviata)`,
     productionDate: 'Data di produzione',
     countryPlaceholder: 'Scegli un paese',
     description: 'Descrizione',
-    descriptionHint: 'Un linguaggio semplice, pensato per i consumatori.',
     descriptionPlaceholder:
       'Cos’è il prodotto, a cosa serve e come prendersene cura.',
     status: 'Stato',
@@ -387,8 +376,6 @@ export const it: typeof en = {
   materials: {
     loadError: 'Impossibile caricare i materiali.',
     title: 'Composizione dei materiali',
-    intro:
-      'I materiali sono facoltativi. Se ne aggiungi, il totale deve essere 100%. Il passaporto mostra i nomi esattamente come li scrivi.',
     over: (total) =>
       `Il totale è ${total}. Riportalo al 100% per salvare l’elenco.`,
     nameColumn: 'Nome del materiale',
@@ -407,8 +394,6 @@ export const it: typeof en = {
     moved: (name, position, count) =>
       `Hai spostato ${name} in posizione ${position} di ${count}.`,
     none: 'Nessun materiale aggiunto',
-    noneHint:
-      'I materiali sono facoltativi. Se ne aggiungi, il totale deve essere 100%.',
     add: 'Aggiungi materiale',
     total: 'Totale dei materiali',
     ready: '100% · pronto per la pubblicazione',
@@ -433,28 +418,24 @@ export const it: typeof en = {
         short: 'Impronta di carbonio',
         unit: 'kg CO₂e',
         range: 'Usa un numero da 0 a 99.999.999,99.',
-        hint: '',
       },
       waterConsumptionLiters: {
         label: 'Consumo di acqua',
         short: 'Consumo di acqua',
         unit: 'litri',
         range: 'Usa un numero da 0 a 9.999.999.999,99.',
-        hint: '',
       },
       recycledContentPct: {
         label: 'Materiale riciclato',
         short: 'Materiale riciclato',
         unit: '%',
         range: 'Usa una percentuale da 0 a 100.',
-        hint: '',
       },
       repairabilityScore: {
         label: 'Indice di riparabilità',
         short: 'Riparabilità',
         unit: '/ 10',
         range: 'Usa un punteggio da 0 a 10.',
-        hint: '0–10, un decimale',
       },
     },
     recyclable: 'Riciclabile',

@@ -7,10 +7,13 @@ import type { ProductList, ProductSummary } from '../api';
 import { ProductsView } from './ProductsView';
 
 // One URL for the whole test: the list reads its state from it.
-const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
+const navigation = vi.hoisted(() => ({
+  params: new URLSearchParams(),
+  replace: vi.fn(),
+}));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: navigation.replace }),
   usePathname: () => '/products',
   useSearchParams: () => navigation.params,
 }));
@@ -81,6 +84,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  navigation.params = new URLSearchParams();
+  navigation.replace.mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -118,6 +123,22 @@ describe('ProductsView', () => {
     expect(
       await screen.findByRole('link', { name: 'Eliminati (3)' }),
     ).toBeInTheDocument();
+  });
+
+  it('changes status without dropping the search or country, and resets the page', async () => {
+    navigation.params = new URLSearchParams('q=trail&country=PT&page=2');
+    const { user } = show('en');
+    const status = await screen.findByRole('combobox', { name: 'Status' });
+    await user.click(status);
+    await user.click(await screen.findByRole('option', { name: 'Draft' }));
+    expect(navigation.replace).toHaveBeenCalledWith(
+      '/products?q=trail&status=DRAFT&country=PT',
+      { scroll: false },
+    );
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(navigation.replace).toHaveBeenLastCalledWith('/products', {
+      scroll: false,
+    });
   });
 
   it('reads in English as before', async () => {

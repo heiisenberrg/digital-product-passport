@@ -54,6 +54,7 @@ describe('MaterialsSection in Italian', () => {
     expect(
       await screen.findByText('99,5% · aggiungi 0,5% per pubblicare'),
     ).toBeInTheDocument();
+    expect(screen.getByText('Facoltativo')).toBeInTheDocument();
     expect(
       screen.getByRole('meter', { name: 'Totale dei materiali' }),
     ).toBeInTheDocument();

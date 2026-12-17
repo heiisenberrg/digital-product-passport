@@ -106,9 +106,9 @@ describe('Tracking (e2e)', () => {
     it('counts the scan and forwards to the passport page', async () => {
       const { organizationId, publicId } = await published();
 
-      const response = await scan(publicId, '203.0.113.200')
+      const response = await scan(publicId, '151.1.1.1')
         .set('User-Agent', IPHONE)
-        .set('Accept-Language', 'it-IT,it;q=0.9,en;q=0.8')
+        .set('Accept-Language', 'en-GB,en;q=0.9')
         .expect(302);
       expect(response.headers['location']).toBe(
         `${publicBaseUrl}/passport/${publicId}?src=qr`,
@@ -120,28 +120,28 @@ describe('Tracking (e2e)', () => {
       expect(events[0]).toMatchObject({
         organizationId,
         source: 'QR',
-        ipAddress: '203.0.113.200',
+        ipAddress: '151.1.1.1',
         userAgent: IPHONE,
         browser: 'Mobile Safari',
         browserVersion: '18',
         os: 'iOS',
         osVersion: '18.2',
         deviceType: 'MOBILE',
-        language: 'it-IT',
+        language: 'en-GB',
         countryCode: 'IT',
       });
     });
 
     it('places a visitor without a language region by their address', async () => {
       const { publicId } = await published();
-      await scan(publicId, '198.51.100.23').expect(302);
-      await scan(publicId, '198.51.100.23').expect(302);
+      await scan(publicId, '8.8.8.8').expect(302);
+      await scan(publicId, '8.8.8.8').expect(302);
 
       const events = await eventsOf(publicId);
       expect(events).toHaveLength(2);
       const [first, second] = events;
       expect(first.language).toBeNull();
-      expect(first.countryCode).toMatch(/^[A-Z]{2}$/);
+      expect(first.countryCode).toBe('US');
       // The same address always lands in the same country.
       expect(second.countryCode).toBe(first.countryCode);
     });

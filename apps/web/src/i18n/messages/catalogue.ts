@@ -2,7 +2,7 @@ import { formatsFor } from '@/i18n/format';
 import { withArticle } from '@/i18n/italian';
 
 /**
- * Words for the product list: filters, quick search, new product and deleted
+ * Words for the product list: filters, new product and deleted
  * products, plus the editor's section names, the publish checklist and the
  * document slots (sections.ts, readiness.ts, api.ts). `it` has the type of
  * `en`, so a missing or misspelled key fails the build.
@@ -97,30 +97,10 @@ export const en = {
     searchPlaceholder: 'Search by name, SKU or serial number',
     status: 'Status',
     category: 'Category',
-    // The value field's placeholder, per filter.
-    findStatus: 'Find a status',
-    findCategory: 'Find a category',
-    findCountry: 'Find a country of origin',
     removeOf: (label: string) => `Remove filter ${label}`,
     clearAll: 'Clear all',
-    add: 'Add filter',
     filterBy: 'Filter by',
     nothingMatches: 'Nothing matches',
-  },
-
-  /** The header's quick search. */
-  quickSearch: {
-    label: 'Search products',
-    searching: 'Searching…',
-    noMatchesFor: (q: string) => `No matches for “${q}”`,
-    found: (n: number) => `${enCount(n, 'product', 'products')} found`,
-    matches: 'Product matches',
-    searchAllFor: (q: string) => `Search all products for “${q}” →`,
-    // The keyboard hints under the list.
-    enter: 'Enter',
-    move: 'move',
-    open: 'open',
-    close: 'close',
   },
 
   /** "Active · Deleted (2)", for administrators. */
@@ -307,29 +287,10 @@ export const it: typeof en = {
     searchPlaceholder: 'Cerca per nome, SKU o numero di serie',
     status: 'Stato',
     category: 'Categoria',
-    // Each with the article its noun needs.
-    findStatus: 'Cerca uno stato',
-    findCategory: 'Cerca una categoria',
-    findCountry: 'Cerca un paese di origine',
     removeOf: (label) => `Rimuovi il filtro ${label}`,
     clearAll: 'Cancella tutto',
-    add: 'Aggiungi filtro',
     filterBy: 'Filtra per',
     nothingMatches: 'Nessun risultato',
-  },
-
-  quickSearch: {
-    label: 'Cerca prodotti',
-    searching: 'Ricerca in corso…',
-    noMatchesFor: (q) => `Nessun risultato per “${q}”`,
-    found: (n) => itCount(n, 'prodotto trovato', 'prodotti trovati'),
-    matches: 'Prodotti trovati',
-    searchAllFor: (q) => `Cerca “${q}” in tutti i prodotti →`,
-    // The key's name on an Italian keyboard.
-    enter: 'Invio',
-    move: 'sposta',
-    open: 'apri',
-    close: 'chiudi',
   },
 
   nav: {

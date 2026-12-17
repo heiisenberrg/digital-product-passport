@@ -1,5 +1,9 @@
 'use client';
 
+import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
 import Button from '@mui/material/Button';
 import DialogContent from '@mui/material/DialogContent';
 import OutlinedInput from '@mui/material/OutlinedInput';
@@ -46,6 +50,7 @@ export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('EDITOR');
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Errors>({});
 
@@ -171,13 +176,34 @@ export function CreateUserDialog({ open, onClose }: CreateUserDialogProps) {
         />
         <FormField
           id={ids.password}
-          label={words.create.initialPassword}
+          label={words.create.temporaryPassword}
           error={errors.password}
           hint={passwordHint}
         >
           <OutlinedInput
             id={ids.password}
-            type="password"
+            type={showPassword ? 'text' : 'password'}
+            endAdornment={
+              <InputAdornment position="end">
+                <IconButton
+                  type="button"
+                  edge="end"
+                  aria-label={
+                    showPassword
+                      ? t.shell.signIn.hidePassword
+                      : t.shell.signIn.showPassword
+                  }
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setShowPassword((shown) => !shown)}
+                >
+                  {showPassword ? (
+                    <VisibilityOffOutlined />
+                  ) : (
+                    <VisibilityOutlined />
+                  )}
+                </IconButton>
+              </InputAdornment>
+            }
             value={password}
             autoComplete="new-password"
             onChange={(event) => {

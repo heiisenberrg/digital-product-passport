@@ -86,9 +86,3 @@ export function productQuery(state: ProductListState): ProductListQuery {
 export function hasFilters(state: ProductListState): boolean {
   return Boolean(state.status || state.categoryId || state.originCountry);
 }
-
-/** The Products page searching for this: the header search's "Search all products". */
-export function productSearchHref(q: string): string {
-  const query = writeProductList({ q, page: 1, pageSize: 25 }).toString();
-  return query ? `/products?${query}` : '/products';
-}

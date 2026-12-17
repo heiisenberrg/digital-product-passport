@@ -161,7 +161,8 @@ export const en = {
     perDay: (title: string) => `${title}, per day`,
     latestScans: 'Latest scans',
     latestScansOf: (product: string) => `Latest scans · ${product}`,
-    countryNote: 'Country is approximated from headers and browser language',
+    countryNote:
+      'New scans use IP-based country estimates. VPNs and relays can affect accuracy.',
     columns: {
       dateTime: 'Date & time',
       source: 'Source',
@@ -452,7 +453,8 @@ export const it: typeof en = {
     perDay: (title) => `${title}, al giorno`,
     latestScans: 'Ultime scansioni',
     latestScansOf: (product) => `Ultime scansioni · ${product}`,
-    countryNote: 'Il paese è stimato da intestazioni e lingua del browser',
+    countryNote:
+      'Per le nuove scansioni il paese è stimato dall’IP. VPN e relay possono alterare la stima.',
     columns: {
       dateTime: 'Data e ora',
       source: 'Fonte',

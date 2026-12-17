@@ -262,8 +262,9 @@ docker-compose.yml      the full stack, or only the database
 - [x] Public page: header (logo, picture, name, SKU, serial, Verified badge), information,
   materials, certifications and documents with downloads, sustainability cards, passport
   information (ID, dates, version, status, verification)
-- [x] Scan tracking: time, IP, browser, OS, language, country (mocked from the language or the
-  address, as the brief allows)
+- [x] Scan tracking: time, IP, browser, OS, language, approximate country from a local IPv4 lookup.
+  This product includes [IP2Location LITE data](https://lite.ip2location.com) via `ip3country`.
+  Private, unknown and native IPv6 addresses have no country. Browser language is recorded separately.
 - [x] Analytics: scans today, weekly scans, most viewed products, latest scans (plus breakdowns
   by country, browser, OS and language)
 - [x] Back office: navigation, product list (picture, name, SKU, status, QR, views, actions:
@@ -280,8 +281,7 @@ docker-compose.yml      the full stack, or only the database
 - [x] Full-text search, pagination and advanced filtering: products by name, SKU or serial
   number (whole words, word starts and parts of codes, best matches first), passports by
   product or passport ID, users by name or email; status, category and country filters;
-  sortable columns; pages of 25, 50 or 100; the address bar keeps it all. The dashboard's
-  quick search opens a product from the header, and Analytics narrows to one product
+  sortable columns; pages of 25, 50 or 100; the address bar keeps it all. Analytics narrows to one product
 - [x] Soft delete with restore and unpublish: administrators see the deleted products under
   Products › Deleted and restore one (its passport is active again, same ID, QR code and
   version; refused while another product has its SKU and serial number), and unpublish a
@@ -299,7 +299,7 @@ docker-compose.yml      the full stack, or only the database
   change. Administrators read it under Organization › Audit log, filtered by person, kind of
   change and days; the dashboard shows the latest five; each product's editor shows its
   audit trail and its whole History. Entries can't be changed or deleted, even in SQL
-- [x] Redis caching: the dashboard (30 s), analytics (60 s) and public passports (an hour)
+- [x] Redis caching: the dashboard (30 s), analytics (10 s) and public passports (an hour)
   are kept in Redis, and any change in the back office makes the organization's cached pages
   stale at once, on every API instance. The sign-in and tracking limits are counted in Redis
   too, so they hold across instances. Redis is optional: without it, or while it is down,

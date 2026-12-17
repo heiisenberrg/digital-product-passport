@@ -67,7 +67,13 @@ export function SignInHero() {
       </Box>
 
       <Box
-        sx={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 520 }}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+          maxWidth: 520,
+          my: 'auto',
+        }}
       >
         <Box sx={HIDDEN_WHEN_STACKED}>
           <PassportIllustration />
@@ -105,12 +111,6 @@ export function SignInHero() {
           </Typography>
         </Box>
       </Box>
-
-      <Typography
-        sx={{ fontSize: 13, color: sidebar.muted, ...HIDDEN_WHEN_STACKED }}
-      >
-        {words.footer}
-      </Typography>
     </Box>
   );
 }

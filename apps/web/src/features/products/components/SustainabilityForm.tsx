@@ -189,15 +189,13 @@ function SustainabilityForm({
           {FIGURES.map((figure) => {
             const id = idOf(figure.field);
             const error = errors[figure.field];
-            const { label, unit, hint: hintText } = words.figures[figure.field];
-            const hint = hintText || undefined; // '' is no hint
+            const { label, unit } = words.figures[figure.field];
             return (
               <FormField
                 key={figure.field}
                 id={id}
                 label={<NeededToPublish>{label}</NeededToPublish>}
                 error={error}
-                hint={hint}
               >
                 <OutlinedInput
                   id={id}
@@ -208,7 +206,7 @@ function SustainabilityForm({
                   }
                   inputProps={{
                     inputMode: 'decimal',
-                    'aria-describedby': describedBy(id, error, hint),
+                    'aria-describedby': describedBy(id, error),
                   }}
                 />
               </FormField>

@@ -74,6 +74,22 @@ afterEach(() => {
 });
 
 describe('UsersView', () => {
+  it('masks the temporary password and toggles visibility without submitting', async () => {
+    const { user } = renderWithProviders(<UsersView />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Create user' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    const field = dialog.getByLabelText('Temporary Password');
+    expect(field).toHaveAttribute('type', 'password');
+    await user.type(field, 'test-value');
+    await user.click(dialog.getByRole('button', { name: 'Show password' }));
+    expect(field).toHaveAttribute('type', 'text');
+    await user.click(dialog.getByRole('button', { name: 'Hide password' }));
+    expect(field).toHaveAttribute('type', 'password');
+    expect(field).toHaveValue('test-value');
+  });
+
   it('reads in English by default', async () => {
     renderWithProviders(<UsersView />);
 

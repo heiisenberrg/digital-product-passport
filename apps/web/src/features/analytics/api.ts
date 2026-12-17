@@ -29,6 +29,9 @@ export function useAnalytics(days: Period, productId?: string) {
           params: { query: { days, productId } },
         }),
       ),
+    // Scans arrive from other devices, outside this browser's mutations.
+    staleTime: 0,
+    refetchInterval: 15_000,
     placeholderData: keepPreviousData,
   });
 }

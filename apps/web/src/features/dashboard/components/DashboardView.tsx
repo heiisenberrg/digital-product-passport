@@ -20,7 +20,6 @@ import { useCurrentUser } from '@/features/auth/session';
 import { BarList } from '@/features/analytics/components/BarList';
 import { StatCard } from '@/features/analytics/components/StatCard';
 import { NewProductButton } from '@/features/products/components/NewProductButton';
-import { ProductQuickSearch } from '@/features/products/components/ProductQuickSearch';
 import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { type Dashboard, useDashboard } from '../api';
@@ -65,13 +64,7 @@ export function DashboardView() {
     <Stack sx={{ gap: 6 }}>
       <DashboardHeader
         actions={
-          data &&
-          !firstRun && (
-            <>
-              <ProductQuickSearch />
-              <NewProductButton label={words.newProduct} />
-            </>
-          )
+          data && !firstRun && <NewProductButton label={words.newProduct} />
         }
       />
       {dashboard.isError ? (

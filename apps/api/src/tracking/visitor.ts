@@ -47,19 +47,6 @@ export function preferredLanguage(header: string | undefined): string | null {
 }
 
 /**
- * The country in a language tag, if it names one: "it-IT" → "IT",
- * "zh-Hant-TW" → "TW"; "en" and "es-419" (a region of the world) → null.
- */
-export function regionOf(tag: string): string | null {
-  return (
-    tag
-      .split('-')
-      .slice(1)
-      .find((subtag) => /^[A-Z]{2}$/.test(subtag)) ?? null
-  );
-}
-
-/**
  * A well-formed tag of 35 characters at most, in its usual case: "IT-it" →
  * "it-IT", "zh-hant-tw" → "zh-Hant-TW". Otherwise null.
  */

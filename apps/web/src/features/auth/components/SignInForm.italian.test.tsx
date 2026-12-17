@@ -51,9 +51,12 @@ describe('the sign-in page in Italian', () => {
     expect(
       screen.getByText('La sessione è scaduta. Accedi di nuovo.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveTextContent(
-      'L’accesso dipende dal ruolo. Gli amministratori gestiscono utenti e impostazioni; gli editor creano e pubblicano i passaporti dei prodotti.',
+    expect(screen.getByRole('main')).not.toHaveTextContent(
+      'L’accesso dipende dal ruolo',
     );
+    expect(
+      screen.queryByText(/per tutto il tuo catalogo/),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Informazioni su DPP Studio' }),
     ).toHaveTextContent(

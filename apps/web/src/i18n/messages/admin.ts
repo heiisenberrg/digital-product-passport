@@ -69,7 +69,7 @@ export const en = {
     passwordTooShort: (min: number) => `Use at least ${min} characters.`,
 
     create: {
-      initialPassword: 'Initial password',
+      temporaryPassword: 'Temporary Password',
       enterName: 'Enter their name.',
       enterEmail: 'Enter a valid email address.',
       passwordHint: (min: number) =>
@@ -233,7 +233,7 @@ export const it: typeof en = {
     passwordTooShort: (min) => `Usa almeno ${min} caratteri.`,
 
     create: {
-      initialPassword: 'Password iniziale',
+      temporaryPassword: 'Password temporanea',
       enterName: 'Inserisci il nome.',
       enterEmail: 'Inserisci un indirizzo email valido.',
       passwordHint: (min) =>

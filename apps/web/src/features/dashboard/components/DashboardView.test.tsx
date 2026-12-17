@@ -8,11 +8,6 @@ import type { AuditLog } from '@/features/audit/api';
 import type { Dashboard } from '../api';
 import { DashboardView } from './DashboardView';
 
-// The quick search (in the header) asks for the router.
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
-}));
-
 const JACKET = {
   id: '9c1d36d2-53de-493e-9624-6c1ebc8b1243',
   name: 'Arctic Trail Shell Jacket',
@@ -151,6 +146,7 @@ describe('DashboardView', () => {
     show('en');
 
     expect(await screen.findByText('Total products')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(screen.getByText('1,284')).toBeInTheDocument();
     expect(screen.getByText('+10.5%')).toBeInTheDocument();
     expect(screen.getByText('Scans · last 7 days')).toBeInTheDocument();

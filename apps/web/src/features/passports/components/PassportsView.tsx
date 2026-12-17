@@ -443,7 +443,7 @@ function WithdrawalText({
   withdrawal: NonNullable<PassportListItem['withdrawal']>;
 }) {
   const t = useMessages();
-  const day = useFormats().shortDate(new Date(at));
+  const day = useFormats().shortDate(new Date(at)).replaceAll(' ', '\u00a0');
   return reason === 'PRODUCT_DELETED'
     ? t.passport.list.productDeleted(day)
     : t.passport.list.unpublishedOn(day);
@@ -568,8 +568,12 @@ function PassportRow({
       <TableCell>
         <Typography variant="mono">v{item.version}</Typography>
       </TableCell>
-      <TableCell>{fmt.shortDate(new Date(item.firstPublishedAt))}</TableCell>
-      <TableCell>{fmt.shortDate(new Date(item.publishedAt))}</TableCell>
+      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+        {fmt.shortDate(new Date(item.firstPublishedAt))}
+      </TableCell>
+      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+        {fmt.shortDate(new Date(item.publishedAt))}
+      </TableCell>
       <TableCell align="right">
         <Typography variant="mono">{fmt.number(item.views)}</Typography>
       </TableCell>

@@ -20,8 +20,8 @@ import {
 } from './analytics.schemas.js';
 import { AnalyticsService } from './analytics.service.js';
 
-/** Scans reach analytics within a minute; the organization's own changes at once. */
-const ANALYTICS_TTL_MS = 60_000;
+/** Keep scan summaries briefly without evicting every passport on each scan. */
+const ANALYTICS_TTL_MS = 10_000;
 
 const DAYS = { '7': 7, '30': 30, '90': 90 } as const;
 

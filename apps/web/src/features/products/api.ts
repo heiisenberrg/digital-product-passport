@@ -74,16 +74,12 @@ export function fileSrc(url: string): string {
  * the catalogue's counts. A new search or page keeps the last one on screen
  * until it arrives.
  */
-export function useProducts(
-  query: ProductListQuery,
-  { enabled = true }: { enabled?: boolean } = {},
-) {
+export function useProducts(query: ProductListQuery) {
   return useQuery({
     queryKey: [...productListKey, query],
     queryFn: async () =>
       unwrap(await api.GET('/products', { params: { query } })),
     placeholderData: keepPreviousData,
-    enabled,
   });
 }
 

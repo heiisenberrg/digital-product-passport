@@ -182,14 +182,6 @@ export const en = {
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     forgot: 'Forgot your password? Ask an administrator to reset it.',
-    /** Plain text, and the roles in bold, in reading order. */
-    rolesNote: [
-      'Access is role-based. ',
-      { role: 'Administrators' },
-      ' manage users and settings; ',
-      { role: 'Editors' },
-      ' create and publish product passports.',
-    ],
   },
 
   /** The sign-in page's dark half. */
@@ -202,7 +194,6 @@ export const en = {
       after: 'scannable source of truth.',
     },
     text: 'Create, publish and track Digital Product Passports — materials, sustainability, certifications and documents behind a single QR code.',
-    footer: 'Digital product passports for your whole catalogue.',
     verified: 'Verified Product',
     recycled: '76% recycled material',
   },
@@ -424,13 +415,6 @@ export const it: typeof en = {
     showPassword: 'Mostra la password',
     hidePassword: 'Nascondi la password',
     forgot: 'Password dimenticata? Chiedi a un amministratore di reimpostarla.',
-    rolesNote: [
-      'L’accesso dipende dal ruolo. Gli ',
-      { role: 'amministratori' },
-      ' gestiscono utenti e impostazioni; gli ',
-      { role: 'editor' },
-      ' creano e pubblicano i passaporti dei prodotti.',
-    ],
   },
 
   hero: {
@@ -441,7 +425,6 @@ export const it: typeof en = {
       after: 'fonte di verità da scansionare.',
     },
     text: 'Crea, pubblica e monitora i passaporti digitali dei prodotti — materiali, sostenibilità, certificazioni e documenti dietro un solo codice QR.',
-    footer: 'Passaporti digitali per tutto il tuo catalogo.',
     verified: 'Prodotto verificato',
     recycled: '76% di materiale riciclato',
   },

@@ -2,10 +2,10 @@ import type { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import type { Env } from '../config/env.schema.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { type GeoLocator, mockCountry } from './geo-locator.js';
+import { type GeoLocator, countryFromIp } from './geo-locator.js';
 import { TrackingService } from './tracking.service.js';
 import { parseUserAgent } from './user-agent.js';
-import { preferredLanguage, regionOf, visitorOf } from './visitor.js';
+import { preferredLanguage, visitorOf } from './visitor.js';
 
 const UA = {
   iphone:
@@ -109,50 +109,27 @@ describe('preferredLanguage', () => {
   });
 });
 
-describe('regionOf', () => {
-  it('finds a country subtag, not a script or a world region', () => {
-    expect(regionOf('it-IT')).toBe('IT');
-    expect(regionOf('zh-Hant-TW')).toBe('TW');
-    expect(regionOf('en')).toBeNull();
-    expect(regionOf('es-419')).toBeNull();
-  });
-});
-
-describe('mockCountry', () => {
-  const codes = ['AT', 'DE', 'GB', 'IT', 'PT'];
-
-  it('takes the country from the browser’s language when it names a known one', () => {
-    expect(mockCountry({ ip: '203.0.113.7', language: 'it-IT' }, codes)).toBe(
-      'IT',
-    );
-    expect(mockCountry({ ip: null, language: 'de-AT' }, codes)).toBe('AT');
+describe('countryFromIp', () => {
+  it('uses the IPv4 network and handles mapped IPv4 addresses', () => {
+    expect(countryFromIp('151.1.1.1')).toBe('IT');
+    expect(countryFromIp('::ffff:151.1.1.1')).toBe('IT');
+    expect(countryFromIp('8.8.8.8')).toBe('US');
   });
 
-  it('otherwise places an address on a known country, the same one every time', () => {
-    const first = mockCountry({ ip: '203.0.113.7', language: 'en' }, codes);
-    expect(codes).toContain(first);
-    expect(mockCountry({ ip: '203.0.113.7', language: null }, codes)).toBe(
-      first,
-    );
-    // An unknown region falls back to the address.
-    expect(mockCountry({ ip: '203.0.113.7', language: 'fr-FR' }, codes)).toBe(
-      first,
-    );
-  });
-
-  it('can’t place loopback, private or missing addresses', () => {
+  it('leaves unavailable, private, reserved and unsupported addresses unknown', () => {
     for (const ip of [
-      '127.0.0.1',
+      null,
+      'bad',
       '::1',
       '::ffff:127.0.0.1',
       '10.1.2.3',
-      '192.168.1.20',
       '172.20.0.5',
-      'fd00::1',
+      '192.168.1.20',
+      '203.0.113.200',
+      '2001:db8::1',
     ]) {
-      expect(mockCountry({ ip, language: 'en' }, codes)).toBeNull();
+      expect(countryFromIp(ip)).toBeNull();
     }
-    expect(mockCountry({ ip: null, language: null }, codes)).toBeNull();
   });
 });
 

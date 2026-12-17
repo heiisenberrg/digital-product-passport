@@ -8,6 +8,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import Chip from '@mui/material/Chip';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
@@ -208,13 +209,22 @@ function MaterialsForm({
         component="section"
         sx={{ p: 6, display: 'flex', flexDirection: 'column', gap: 3.5 }}
       >
-        <Stack sx={{ gap: 1 }}>
+        <Stack
+          direction="row"
+          sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 2 }}
+        >
           <Typography variant="h3" component="h2">
             {words.title}
           </Typography>
-          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            {words.intro}
-          </Typography>
+          <Chip
+            label={t.common.optional}
+            size="small"
+            sx={{
+              bgcolor: 'dpp.neutral',
+              color: 'text.secondary',
+              fontWeight: 600,
+            }}
+          />
         </Stack>
         {rows.length > 0 && <TotalMeter total={total} />}
         {over && (
@@ -423,9 +433,6 @@ function MaterialsForm({
         >
           <Typography component="h3" sx={{ fontSize: 16, fontWeight: 600 }}>
             {words.none}
-          </Typography>
-          <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-            {words.noneHint}
           </Typography>
         </Card>
       )}
