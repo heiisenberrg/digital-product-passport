@@ -133,8 +133,9 @@ export class CategoriesService {
   }
 
   /**
-   * Case-insensitive, so "footwear" can't sit next to "Footwear". The database's
-   * unique index (case-sensitive) still catches exact duplicates that race past.
+   * Case-insensitive, so "footwear" can't sit next to "Footwear". Two requests at
+   * once can both pass it; then the database's unique index on lower(name) (the
+   * database_guards migration) refuses the second, which becomes the same 409.
    */
   private async assertNameFree(
     organizationId: string,

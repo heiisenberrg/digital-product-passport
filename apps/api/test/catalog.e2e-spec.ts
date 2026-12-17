@@ -221,6 +221,25 @@ describe('Catalog (e2e)', () => {
       });
     });
 
+    it('is held by the database too: a name in another case can’t slip past at the same moment', async () => {
+      // Two requests at once can both pass the service's check before either
+      // saves; then only the database's unique index stands between them.
+      const { organization } = await organizationWithPeople();
+      const organizationId = organization.id;
+      await prisma.category.create({
+        data: { organizationId, name: 'Footwear' },
+      });
+
+      await expect(
+        prisma.category.create({ data: { organizationId, name: 'FOOTWEAR' } }),
+      ).rejects.toMatchObject({ code: 'P2002' });
+      // An archived category holds no name, in any case.
+      await prisma.category.create({
+        data: { organizationId, name: 'Hats', deletedAt: new Date() },
+      });
+      await prisma.category.create({ data: { organizationId, name: 'HATS' } });
+    });
+
     it('lets an archived category’s name be used again', async () => {
       const { admin } = await organizationWithPeople();
       const first = await http()

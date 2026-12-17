@@ -231,6 +231,44 @@ describe('Certifications (e2e)', () => {
         (list.body as { data: Certification[] }).data.map((c) => c.name),
       ).toEqual(['bluesign PRODUCT', 'OEKO-TEX', 'GRS']);
     });
+
+    it('saves nothing when today’s date can’t be read, so no certificate points at a deleted PDF', async () => {
+      const { editor, productId } = await draftProduct();
+      // The organization's time zone (for "today") can't be read: a lost
+      // connection, say. A failed request deletes its uploaded PDF.
+      const timezone = vi
+        .spyOn(prisma.organization, 'findUniqueOrThrow')
+        .mockRejectedValueOnce(new Error('connection lost'));
+
+      await add(editor, productId).expect(500);
+      timezone.mockRestore();
+
+      const list = await http()
+        .get(`/products/${productId}/certifications`)
+        .set(editor)
+        .expect(200);
+      expect((list.body as { data: Certification[] }).data).toEqual([]);
+    });
+
+    it('keeps the old PDF when a new one can’t be saved for the same reason', async () => {
+      const { editor, productId } = await draftProduct();
+      const added = await add(editor, productId).expect(201);
+      const { id, file } = added.body as Certification;
+      const timezone = vi
+        .spyOn(prisma.organization, 'findUniqueOrThrow')
+        .mockRejectedValueOnce(new Error('connection lost'));
+
+      await edit(editor, productId, id, {}, PDF).expect(500);
+      timezone.mockRestore();
+
+      const list = await http()
+        .get(`/products/${productId}/certifications`)
+        .set(editor)
+        .expect(200);
+      const [after] = (list.body as { data: Certification[] }).data;
+      expect(after!.file.id).toBe(file.id);
+      await http().get(file.url).set(editor).expect(200);
+    });
   });
 
   describe('refusing', () => {

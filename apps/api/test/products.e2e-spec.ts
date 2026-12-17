@@ -237,6 +237,38 @@ describe('Products (e2e)', () => {
         serialNumber: 'A-1',
       });
     });
+
+    it('is held by the database too: a pair in another case can’t slip past at the same moment', async () => {
+      // Two requests at once can both pass the service's check before either
+      // saves; then only the database's unique index stands between them.
+      const { organization, editor, apparel } = await organizationWithPeople();
+      const { id } = await createProduct(editor, {
+        name: 'Jacket',
+        categoryId: apparel.id,
+        sku: 'NVK-JKT',
+        serialNumber: 'A-1',
+      });
+      const saved = await prisma.product.findUniqueOrThrow({ where: { id } });
+      const sameInLowerCase = {
+        organizationId: organization.id,
+        categoryId: apparel.id,
+        name: 'Jacket',
+        sku: 'nvk-jkt',
+        serialNumber: 'a-1',
+        createdById: saved.createdById,
+        updatedById: saved.updatedById,
+      };
+
+      await expect(
+        prisma.product.create({ data: sameInLowerCase }),
+      ).rejects.toMatchObject({ code: 'P2002' });
+      // A deleted product holds no pair, in any case.
+      await prisma.product.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
+      await prisma.product.create({ data: sameInLowerCase });
+    });
   });
 
   describe('GET /products', () => {

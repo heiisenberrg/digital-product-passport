@@ -13,11 +13,14 @@ import {
  * `productIds`, only among those.
  *
  * Publishing sets the product's updatedAt to the version's publishedAt, and
- * every save moves updatedAt, so only products edited since their last publish
- * can differ. Those few are then compared by content, so an edit that was
- * undone, or a delete and restore, leaves nothing pending. The organization's
- * profile (name, logo, colour) isn't counted: it is the same for all its
- * products, and reaches each passport when that product is next published.
+ * every save moves updatedAt, so only products edited since their last
+ * publish can differ, or those whose category was renamed since (the passport
+ * shows the category's name; renaming moves the category's updatedAt). Those
+ * few are then compared by content, so an edit that was undone, an archived
+ * category, or a delete and restore, leaves nothing pending. The
+ * organization's profile (name, logo, colour) isn't counted: it is the same
+ * for all its products, and reaches each passport when that product is next
+ * published.
  */
 export async function productsWithPendingChanges(
   db: Prisma.TransactionClient,
@@ -30,12 +33,13 @@ export async function productsWithPendingChanges(
     : Prisma.empty;
   const edited = await db.$queryRaw<{ id: string }[]>`
     SELECT p.id FROM products p
+    JOIN categories c ON c.id = p.category_id
     JOIN passports pp ON pp.product_id = p.id
     JOIN passport_versions v ON v.id = pp.current_version_id
     WHERE p.organization_id = ${organizationId}::uuid
       AND p.deleted_at IS NULL
       AND p.status = 'PUBLISHED'
-      AND p.updated_at > v.published_at
+      AND (p.updated_at > v.published_at OR c.updated_at > v.published_at)
       ${among}`;
   if (edited.length === 0) return new Set();
 

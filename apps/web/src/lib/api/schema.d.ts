@@ -226,7 +226,7 @@ export interface paths {
         };
         /**
          * Get a file
-         * @description Streams one of the organization’s files, drafts included, for the back office. Images open inline; other types download. A file never changes, so browsers may keep it (ETag and a long private cache).
+         * @description Streams one of the organization’s files, drafts included, for the back office. Images and certificate or document PDFs open in the browser (inline); a link with `download` saves them instead. A file never changes, so browsers may keep it (ETag and a long private cache).
          */
         get: operations["Files_get"];
         put?: never;
@@ -2909,6 +2909,7 @@ export interface operations {
                     "image/jpeg": string;
                     "image/png": string;
                     "image/webp": string;
+                    "application/pdf": string;
                 };
             };
             /** @description Invalid input: `errors` lists each field at fault. */
@@ -2920,6 +2921,7 @@ export interface operations {
                     "image/jpeg": components["schemas"]["ErrorResponse"];
                     "image/png": components["schemas"]["ErrorResponse"];
                     "image/webp": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not signed in, or the session expired. */
@@ -2931,6 +2933,7 @@ export interface operations {
                     "image/jpeg": components["schemas"]["ErrorResponse"];
                     "image/png": components["schemas"]["ErrorResponse"];
                     "image/webp": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not found (or it belongs to another organization). */
@@ -2942,6 +2945,7 @@ export interface operations {
                     "image/jpeg": components["schemas"]["ErrorResponse"];
                     "image/png": components["schemas"]["ErrorResponse"];
                     "image/webp": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
                 };
             };
         };

@@ -70,7 +70,8 @@ model Category {
   products     Product[]
 
   /// Names are unique among an organization's live categories, so an archived name can be reused.
-  /// This index also serves "list this organization's categories".
+  /// This index also serves "list this organization's categories". A second one, on
+  /// lower(name), makes the rule ignore case: hand-written, in the database_guards migration.
   @@unique([organizationId, name], where: { deletedAt: null })
   @@map("categories")
 }
@@ -207,7 +208,9 @@ model Product {
   documents      ProductDocument[]
   passport       Passport?
 
-  /// One live product per SKU and serial number in an organization.
+  /// One live product per SKU and serial number in an organization. A second index, on
+  /// lower(sku) and lower(serial_number), makes it ignore case: hand-written, in the
+  /// database_guards migration.
   @@unique([organizationId, sku, serialNumber], where: { deletedAt: null })
   /// The products list and the dashboard's counts by status.
   @@index([organizationId, status])
@@ -511,8 +514,8 @@ model ScanEvent {
 }
 
 /// What an audit log entry records. The log's "Action type" filter groups them
-/// (see audit-actions.ts): products and their sections, passports, users,
-/// categories and the organization.
+/// (AUDIT_ACTION_TYPES in src/audit/audit.schemas.ts): products and their
+/// sections, passports, users, categories and the organization.
 enum AuditAction {
   PRODUCT_CREATED
   /// General information: name, SKU, serial number, category, description …

@@ -34,10 +34,11 @@ export class FilesController {
     summary: 'Get a file',
     description:
       'Streams one of the organization’s files, drafts included, for the ' +
-      'back office. Images open inline; other types download. A file never ' +
-      'changes, so browsers may keep it (ETag and a long private cache).',
+      'back office. Images and certificate or document PDFs open in the ' +
+      'browser (inline); a link with `download` saves them instead. A file ' +
+      'never changes, so browsers may keep it (ETag and a long private cache).',
   })
-  @ApiProduces('image/jpeg', 'image/png', 'image/webp')
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
   @ApiOkResponse({
     description: 'The file’s bytes.',
     schema: { type: 'string', format: 'binary' },

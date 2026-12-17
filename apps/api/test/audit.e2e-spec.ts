@@ -633,5 +633,16 @@ describe('Audit log (e2e)', () => {
       ).rejects.toThrow(/append-only/);
       expect(await count(organizationId)).toBe(1);
     });
+
+    it('can’t be emptied in one statement either', async () => {
+      // TRUNCATE skips row triggers. It runs in a transaction that is rolled
+      // back whatever happens, so a missing guard can't empty the test database.
+      const attempt = prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('TRUNCATE audit_logs');
+        throw new Error('TRUNCATE went through');
+      });
+
+      await expect(attempt).rejects.toThrow(/append-only/);
+    });
   });
 });

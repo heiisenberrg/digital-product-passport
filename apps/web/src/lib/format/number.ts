@@ -10,10 +10,12 @@ export function parseDecimal(text: string): number | null {
   return /^-?\d*\.?\d+$/.test(normalized) ? Number(normalized) : Number.NaN;
 }
 
-/** Whether `value` has at most `places` decimals, ignoring float noise. */
+/**
+ * Whether `value` has at most `places` decimals, ignoring float noise: rounds
+ * to `places` and asks if that is the same number (the API's own check).
+ */
 export function hasAtMostDecimals(value: number, places: number): boolean {
-  const scaled = value * 10 ** places;
-  return Math.abs(scaled - Math.round(scaled)) < 1e-6;
+  return Number(value.toFixed(places)) === value;
 }
 
 /** A count with its noun: "1 product", "33 passports", "0 drafts". */

@@ -278,10 +278,14 @@ export class ProductsService {
   async delete(user: AuthUser, id: string): Promise<void> {
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.product.updateMany({
-        where: { id, organizationId: user.organizationId, deletedAt: null },
-        data: { deletedAt: now, updatedById: user.id },
-      });
+      // In SQL, so updated_at and updated_by stay as the last edit left them:
+      // a delete isn't an edit, and "Last saved … by" reads them (Prisma
+      // would stamp updatedAt). The audit log records who deleted it.
+      const count = await tx.$executeRaw`
+        UPDATE products SET deleted_at = ${now}
+        WHERE id = ${id}::uuid
+          AND organization_id = ${user.organizationId}::uuid
+          AND deleted_at IS NULL`;
       if (count === 0) throw new NotFoundError('Product');
       await tx.passport.updateMany({
         where: { productId: id, status: 'ACTIVE' },
@@ -328,10 +332,12 @@ export class ProductsService {
 
     try {
       await this.prisma.$transaction(async (tx) => {
-        const { count } = await tx.product.updateMany({
-          where: { id, organizationId, deletedAt: { not: null } },
-          data: { deletedAt: null, updatedById: user.id },
-        });
+        // In SQL, as delete() does: a restore isn't an edit either.
+        const count = await tx.$executeRaw`
+          UPDATE products SET deleted_at = NULL
+          WHERE id = ${id}::uuid
+            AND organization_id = ${organizationId}::uuid
+            AND deleted_at IS NOT NULL`;
         // Another request restored it first.
         if (count === 0) throw notDeleted();
         await tx.passport.updateMany({
@@ -344,7 +350,7 @@ export class ProductsService {
         });
       });
     } catch (error) {
-      // The partial unique index catches a pair taken in the meantime.
+      // The unique index (ignoring case) catches a pair taken in the meantime.
       throw isDuplicate(error) ? restoreBlocked() : error;
     }
     return this.get(organizationId, id);
@@ -408,9 +414,10 @@ export class ProductsService {
   }
 
   /**
-   * Case-insensitive, so "nvk-jkt-2041" can't sit next to "NVK-JKT-2041". The
-   * database's unique index (case-sensitive) still catches exact duplicates
-   * that race past.
+   * Case-insensitive, so "nvk-jkt-2041" can't sit next to "NVK-JKT-2041". Two
+   * requests at once can both pass it; then the database's unique index on
+   * lower(sku), lower(serial_number) (the database_guards migration) refuses the
+   * second, which becomes the same 409.
    */
   private async assertIdentityFree(
     organizationId: string,

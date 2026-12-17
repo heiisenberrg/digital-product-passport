@@ -79,6 +79,9 @@ export class CertificationsService {
     await this.products.assertLive(user.organizationId, productId);
     const expiryDate = fields.expiryDate ?? null;
     assertDates(fields.issueDate, expiryDate);
+    // Read before saving: a failure after the commit would make the request
+    // fail, and DiscardFailedUpload would delete the PDF the saved row uses.
+    const today = await this.today(user.organizationId);
     const file = await this.files.newFile(user, upload);
     const row = await this.prisma.$transaction(async (tx) => {
       const saved = await tx.file.create({ data: file, select: { id: true } });
@@ -100,7 +103,7 @@ export class CertificationsService {
       });
       return created;
     });
-    return toView(row, await this.today(user.organizationId));
+    return toView(row, today);
   }
 
   /**
@@ -142,8 +145,10 @@ export class CertificationsService {
     if (next.expiryDate !== saved.expiryDate) {
       changes.expiryDate = toDate(next.expiryDate);
     }
+    // Read before saving, as in add().
+    const today = await this.today(user.organizationId);
     if (!upload && Object.keys(changes).length === 0) {
-      return toView(current, await this.today(user.organizationId));
+      return toView(current, today);
     }
 
     const file = upload ? await this.files.newFile(user, upload) : null;
@@ -175,7 +180,7 @@ export class CertificationsService {
       });
       return updated;
     });
-    return toView(row, await this.today(user.organizationId));
+    return toView(row, today);
   }
 
   async remove(

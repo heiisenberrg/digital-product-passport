@@ -597,6 +597,48 @@ describe('Publishing (e2e)', () => {
       }
     });
 
+    it('counts a renamed category as a change waiting to be published', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      const product = (
+        await http().get(`/products/${productId}`).set(editor).expect(200)
+      ).body as { category: { id: string } };
+
+      // The passport shows the category's name, so the next publish changes it.
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await http()
+        .patch(`/categories/${product.category.id}`)
+        .set(admin)
+        .send({ name: 'Outerwear' })
+        .expect(200);
+
+      expect(await changesPending(editor, productId)).toBe(true);
+      expect((await history(editor, productId)).pendingChanges).not.toBeNull();
+    });
+
+    it('keeps “last saved” on the last edit, not on a delete and restore', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      await http()
+        .patch(`/products/${productId}`)
+        .set(editor)
+        .send({ description: 'Now with a helmet-compatible hood.' })
+        .expect(200);
+      const edited = (await history(editor, productId)).pendingChanges;
+      expect(edited).not.toBeNull();
+
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await http().delete(`/products/${productId}`).set(admin).expect(204);
+      await http()
+        .post(`/products/${productId}/restore`)
+        .set(admin)
+        .expect(200);
+
+      expect((await history(editor, productId)).pendingChanges).toEqual(edited);
+    });
+
     it('has no live version once the passport is withdrawn', async () => {
       const { organizationId, editor, productId } = await draftProduct();
       await makeReady(editor, productId);

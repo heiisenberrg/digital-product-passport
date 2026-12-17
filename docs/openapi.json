@@ -815,7 +815,7 @@
     },
     "/files/{fileId}": {
       "get": {
-        "description": "Streams one of the organization’s files, drafts included, for the back office. Images open inline; other types download. A file never changes, so browsers may keep it (ETag and a long private cache).",
+        "description": "Streams one of the organization’s files, drafts included, for the back office. Images and certificate or document PDFs open in the browser (inline); a link with `download` saves them instead. A file never changes, so browsers may keep it (ETag and a long private cache).",
         "operationId": "Files_get",
         "parameters": [
           {
@@ -850,6 +850,12 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -867,6 +873,11 @@
                 }
               },
               "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -890,6 +901,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
               }
             }
           },
@@ -907,6 +923,11 @@
                 }
               },
               "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
