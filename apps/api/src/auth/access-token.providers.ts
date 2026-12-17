@@ -12,13 +12,17 @@ import {
 import type { Env } from '../config/env.schema.js';
 import { accessTokenVerifier } from './auth.constants.js';
 import { ACCESS_TOKEN_COOKIE, readCookie } from './auth-cookies.js';
-import { AuthUsersRepository } from './auth-users.repository.js';
+import {
+  AuthUsersRepository,
+  passwordVersionOf,
+} from './auth-users.repository.js';
 import type { AuthUser } from './authenticated-user.js';
 
 /**
  * `Authorization: Bearer <access token>`: what Swagger UI and API clients send.
  * Runs first. The token says who; the user is then loaded, so a deactivated
- * account is refused even while its token is still valid.
+ * account, or a token from before the password last changed, is refused even
+ * while the token is still valid.
  */
 @Injectable()
 export class BearerTokenProvider extends JwtBearerProvider<AuthUser> {
@@ -31,7 +35,9 @@ export class BearerTokenProvider extends JwtBearerProvider<AuthUser> {
   }
 
   protected validate(claims: JwtClaims): Promise<AuthUser | null> | null {
-    return claims.sub ? this.users.findActive(claims.sub) : null;
+    return claims.sub
+      ? this.users.findActive(claims.sub, passwordVersionOf(claims))
+      : null;
   }
 }
 
@@ -70,7 +76,9 @@ export class CookieTokenProvider extends AuthenticationProvider<
 
     // An expired or forged token throws JwtError (an AuthenticationError): 401.
     const claims = await this.verifier.verify(token);
-    const user = claims.sub ? await this.users.findActive(claims.sub) : null;
+    const user = claims.sub
+      ? await this.users.findActive(claims.sub, passwordVersionOf(claims))
+      : null;
     if (!user) {
       throw new AuthenticationError('Unknown or deactivated user', {
         code: 'invalid_token',

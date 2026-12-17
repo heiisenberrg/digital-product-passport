@@ -96,7 +96,7 @@ export interface paths {
         head?: never;
         /**
          * Change your password
-         * @description Any signed-in user. 422 when the current password is wrong. Every sign-in of yours ends, other devices included; this one gets new cookies and a new access token, as at sign-in.
+         * @description Any signed-in user. 422 when the current password is wrong; 429 after 5 tries in a minute. Every sign-in of yours ends at once, other devices included; this one gets new cookies and a new access token, as at sign-in.
          */
         patch: operations["Account_changePassword"];
         trace?: never;
@@ -2451,6 +2451,15 @@ export interface operations {
             };
             /** @description Breaks a business rule: `errors` lists the fields at fault. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests: wait and try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

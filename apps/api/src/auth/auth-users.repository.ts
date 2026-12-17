@@ -21,16 +21,33 @@ export function normalizeEmail(email: string): string {
 
 const isUuid = (value: string): boolean => z.uuid().safeParse(value).success;
 
+/**
+ * The password version an access token was issued under (its `pwv` claim).
+ * Tokens issued before versions existed carry none: they count as 0, which
+ * matches a user whose password hasn't changed since.
+ */
+export function passwordVersionOf(claims: Record<string, unknown>): number {
+  const version = claims['pwv'];
+  return typeof version === 'number' ? version : 0;
+}
+
 /** The user reads and writes that sign-in and every signed-in request need. */
 @Injectable()
 export class AuthUsersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** An active user, or `null`: unknown, deactivated, or not an id at all. */
-  async findActive(id: string): Promise<AuthUser | null> {
+  /**
+   * An active user, or `null`: unknown, deactivated, not an id at all, or
+   * signed in before their password last changed (`passwordVersion`, from the
+   * token: see passwordVersionOf).
+   */
+  async findActive(
+    id: string,
+    passwordVersion: number,
+  ): Promise<AuthUser | null> {
     if (!isUuid(id)) return null;
     return this.prisma.user.findFirst({
-      where: { id, isActive: true },
+      where: { id, isActive: true, passwordVersion },
       select: AUTH_USER,
     });
   }
@@ -39,7 +56,12 @@ export class AuthUsersRepository {
   findCredentials(email: string) {
     return this.prisma.user.findUnique({
       where: { email: normalizeEmail(email) },
-      select: { ...AUTH_USER, passwordHash: true, isActive: true },
+      select: {
+        ...AUTH_USER,
+        passwordHash: true,
+        isActive: true,
+        passwordVersion: true,
+      },
     });
   }
 
@@ -63,14 +85,22 @@ export class AuthUsersRepository {
     return user?.passwordHash ?? null;
   }
 
-  /** Saves a user's own new password, and its audit log entry. */
-  async setPasswordHash(user: AuthUser, passwordHash: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+  /**
+   * Saves a user's own new password, and its audit log entry. Returns the new
+   * password version, for the tokens of the sign-in that changed it.
+   */
+  setPasswordHash(user: AuthUser, passwordHash: string): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const { passwordVersion } = await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash, passwordVersion: { increment: 1 } },
+        select: { passwordVersion: true },
+      });
       await recordChange(tx, user, {
         action: 'PASSWORD_CHANGED',
         entity: { type: 'USER', id: user.id, name: user.name },
       });
+      return passwordVersion;
     });
   }
 

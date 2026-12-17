@@ -9,6 +9,10 @@ import { normalizeEmail } from './auth-users.repository.js';
  * trying a password on many accounts (each try costs a deliberately slow
  * hash). `req.ip` is the real client behind the web app's proxy
  * (TRUST_PROXY); the body is already parsed when guards run.
+ *
+ * Both count the address as ThrottlerGuard does (super.getTracker, as the
+ * tracking limit does too): an IPv6 client by its /64, since it can take a
+ * new address from it for every try, and ::ffff:1.2.3.4 as 1.2.3.4.
  */
 @Injectable()
 export class SignInThrottlerGuard extends ThrottlerGuard {
@@ -22,7 +26,7 @@ export class SignInThrottlerGuard extends ThrottlerGuard {
       case 'sign-in-address':
         return super.handleRequest({
           ...request,
-          getTracker: (req) => Promise.resolve(String(req['ip'])),
+          getTracker: (req) => super.getTracker(req),
         });
       default:
         return Promise.resolve(true);
@@ -33,12 +37,12 @@ export class SignInThrottlerGuard extends ThrottlerGuard {
     return Promise.resolve('Too many sign-in attempts. Try again in a minute.');
   }
 
-  protected override getTracker(
+  protected override async getTracker(
     request: Record<string, unknown>,
   ): Promise<string> {
     const body = request['body'] as { email?: unknown } | undefined;
     const email =
       typeof body?.email === 'string' ? normalizeEmail(body.email) : '';
-    return Promise.resolve(`${String(request['ip'])}|${email}`);
+    return `${await super.getTracker(request)}|${email}`;
   }
 }

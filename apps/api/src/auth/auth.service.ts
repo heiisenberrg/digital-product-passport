@@ -6,7 +6,10 @@ import {
   TokenService,
 } from '@nestjs/authentication';
 import { BusinessRuleError } from '../common/errors/domain-errors.js';
-import { AuthUsersRepository } from './auth-users.repository.js';
+import {
+  AuthUsersRepository,
+  passwordVersionOf,
+} from './auth-users.repository.js';
 import type { CurrentUserProfile } from './auth.schemas.js';
 import type { AuthUser } from './authenticated-user.js';
 
@@ -41,7 +44,10 @@ export class AuthService {
       });
     }
 
-    const tokens = await this.tokens.issue(found.id, { method: 'password' });
+    const tokens = await this.tokens.issue(found.id, {
+      method: 'password',
+      claims: { pwv: found.passwordVersion },
+    });
     // While the plaintext is at hand: re-hash if the cost was raised since this hash was made.
     const rehashed = this.passwords.needsRehash(found.passwordHash)
       ? await this.passwords.hash(password)
@@ -56,7 +62,9 @@ export class AuthService {
     return this.tokens.refresh(refreshToken, {
       // Runs before the token is spent: throwing refuses the refresh.
       claims: async (current, userId) => {
-        if (!(await this.users.findActive(userId))) {
+        if (
+          !(await this.users.findActive(userId, passwordVersionOf(current)))
+        ) {
           throw new AuthenticationError('This account is no longer active.', {
             code: 'inactive_user',
           });
@@ -88,12 +96,15 @@ export class AuthService {
         { path: 'currentPassword', message },
       ]);
     }
-    await this.users.setPasswordHash(
+    const passwordVersion = await this.users.setPasswordHash(
       user,
       await this.passwords.hash(newPassword),
     );
     await this.tokens.revokeAll(userId);
-    return this.tokens.issue(userId, { method: 'password' });
+    return this.tokens.issue(userId, {
+      method: 'password',
+      claims: { pwv: passwordVersion },
+    });
   }
 
   /** Ends this device's sign-in. Unknown or spent tokens are ignored, not reported. */

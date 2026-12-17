@@ -288,6 +288,23 @@ describe('Users (e2e)', () => {
       await login(editor.user.email, NEW_PASSWORD).expect(200);
     });
 
+    it('setting a new password refuses their access tokens at once, not when they expire', async () => {
+      const org = await createOrganization(prisma);
+      const admin = await bearerFor(app, prisma, org.id, 'ADMIN');
+      const editor = await signedIn(org.id);
+      const browser = await login(editor.user.email).expect(200);
+      const cookie = `access_token=${cookieValue(browser, 'access_token')!}`;
+      await http().get('/auth/me').set(editor.headers).expect(200);
+      await http().get('/auth/me').set('Cookie', cookie).expect(200);
+
+      await patch(admin, editor.user.id, { password: NEW_PASSWORD }).expect(
+        200,
+      );
+
+      await http().get('/auth/me').set(editor.headers).expect(401);
+      await http().get('/auth/me').set('Cookie', cookie).expect(401);
+    });
+
     it('keeps the last active administrator an active administrator', async () => {
       const org = await createOrganization(prisma);
       const admin = await signedIn(org.id, 'ADMIN');
@@ -444,6 +461,60 @@ describe('Users (e2e)', () => {
       });
       await refreshWith(me.refresh).expect(200);
       await login(me.user.email).expect(200);
+    });
+
+    it('refuses your other devices’ access tokens at once; this device carries on', async () => {
+      const org = await createOrganization(prisma);
+      const me = await signedIn(org.id);
+      const elsewhere = await login(me.user.email).expect(200);
+      const otherDevice = {
+        Authorization: `Bearer ${(elsewhere.body as { accessToken: string }).accessToken}`,
+      };
+
+      const response = await change(me.headers, {
+        currentPassword: TEST_PASSWORD,
+        newPassword: NEW_PASSWORD,
+      }).expect(200);
+
+      const { accessToken } = response.body as { accessToken: string };
+      await http().get('/auth/me').set(otherDevice).expect(401);
+      await http().get('/auth/me').set(me.headers).expect(401);
+      await http()
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200);
+      // The new sign-in's refresh keeps the new version too.
+      const refreshed = await refreshWith(
+        cookieValue(response, 'refresh_token')!,
+      ).expect(200);
+      await http()
+        .get('/auth/me')
+        .set(
+          'Authorization',
+          `Bearer ${(refreshed.body as { accessToken: string }).accessToken}`,
+        )
+        .expect(200);
+    });
+
+    it('allows 5 tries a minute per person, so a stolen session can’t guess the password', async () => {
+      const org = await createOrganization(prisma);
+      const me = await signedIn(org.id);
+      const wrong = {
+        currentPassword: 'not my password',
+        newPassword: NEW_PASSWORD,
+      };
+
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        await change(me.headers, wrong).expect(422);
+      }
+      const refused = await change(me.headers, wrong).expect(429);
+
+      expect((refused.body as ErrorBody).detail).toBe(
+        'Too many password attempts. Try again in a minute.',
+      );
+      // Another person isn't held back.
+      const other = await signedIn(org.id);
+      await change(other.headers, wrong).expect(422);
     });
 
     it('names the fields that need fixing', async () => {

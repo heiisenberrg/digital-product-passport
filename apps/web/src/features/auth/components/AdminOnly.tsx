@@ -5,6 +5,7 @@ import Stack from '@mui/material/Stack';
 import type { ReactNode } from 'react';
 import { NotAllowed } from '@/components/feedback/NotAllowed';
 import { useMessages } from '@/i18n/I18nProvider';
+import { ApiError } from '@/lib/api/client';
 import { useCurrentUser } from '../session';
 
 /**
@@ -13,8 +14,10 @@ import { useCurrentUser } from '../session';
  */
 export function AdminOnly({ children }: { children: ReactNode }) {
   const { data: user, error } = useCurrentUser();
-  // Not a 401 (the client already sent those to /login): the error page shows it.
-  if (error) throw error;
+  // A 401 means the session is over and the client is already opening /login:
+  // the placeholder stays until it loads. Any other error goes to the error page.
+  const ending = error instanceof ApiError && error.status === 401;
+  if (error && !ending) throw error;
   if (!user) return <PageSkeleton />;
   if (user.role !== 'ADMIN') return <NotAllowed />;
   return children;

@@ -96,8 +96,9 @@ export class UsersService {
 
   /**
    * Role, active state and a new password. Deactivating someone or resetting
-   * their password ends their sessions; their access token stops working at
-   * once, as every request checks the user is still active.
+   * their password ends their sessions; their access tokens stop working at
+   * once, as every request checks the user is still active and that the token
+   * is from their current password (passwordVersion).
    */
   async update(
     actor: AuthUser,
@@ -129,7 +130,10 @@ export class UsersService {
         data: {
           role: body.role,
           isActive: body.isActive,
-          ...(passwordHash !== undefined && { passwordHash }),
+          ...(passwordHash !== undefined && {
+            passwordHash,
+            passwordVersion: { increment: 1 },
+          }),
         },
         select: USER_FIELDS,
       });

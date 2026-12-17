@@ -5,6 +5,7 @@ import {
   HttpStatus,
   Patch,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CurrentUser } from '@nestjs/authentication';
@@ -27,6 +28,7 @@ import {
   changePasswordBodySchema,
 } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
+import { PasswordThrottlerGuard } from './password-throttler.guard.js';
 import type { AuthUser } from './authenticated-user.js';
 
 /** What signed-in users change about their own account. */
@@ -47,16 +49,18 @@ export class AccountController {
 
   @Patch('password')
   @Can.Anyone()
+  @UseGuards(PasswordThrottlerGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Change your password',
     description:
-      'Any signed-in user. 422 when the current password is wrong. Every ' +
-      'sign-in of yours ends, other devices included; this one gets new ' +
-      'cookies and a new access token, as at sign-in.',
+      'Any signed-in user. 422 when the current password is wrong; 429 after ' +
+      '5 tries in a minute. Every sign-in of yours ends at once, other ' +
+      'devices included; this one gets new cookies and a new access token, ' +
+      'as at sign-in.',
   })
   @ApiOkResponse({ standardSchema: accessTokenSchema })
-  @ApiErrorResponses(400, 401, 422)
+  @ApiErrorResponses(400, 401, 422, 429)
   async changePassword(
     @CurrentUser() user: AuthUser,
     @Body({ schema: changePasswordBodySchema }) body: ChangePasswordBody,
