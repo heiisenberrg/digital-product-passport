@@ -117,7 +117,6 @@ export class PassportsService {
 const LIST_ITEM_FIELDS = {
   id: true,
   ...PASSPORT_BRIEF_FIELDS,
-  withdrawnAt: true,
   withdrawalReason: true,
   product: { select: { id: true, name: true, sku: true, deletedAt: true } },
   _count: { select: { scanEvents: true } },

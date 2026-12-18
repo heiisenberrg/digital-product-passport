@@ -16,6 +16,7 @@ const PRODUCT = {
     version: 3,
     firstPublishedAt: '2026-09-14T09:00:00Z',
     publishedAt: '2026-09-14T09:00:00Z',
+    withdrawnAt: '2026-12-12T12:00:00Z',
   },
 };
 

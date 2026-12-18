@@ -36,13 +36,21 @@ type PassportRow = Prisma.PassportGetPayload<{
 /** A public passport is kept in the cache for an hour at most. */
 const PASSPORT_TTL_MS = 60 * 60_000;
 /** Change the version when the cached shape changes, so a deploy never reads old entries. */
-const PASSPORT_CACHE = 'passport:v1';
+const PASSPORT_CACHE = 'passport:v2';
+/**
+ * The revision of a passport's first read, before its organization is known:
+ * it matches none, so the next view reads the revision first, then the
+ * database, and keeps what it reads. A revision read after the database
+ * could be a publish's that committed in between, kept with the old content.
+ */
+const FIRST_READ = 'first-read';
 
 /**
  * A public passport as cached: the live version or the withdrawn notice, with
- * what decides whether it is still current: its organization's revision when
- * it was read (undefined when Redis couldn't say: then it isn't kept), and the
- * day it was read on (expiry labels depend on today).
+ * what decides whether it is still current: its organization's revision read
+ * before it (FIRST_READ on a first read; undefined when Redis couldn't say:
+ * then it isn't kept), and the day it was read on (expiry labels depend on
+ * today).
  */
 type PassportEntry = {
   organizationId: string;
@@ -96,7 +104,8 @@ export class PublicPassportsService {
   /**
    * From the cache while its organization has changed nothing (publishing,
    * unpublishing, deleting and restoring are changes) on the same day, for an
-   * hour at most; otherwise read and kept. Unknown ids aren't cached. Logs
+   * hour at most; otherwise read and kept. Unknown ids aren't cached, and a
+   * first read is kept only to learn the organization (FIRST_READ). Logs
    * which, at debug level.
    */
   private async entry(
@@ -104,9 +113,9 @@ export class PublicPassportsService {
   ): Promise<{ entry: PassportEntry; cache: 'hit' | 'miss' }> {
     const key = `${PASSPORT_CACHE}:${publicId}`;
     const cached = await this.cache.get<PassportEntry>(key);
-    // Read before the database when the organization is known, so a change
+    // Read before the database once the organization is known, so a change
     // committed meanwhile can't be hidden behind this read.
-    let revision: string | undefined;
+    let revision: string | undefined = FIRST_READ;
     if (cached) {
       revision = await this.cache.revision(cached.organizationId);
       if (
@@ -129,7 +138,7 @@ export class PublicPassportsService {
 
   private async read(
     publicId: string,
-    knownRevision: string | undefined,
+    revision: string | undefined,
   ): Promise<PassportEntry> {
     const { row, version } = await this.find(publicId);
     const snapshot = readSnapshot(version.snapshot);
@@ -137,8 +146,7 @@ export class PublicPassportsService {
     const fileUrl = (fileId: string) => publicFileUrl(publicId, fileId);
     const current = {
       organizationId: row.organizationId,
-      revision:
-        knownRevision ?? (await this.cache.revision(row.organizationId)),
+      revision,
       timeZone,
       day: todayIn(timeZone),
     };

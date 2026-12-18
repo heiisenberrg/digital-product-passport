@@ -33,12 +33,12 @@ import {
   readCookie,
 } from './auth-cookies.js';
 import {
-  type AccessTokenResponse,
-  accessTokenSchema,
   type CurrentUserProfile,
   currentUserSchema,
   type FirstPasswordBody,
   firstPasswordBodySchema,
+  type RefreshResponse,
+  refreshResponseSchema,
   type SignInBody,
   signInBodySchema,
   type SignInResponse,
@@ -117,17 +117,18 @@ export class AuthController {
   @ApiOperation({
     summary: 'Trade the refresh token cookie for a new token pair',
     description:
-      'The refresh token is single use: this replaces both cookies. A token used twice ' +
+      'The refresh token is single use: this replaces both cookies. The new access token ' +
+      "is only in its cookie, which page scripts can't read. A token used twice " +
       'revokes its whole sign-in (someone else holds it), unless it was replaced less than ' +
       '30 seconds ago and its successor is unused: its answer was lost, and it is exchanged ' +
       'again. On any failure the cookies are cleared.',
   })
-  @ApiOkResponse({ standardSchema: accessTokenSchema })
+  @ApiOkResponse({ standardSchema: refreshResponseSchema })
   @ApiErrorResponses(401)
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<AccessTokenResponse> {
+  ): Promise<RefreshResponse> {
     const token = readCookie(request.headers.cookie, REFRESH_TOKEN_COOKIE);
     if (!token) {
       throw new AuthenticationError('No refresh token', {
@@ -137,7 +138,7 @@ export class AuthController {
     try {
       const tokens = await this.auth.refresh(token);
       this.cookies.set(response, tokens);
-      return { accessToken: tokens.accessToken, expiresIn: tokens.expiresIn };
+      return { expiresIn: tokens.expiresIn };
     } catch (error) {
       // A spent, expired or revoked token will never work again: stop the browser sending it.
       if (error instanceof AuthenticationError) this.cookies.clear(response);

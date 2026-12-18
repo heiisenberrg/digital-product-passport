@@ -14,12 +14,12 @@ import { useFormats, useLocale, useMessages } from '@/i18n/I18nProvider';
 import { type AuditLogEntry, useAuditLog } from '../api';
 import { activity, entityHref } from '../describe';
 
-const LATEST = { page: 1, pageSize: 5 } as const;
+const LATEST = { page: 1, pageSize: 5, changesOnly: 'true' } as const;
 
 /**
  * The dashboard's "Recent activity", for administrators: the five latest
- * changes in the back office, each naming who did what to which, and the way
- * to the whole audit log.
+ * changes in the back office (sign-ins are in the audit log only), each naming
+ * who did what to which, and the way to the whole audit log.
  */
 export function RecentActivity() {
   const titleId = useId();

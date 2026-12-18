@@ -224,15 +224,13 @@ describe('Auth (e2e)', () => {
   });
 
   describe('POST /auth/refresh', () => {
-    it('replaces both cookies', async () => {
+    it('replaces both cookies, and keeps the access token out of the body', async () => {
       const { refresh } = await signedIn();
 
       const response = await refreshWith(refresh).expect(200);
 
-      expect(response.body).toEqual({
-        accessToken: expect.any(String),
-        expiresIn: 900,
-      });
+      // A page script can call refresh too: it must not get a token to read.
+      expect(response.body).toEqual({ expiresIn: 900 });
       const next = cookieValue(response, 'refresh_token');
       expect(next).toBeTruthy();
       expect(next).not.toBe(refresh);

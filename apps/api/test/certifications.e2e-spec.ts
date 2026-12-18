@@ -207,6 +207,20 @@ describe('Certifications (e2e)', () => {
       }
     });
 
+    it('accepts an expiry date on the issue date', async () => {
+      const { editor, productId } = await draftProduct();
+
+      const response = await add(editor, productId, {
+        ...GRS,
+        expiryDate: GRS.issueDate,
+      }).expect(201);
+
+      expect(response.body).toMatchObject({
+        issueDate: '2026-06-10',
+        expiryDate: '2026-06-10',
+      });
+    });
+
     it('marks a certification expired once its expiry date has passed', async () => {
       const { editor, productId } = await draftProduct();
       const response = await add(editor, productId, {
@@ -272,7 +286,7 @@ describe('Certifications (e2e)', () => {
   });
 
   describe('refusing', () => {
-    it('refuses an expiry date on or before the issue date, and keeps no file', async () => {
+    it('refuses an expiry date before the issue date, and keeps no file', async () => {
       const { editor, productId } = await draftProduct();
       const before = storedPdfs();
       const files = await prisma.file.count();
@@ -285,7 +299,7 @@ describe('Certifications (e2e)', () => {
       expect((response.body as ErrorBody).errors).toEqual([
         {
           path: 'expiryDate',
-          message: 'The expiry date must be after the issue date.',
+          message: 'The expiry date must be on or after the issue date.',
         },
       ]);
       expect(storedPdfs()).toBe(before);
@@ -422,7 +436,7 @@ describe('Certifications (e2e)', () => {
       expect((response.body as ErrorBody).errors).toEqual([
         {
           path: 'expiryDate',
-          message: 'The expiry date must be after the issue date.',
+          message: 'The expiry date must be on or after the issue date.',
         },
       ]);
       expect(storedPdfs()).toBe(before);
@@ -500,6 +514,27 @@ describe('Certifications (e2e)', () => {
       ).rejects.toThrow();
       await expect(
         prisma.file.create({ data: row('text/html', 10) }),
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('the certifications table', () => {
+    it('allows an expiry on the issue date, not before it', async () => {
+      const { editor, productId } = await draftProduct();
+      const added = (await add(editor, productId).expect(201))
+        .body as Certification;
+      const row = (expiryDate: string) => ({
+        productId,
+        name: GRS.name,
+        issuingAuthority: GRS.issuingAuthority,
+        issueDate: new Date('2026-06-10'),
+        expiryDate: new Date(expiryDate),
+        fileId: added.file.id,
+      });
+
+      await prisma.certification.create({ data: row('2026-06-10') });
+      await expect(
+        prisma.certification.create({ data: row('2026-06-09') }),
       ).rejects.toThrow();
     });
   });

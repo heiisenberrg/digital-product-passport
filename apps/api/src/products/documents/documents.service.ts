@@ -64,18 +64,19 @@ export class DocumentsService {
 
   /**
    * Fills the slot, or replaces its PDF. A new document is titled after its
-   * slot unless a title is sent; a replaced one keeps its title.
+   * slot unless a title is sent; a replaced one keeps its title. Says which
+   * it was, for the status code.
    */
   async upload(
     user: AuthUser,
     productId: string,
     upload: StoredUpload,
     fields: UploadDocumentFields,
-  ): Promise<ProductDocumentView> {
+  ): Promise<{ document: ProductDocumentView; replaced: boolean }> {
     await this.products.assertLive(user.organizationId, productId);
     const file = await this.files.newFile(user, upload);
     const kind = toDbKind(fields.kind);
-    const row = await this.prisma.$transaction(async (tx) => {
+    const { row, replaced } = await this.prisma.$transaction(async (tx) => {
       const replaced = await tx.productDocument.findUnique({
         where: { productId_kind: { productId, kind } },
         select: DOCUMENT_FIELDS,
@@ -107,9 +108,9 @@ export class DocumentsService {
           ],
         ]),
       });
-      return document;
+      return { row: document, replaced: replaced !== null };
     });
-    return toView(row);
+    return { document: toView(row), replaced };
   }
 
   /** Saving the title that's there changes nothing, not even the product's "edited" time. */

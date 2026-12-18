@@ -34,7 +34,9 @@ export function readCookie(
 
 /**
  * Writes and clears the two auth cookies. Both are:
- * - httpOnly: page scripts can't read them, so an XSS bug can't steal a session;
+ * - httpOnly: page scripts can't read them, so an XSS bug can't steal a session. For
+ *   the same reason a refresh leaves the access token out of its body; only answers
+ *   that need the password (sign-in, a password change) carry it, for API clients;
  * - SameSite=Lax: not sent on cross-site POSTs (CSRF), still sent when following a link;
  * - Secure when the app is served over https;
  * - Path=/: the web app's route guard needs to see the refresh cookie on page requests.

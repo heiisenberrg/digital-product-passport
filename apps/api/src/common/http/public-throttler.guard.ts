@@ -4,9 +4,11 @@ import { ThrottlerGuard, type ThrottlerRequest } from '@nestjs/throttler';
 /**
  * Limits a public route that does real work for anyone, such as drawing a
  * passport's QR code, to 120 requests a minute per client address (the
- * "public" throttler, see AppModule). Generous: a page asks once, and its
- * PDF once more. `req.ip` is the visitor behind the web app (TRUST_PROXY); the
- * web server's own requests for a PDF pass the visitor's address on.
+ * "public" throttler, see AppModule), or the limit the route sets with
+ * @Throttle (the passport and its files). Each route counts on its own.
+ * Generous: a page asks for its QR code once, and its PDF once more. `req.ip`
+ * is the visitor behind the web app (TRUST_PROXY); the web server's own
+ * requests for a passport page or its PDF pass the visitor's address on.
  */
 @Injectable()
 export class PublicThrottlerGuard extends ThrottlerGuard {

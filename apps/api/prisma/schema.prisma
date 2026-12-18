@@ -346,7 +346,7 @@ model Certification {
   /// The body that issued it, e.g. "Textile Exchange".
   issuingAuthority String    @map("issuing_authority")
   issueDate        DateTime  @map("issue_date") @db.Date
-  /// Optional: some certificates don't expire. After the issue date (a CHECK).
+  /// Optional: some certificates don't expire. On or after the issue date (a CHECK).
   expiryDate       DateTime? @map("expiry_date") @db.Date
   /// The certificate itself, a PDF.
   fileId           String    @map("file_id") @db.Uuid
@@ -522,7 +522,7 @@ model ScanEvent {
 
 /// What an audit log entry records. The log's "Action type" filter groups them
 /// (AUDIT_ACTION_TYPES in src/audit/audit.schemas.ts): products and their
-/// sections, passports, users, categories and the organization.
+/// sections, passports, users, sign-ins, categories and the organization.
 enum AuditAction {
   PRODUCT_CREATED
   /// General information: name, SKU, serial number, category, description …
@@ -560,6 +560,9 @@ enum AuditAction {
   ORGANIZATION_UPDATED
   LOGO_UPDATED
   LOGO_REMOVED
+  /// A successful sign-in (failed ones aren't recorded). Not a change: the
+  /// dashboard's Recent activity leaves it out.
+  SIGNED_IN
 
   @@map("audit_action")
 }
@@ -575,11 +578,11 @@ enum AuditEntityType {
   @@map("audit_entity_type")
 }
 
-/// One change someone made in the back office, written in the transaction that
-/// made it, so the log can't miss one or record one that didn't happen. Rows
-/// are never changed or deleted (a trigger refuses both, see the audit_logs
-/// migration). What changed is kept as it read then, so an entry still makes
-/// sense after the product or category is renamed.
+/// One change someone made in the back office, or a sign-in, written in the
+/// transaction that made it, so the log can't miss one or record one that
+/// didn't happen. Rows are never changed or deleted (a trigger refuses both,
+/// see the audit_logs migration). What changed is kept as it read then, so an
+/// entry still makes sense after the product or category is renamed.
 model AuditLog {
   id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId String          @map("organization_id") @db.Uuid

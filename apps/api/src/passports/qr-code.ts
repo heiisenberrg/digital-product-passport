@@ -12,8 +12,9 @@ export function scanUrl(publicBaseUrl: string, publicId: string): string {
 }
 
 const OPTIONS = {
-  // M recovers about 15% of a damaged code: enough for a printed label.
-  errorCorrectionLevel: 'M',
+  // Q recovers about 25% of a damaged code, for labels that get scuffed; the
+  // cost is a denser code (41 modules a side for a passport link, not 33).
+  errorCorrectionLevel: 'Q',
   // Dark on white in both themes: scanners expect it.
   color: { dark: '#090709ff', light: '#ffffffff' },
 } as const;
@@ -32,8 +33,11 @@ export async function renderQr(
       ...OPTIONS,
       type: 'png',
       margin,
-      // Large enough to print at a few centimetres without blurring.
-      width: 1024,
+      // Large enough to print at a few centimetres without blurring. The
+      // library floors size × (width / size), which floating point leaves at
+      // 1023.99… for some sizes (49 modules with the print margin): half a
+      // pixel more makes every size 1024.
+      width: 1024.5,
     });
     return { contentType: 'image/png', body };
   }

@@ -4,7 +4,11 @@ import request from 'supertest';
 import { dayIn } from '../src/common/dates.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './support/create-test-app.js';
-import { bearerFor, createOrganization } from './support/fixtures.js';
+import {
+  bearerFor,
+  createOrganization,
+  testClientAddress,
+} from './support/fixtures.js';
 
 type Headers = { Authorization: string };
 type Brief = { publicId: string; firstPublishedAt: string };
@@ -229,6 +233,24 @@ describe('Public passports (e2e)', () => {
       );
       await view('not-a-uuid').expect(400);
     });
+
+    it('allows 300 a minute per address, then answers 429', async () => {
+      const { publicId } = await published();
+      const page = (address: string) =>
+        view(publicId).set('X-Forwarded-For', address);
+      const visitor = testClientAddress();
+      for (let request = 0; request < 300; request++) {
+        await page(visitor).expect(200);
+      }
+
+      const limited = await page(visitor).expect(429);
+      expect(limited.body).toMatchObject({
+        status: 429,
+        detail: 'Too many requests. Try again in a minute.',
+      });
+      // Another visitor is not affected.
+      await page(testClientAddress()).expect(200);
+    });
   });
 
   describe('GET /passport/:publicId/files/:fileId', () => {
@@ -278,5 +300,29 @@ describe('Public passports (e2e)', () => {
         .get(passport.coverImage?.url ?? '')
         .expect(410);
     });
+
+    // 1,200 requests one after another take a few seconds: a longer timeout.
+    it('allows 1200 a minute per address, across files, then answers 429', async () => {
+      const { publicId } = await published();
+      const passport = (await view(publicId).expect(200)).body as Passport;
+      const urls = [
+        passport.coverImage?.url ?? '',
+        passport.organization.logo?.url ?? '',
+      ];
+      const file = (url: string, address: string) =>
+        http().get(url).set('X-Forwarded-For', address);
+      const visitor = testClientAddress();
+      for (let request = 0; request < 1200; request++) {
+        await file(urls[request % 2] ?? '', visitor).expect(200);
+      }
+
+      const limited = await file(urls[0] ?? '', visitor).expect(429);
+      expect(limited.body).toMatchObject({
+        status: 429,
+        detail: 'Too many requests. Try again in a minute.',
+      });
+      // Another visitor is not affected.
+      await file(urls[0] ?? '', testClientAddress()).expect(200);
+    }, 30_000);
   });
 });

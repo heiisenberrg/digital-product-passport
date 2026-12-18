@@ -195,23 +195,51 @@ describe('ErrorResponseFilter', () => {
     expect(sent.body).toMatchObject({ type });
   });
 
-  it('neither answers nor logs an error when the client has hung up', () => {
-    const { host, sent } = httpHost({ clientGone: true });
+  /** The filter's logger, its error and info lines watched from here on. */
+  function watchLogger() {
     const logger = (
       filter as unknown as { logger: { error: () => void; log: () => void } }
     ).logger;
     const error = vi.spyOn(logger, 'error');
     const log = vi.spyOn(logger, 'log').mockImplementation(() => undefined);
     error.mockClear();
+    log.mockClear();
+    return { error, log };
+  }
 
-    // What multer throws when an upload is cancelled.
-    filter.catch(new Error('Request aborted'), host);
+  it.each([
+    // What multer throws when an upload is cancelled, …
+    new Error('Request aborted'),
+    new Error('Request closed'),
+    // … and what the request's stream fails with when its socket is reset.
+    Object.assign(new Error('aborted'), { code: 'ECONNRESET' }),
+  ])(
+    'neither answers nor logs an error when the client has hung up (%s)',
+    (abort) => {
+      const { host, sent } = httpHost({ clientGone: true });
+      const { error, log } = watchLogger();
+
+      filter.catch(abort, host);
+
+      expect(sent.status).toBeUndefined();
+      expect(error).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith(
+        `The client closed the connection before the answer (${abort.message}).`,
+      );
+    },
+  );
+
+  it('still logs a fault, with its stack, once the client has hung up', () => {
+    const { host, sent } = httpHost({ clientGone: true });
+    const { error, log } = watchLogger();
+    // A slow request whose caller gave up, then the database failed.
+    const fault = new Error('Connection to the database lost');
+
+    filter.catch(fault, host);
 
     expect(sent.status).toBeUndefined();
-    expect(error).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(
-      'The client closed the connection before the answer (Request aborted).',
-    );
+    expect(error).toHaveBeenCalledWith(fault);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('hides the details of unexpected errors behind a 500', () => {

@@ -32,6 +32,7 @@ export const PASSPORT_BRIEF_FIELDS = {
   publicId: true,
   status: true,
   firstPublishedAt: true,
+  withdrawnAt: true,
   currentVersion: { select: { version: true, publishedAt: true } },
 } as const satisfies Prisma.PassportSelect;
 
@@ -57,6 +58,7 @@ export function toPassportBrief(
     version: row.currentVersion.version,
     firstPublishedAt: row.firstPublishedAt.toISOString(),
     publishedAt: row.currentVersion.publishedAt.toISOString(),
+    withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
   };
 }
 
@@ -122,6 +124,10 @@ export class ProductsService {
     query: ProductListQuery,
   ): Promise<ProductList> {
     const { where, joins, orderBy } = productListSql(organizationId, query);
+    // Counting changes pending reads every edited product's draft: only for
+    // the live list that shows the count, not the deleted ones or a list that skips it.
+    const countPending =
+      query.deleted !== 'only' && query.pendingCount !== 'skip';
     const [page, matching, statuses, deleted, pending] = await Promise.all([
       this.prisma.$queryRaw<{ id: string }[]>`
         SELECT p.id FROM products p ${joins}
@@ -138,22 +144,27 @@ export class ProductsService {
       this.prisma.product.count({
         where: { organizationId, deletedAt: { not: null } },
       }),
-      productsWithPendingChanges(this.prisma, organizationId),
+      countPending
+        ? productsWithPendingChanges(this.prisma, organizationId)
+        : null,
     ]);
 
     const ids = page.map((row) => row.id);
-    const rows =
+    const [rows, pendingOnPage] = await Promise.all([
       ids.length > 0
-        ? await this.prisma.product.findMany({
+        ? this.prisma.product.findMany({
             where: { id: { in: ids } },
             select: SUMMARY_FIELDS,
           })
-        : [];
+        : [],
+      // Without the count, each product on the page still says whether it has some.
+      pending ?? productsWithPendingChanges(this.prisma, organizationId, ids),
+    ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const data = ids.flatMap((id) => {
       const row = byId.get(id);
       return row
-        ? [toSummary(row, this.publicBaseUrl, pending.has(row.id))]
+        ? [toSummary(row, this.publicBaseUrl, pendingOnPage.has(row.id))]
         : [];
     });
 
@@ -168,7 +179,7 @@ export class ProductsService {
         all: published + draft,
         published,
         draft,
-        changesPending: pending.size,
+        ...(pending && { changesPending: pending.size }),
         deleted,
       },
     };

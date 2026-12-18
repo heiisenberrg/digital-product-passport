@@ -74,7 +74,7 @@ export class AuthService {
     const rehashed = this.passwords.needsRehash(found.passwordHash)
       ? await this.passwords.hash(password)
       : undefined;
-    await this.users.recordSignIn(found.id, rehashed);
+    await this.users.recordSignIn(found, rehashed);
 
     return { tokens, user: await this.profile(found.id) };
   }

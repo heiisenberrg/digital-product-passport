@@ -5,6 +5,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -146,6 +147,9 @@ function Comparison({
   const pending = history.data.pendingChanges;
   const sections = orderedSections(diff);
   const anyChange = sections.some((section) => section.changed);
+  // The live version already shows the saved data, company profile included:
+  // a publish would only repeat it. A withdrawn passport has no live version.
+  const nothingNew = saved && !anyChange && (fromSummary?.live ?? false);
 
   const words = t.publishing.compare;
   const title = saved
@@ -176,7 +180,9 @@ function Comparison({
                     fmt.savedAt(new Date(pending.savedAt)),
                     pending.savedBy,
                   )
-                : words.nothingPending
+                : nothingNew
+                  ? words.nothingPending
+                  : words.savedChanges
               : describe(toSummary, to, t, fmt)}
           </Typography>
           <Box
@@ -200,7 +206,10 @@ function Comparison({
           </Box>
         </Stack>
         {saved ? (
-          <PendingActions product={product} />
+          <PendingActions
+            product={product}
+            nothingNewSince={nothingNew ? from : null}
+          />
         ) : (
           <HistoryButton product={product} />
         )}
@@ -208,7 +217,9 @@ function Comparison({
 
       {!anyChange && (
         <Alert severity="info">
-          {saved ? words.sameAsSaved(from) : words.sameContent(from, to)}
+          {saved
+            ? words.sameAsSaved(from, nothingNew)
+            : words.sameContent(from, to)}
         </Alert>
       )}
       {sections.map(({ key, changed }) =>
@@ -299,8 +310,18 @@ function HistoryButton({ product }: { product: Product }) {
   );
 }
 
-/** Back to editor, and Publish v{next}: the editor's publish, from here. */
-function PendingActions({ product }: { product: Product }) {
+/**
+ * Back to editor, and Publish v{next}: the editor's publish, from here.
+ * `nothingNewSince`: the live version, when it already shows the saved data;
+ * Publish is then disabled, with the reason.
+ */
+function PendingActions({
+  product,
+  nothingNewSince,
+}: {
+  product: Product;
+  nothingNewSince: number | null;
+}) {
   const t = useMessages();
   const readiness = useReadiness(product);
   const [dialog, setDialog] = useState<{
@@ -326,17 +347,25 @@ function PendingActions({ product }: { product: Product }) {
       >
         {t.publishing.backToEditor}
       </Button>
-      <Button
-        onClick={() =>
-          setDialog((current) => ({
-            key: (current?.key ?? 0) + 1,
-            open: true,
-            step: blocked ? 'blocked' : 'confirm',
-          }))
-        }
-      >
-        {t.publishing.publishV(nextVersion)}
-      </Button>
+      {nothingNewSince !== null ? (
+        <Tooltip title={t.publishing.nothingToPublish(nothingNewSince)}>
+          <span>
+            <Button disabled>{t.publishing.publishV(nextVersion)}</Button>
+          </span>
+        </Tooltip>
+      ) : (
+        <Button
+          onClick={() =>
+            setDialog((current) => ({
+              key: (current?.key ?? 0) + 1,
+              open: true,
+              step: blocked ? 'blocked' : 'confirm',
+            }))
+          }
+        >
+          {t.publishing.publishV(nextVersion)}
+        </Button>
+      )}
       {dialog && (
         <PublishDialog
           key={`publish-${dialog.key}`}

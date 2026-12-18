@@ -582,10 +582,7 @@ describe('Users (e2e)', () => {
       ).expect(200);
       await http()
         .get('/auth/me')
-        .set(
-          'Authorization',
-          `Bearer ${(refreshed.body as { accessToken: string }).accessToken}`,
-        )
+        .set('Cookie', `access_token=${cookieValue(refreshed, 'access_token')}`)
         .expect(200);
     });
 

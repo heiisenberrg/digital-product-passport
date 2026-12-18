@@ -142,6 +142,21 @@ describe('DashboardView', () => {
     expect(screen.getByText('13 dic 2026, 10:39')).toBeInTheDocument();
   });
 
+  it('asks the audit log for changes only: sign-ins stay out of Recent activity', async () => {
+    show('en');
+
+    expect(
+      await screen.findByText(
+        sentence('Elena Rossi published Arctic Trail Shell Jacket · version 1'),
+      ),
+    ).toBeInTheDocument();
+    const log = vi
+      .mocked(fetch)
+      .mock.calls.map(([request]) => new URL((request as Request).url))
+      .find((url) => url.pathname === '/api/audit-logs');
+    expect(log?.searchParams.get('changesOnly')).toBe('true');
+  });
+
   it('stays as it was in English', async () => {
     show('en');
 

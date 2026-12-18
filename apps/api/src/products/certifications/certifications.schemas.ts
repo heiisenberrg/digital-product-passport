@@ -7,7 +7,7 @@ export const CERTIFICATION_LIMITS = {
 } as const;
 
 export const EXPIRY_BEFORE_ISSUE =
-  'The expiry date must be after the issue date.';
+  'The expiry date must be on or after the issue date.';
 
 function requiredText(missing: string, max: number) {
   return z
@@ -39,7 +39,7 @@ const expiryDate = z.preprocess(
 
 /**
  * The text fields sent with the PDF (multipart, so all strings). That the
- * expiry comes after the issue date is checked by the service, against the
+ * expiry is on or after the issue date is checked by the service, against the
  * saved dates when an edit sends only one of them.
  */
 export const createCertificationFieldsSchema = z.object({
@@ -109,7 +109,7 @@ const FIELD_DOCS = {
   expiryDate: {
     type: 'string',
     description:
-      'YYYY-MM-DD, after the issue date (422 otherwise). Blank or left out: it doesn’t expire.',
+      'YYYY-MM-DD, on or after the issue date (422 otherwise). Blank or left out: it doesn’t expire.',
     example: '2027-06-09',
   },
 };
@@ -140,7 +140,7 @@ export const UPDATE_CERTIFICATION_BODY_DOC = {
     expiryDate: {
       ...FIELD_DOCS.expiryDate,
       description:
-        'YYYY-MM-DD, after the issue date (422 otherwise). Blank: it doesn’t expire. Left out: unchanged.',
+        'YYYY-MM-DD, on or after the issue date (422 otherwise). Blank: it doesn’t expire. Left out: unchanged.',
     },
   },
 };

@@ -114,12 +114,12 @@ async function store(
 }
 
 /**
- * The demo, for an organization that hasn't published yet: the sample
- * products get placeholder pictures, certificates and documents, eight are
- * published (the jacket three times) on dates in the past, and their
- * passports get about 600 scans over the last 14 days. Pictures,
- * certificates and documents go only to a product that has none of that kind.
- * Once anything has been published, the demo leaves the organization alone.
+ * The demo, run by seedSamples for an organization that has published nothing
+ * and has only the sample products: they get placeholder pictures,
+ * certificates and documents, eight are published (the jacket three times) on
+ * dates in the past, and their passports get about 600 scans over the last
+ * 14 days. Pictures, certificates and documents go only to a product that has
+ * none of that kind.
  */
 export async function seedDemo(
   prisma: PrismaClient,
@@ -133,12 +133,6 @@ export async function seedDemo(
 ): Promise<void> {
   const { organizationId, adminId, uploadsDir } = options;
   const now = options.now ?? new Date();
-
-  const published = await prisma.passport.count({ where: { organizationId } });
-  if (published > 0) {
-    console.log('demo: kept, the organization has published already');
-    return;
-  }
 
   const organization = await prisma.organization.findUniqueOrThrow({
     where: { id: organizationId },

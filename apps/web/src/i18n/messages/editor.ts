@@ -300,7 +300,7 @@ export const en = {
     enterAuthority: 'Enter the issuing authority.',
     enterIssueDate: 'Enter the issue date.',
     choosePdf: 'Choose the certificate PDF.',
-    expiryBeforeIssue: 'The expiry date must be after the issue date.',
+    expiryBeforeIssue: 'The expiry date must be on or after the issue date.',
   },
 };
 
@@ -583,6 +583,6 @@ export const it: typeof en = {
     enterIssueDate: 'Inserisci la data di rilascio.',
     choosePdf: 'Scegli il PDF del certificato.',
     expiryBeforeIssue:
-      'La data di scadenza deve essere successiva alla data di rilascio.',
+      'La data di scadenza non può essere precedente alla data di rilascio.',
   },
 };

@@ -1,6 +1,7 @@
-import { Controller, Get, Param, Req, Res } from '@nestjs/common';
+import { Controller, Get, Param, Req, Res, UseGuards } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
 import { serveFile, StorageDisk } from '@nestjs/storage';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -10,6 +11,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { PublicThrottlerGuard } from '../common/http/public-throttler.guard.js';
 import { ApiErrorResponses } from '../common/openapi/api-error-responses.decorator.js';
 import {
   type PublicPassport,
@@ -21,9 +23,24 @@ import { PublicPassportsService } from './public-passports.service.js';
 const publicId = z.uuid('Not a passport id.');
 const fileId = z.uuid('Not a file id.');
 
+/**
+ * Requests a minute per client address, each route counted on its own
+ * (PublicThrottlerGuard). Generous, so no visitor meets them: a page view
+ * asks for the passport once (its metadata and body share the answer), its
+ * PDF or a change of language once more. A full passport shows up to 14
+ * files (cover, 12 gallery images, logo), each kept by the browser for 5
+ * minutes. 300 and 1,200 are 5 and 20 a second: about 85 full passports
+ * opened fresh every minute from one address, which end-to-end tests and
+ * browser checks stay well under, while a script copying every passport is
+ * slowed down.
+ */
+const PAGES_A_MINUTE = 300;
+const FILES_A_MINUTE = 1200;
+
 /** What a passport's link and QR code open: no sign-in. */
 @ApiTags('Public passports')
 @Public()
+@UseGuards(PublicThrottlerGuard)
 @Controller('passport/:publicId')
 export class PublicPassportsController {
   constructor(
@@ -39,7 +56,8 @@ export class PublicPassportsController {
       '`passport.verification.verified` is false if the stored version no ' +
       'longer hashes to the value saved when it was published. ' +
       'The `X-Cache` header says whether the cache answered (`hit`) or the ' +
-      'database (`miss`).',
+      'database (`miss`). ' +
+      `${PAGES_A_MINUTE} requests a minute per client address.`,
   })
   @ApiOkResponse({
     standardSchema: publicPassportSchema,
@@ -51,13 +69,14 @@ export class PublicPassportsController {
       },
     },
   })
-  @ApiErrorResponses(400, 404)
+  @ApiErrorResponses(400, 404, 429)
   @ApiResponse({
     status: 410,
     description:
       'Withdrawn (the product was deleted). `passport` says who withdrew it and when.',
     standardSchema: withdrawnPassportErrorSchema,
   })
+  @Throttle({ public: { limit: PAGES_A_MINUTE } })
   async view(
     @Param('publicId', { schema: publicId }) id: string,
     @Res({ passthrough: true }) res: Response,
@@ -73,14 +92,16 @@ export class PublicPassportsController {
     description:
       'Only files the live version shows: its images, certificates, ' +
       'documents and the organization’s logo. A withdrawn passport keeps ' +
-      'only the logo.',
+      'only the logo. ' +
+      `${FILES_A_MINUTE} requests a minute per client address, across files.`,
   })
   @ApiProduces('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
   @ApiOkResponse({
     description: 'The file’s bytes.',
     schema: { type: 'string', format: 'binary' },
   })
-  @ApiErrorResponses(400, 404, 410)
+  @ApiErrorResponses(400, 404, 410, 429)
+  @Throttle({ public: { limit: FILES_A_MINUTE } })
   async file(
     @Param('publicId', { schema: publicId }) id: string,
     @Param('fileId', { schema: fileId }) file: string,

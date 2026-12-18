@@ -2,13 +2,15 @@
 
 A platform where a company records its products (materials, sustainability figures,
 certifications, documents, pictures) and publishes a **digital product passport** for
-each one: a public page behind a QR code, with a frozen, verifiable version of the
-data. Every QR scan and page view is recorded and shown in the back office's analytics.
+each one: a public page behind a QR code, with a frozen version of the data and its
+content hash. Every QR scan and page view is recorded and shown in the back office's
+analytics.
 
 - **Back office** (sign-in): dashboard, products and their 7-tab editor, passports, analytics,
   users, categories, organization, settings.
 - **Public passport** (no sign-in): `/passport/{uuid}`, responsive, with PDF downloads and
-  a "Verified" badge.
+  a "Verified" badge: the published data still matches its hash, an integrity check rather
+  than proof against someone with database access.
 - **API**: NestJS, the brief's exact paths (`POST /auth/login`, `GET /products`, …), documented
   with Swagger.
 
@@ -49,15 +51,17 @@ seed, then exits), then `api`, then `web`. Each waits for the previous one to be
 countries, 8 categories, the two people above, 12 products with materials and
 sustainability figures, 8 of them published (the jacket three times, so it is at version
 3), placeholder pictures and PDFs, and about 600 scans over the last 14 days. It is safe to
-run again: it never duplicates or overwrites, and it adds the demo only to an organization
-that hasn't published anything yet.
+run again: it never duplicates or overwrites, and it adds the sample products and the demo
+only to an organization that has published nothing and has no products of its own (deleted
+ones count). A first start cut off midway is finished by the next.
 
 **Stop:** `Ctrl+C`, or `docker compose down`. **Start over with an empty database:**
 `docker compose down -v` (removes the database and uploaded files), then `up` again.
 
 > The values in `.env.example` are for your own machine only. They are published in this
 > repository: replace every password and `JWT_SECRET` before running the app anywhere else.
-> The API refuses to start with the example `JWT_SECRET` when `APP_ORIGIN` is https.
+> When `APP_ORIGIN` is https, the API refuses to start with the example `JWT_SECRET`, or
+> with `PUBLIC_BASE_URL` unset or at localhost (QR codes would point there).
 
 ### Try it
 
@@ -260,7 +264,7 @@ docker-compose.yml      the full stack, or only the database
 - [x] Documents: user manual, warranty, technical datasheet
 - [x] Images: cover and gallery
 - [x] Publish: a UUID, a QR code and the public URL `/passport/{uuid}`; re-publishing adds a
-  version under the same UUID and QR code
+  version under the same UUID and QR code, when something on the passport changed
 - [x] Public page: header (logo, picture, name, SKU, serial, Verified badge), information,
   materials, certifications and documents with downloads, sustainability cards, passport
   information (ID, dates, version, status, verification)
@@ -296,11 +300,12 @@ docker-compose.yml      the full stack, or only the database
   section with a word-level diff of the description. Products with saved changes say
   "Published · changes pending" in the list and the editor, and the list counts them
 - [x] Audit logs: every change in the back office (products and each of their sections,
-  publishing, users, passwords, categories, the organization) is recorded with who, when, the
-  fields before and after, the request id and the IP address, in the same transaction as the
-  change. Administrators read it under Organization › Audit log, filtered by person, kind of
-  change and days; the dashboard shows the latest five; each product's editor shows its
-  audit trail and its whole History. Entries can't be changed or deleted, even in SQL
+  publishing, users, passwords, categories, the organization), and every sign-in, is recorded
+  with who, when, the fields before and after, the request id and the IP address, in the same
+  transaction as the change. Administrators read it under Organization › Audit log, filtered by
+  person, kind of change and days; the dashboard shows the latest five changes; each
+  product's editor shows its audit trail and its whole History. Entries can't be changed or
+  deleted, even in SQL
 - [x] Redis caching: the dashboard (30 s), analytics (10 s) and public passports (an hour)
   are kept in Redis, and any change in the back office makes the organization's cached pages
   stale at once, on every API instance. The sign-in and tracking limits are counted in Redis

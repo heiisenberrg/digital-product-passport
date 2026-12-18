@@ -1,7 +1,7 @@
 # Architecture
 
-Digital Product Passport (DPP): a company records its products and publishes a public,
-verifiable passport for each one behind a QR code; every scan is counted. This document
+Digital Product Passport (DPP): a company records its products and publishes a public
+passport for each one behind a QR code; every scan is counted. This document
 covers the system, the main decisions, the database, security, scaling and what comes next.
 How to run it: [README](../README.md).
 
@@ -62,7 +62,7 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | Decision | Why | Trade-off |
 |---|---|---|
 | **Modular monolith**, not microservices | One team, one database, transactions across products and passports | Modules keep their boundaries by discipline |
-| **Frozen snapshot per version** (`passport_versions.snapshot` jsonb + content hash) | A published passport must not change when the draft is edited; the hash makes the "Verified" badge checkable | Data is copied per version (a few KB) |
+| **Frozen snapshot per version** (`passport_versions.snapshot` jsonb + content hash) | A published passport must not change when the draft is edited. "Verified" means two checks passed: the snapshot, hashed again when the page is built, still equals the hash saved with it, and a document or picture is served only while its file's recorded SHA-256 equals the one in the snapshot | Data is copied per version (a few KB). The hash sits in the same row as the snapshot, so "Verified" catches an accidental or partial change, not a deliberate one by someone who can write to the database: they could change the snapshot and its hash together |
 | **QR code points at a redirect** (`/q/{uuid}`), drawn on request | Scans are counted without JavaScript; the code never changes, even across versions; nothing to store | A scan costs one extra round trip |
 | **JWT access token (15 min) + rotating refresh token (7 days), both httpOnly cookies** | No token in JavaScript (XSS can't steal it); reuse of a rotated refresh token revokes the whole family | Cookies need CSRF protection (below). Tabs share the cookies, so the web app refreshes in one tab at a time (a Web Lock, `dpp-refresh`): a tab that waited tries its request again with the cookies the other tab set, and refreshes only if that still gets a 401. A page left mid-refresh releases the lock before the API has answered, and never gets the answer: the API takes copies of one token in turn and exchanges a token replaced under 30 s ago again while its successor is unused. The turns are per API process: copies reaching two instances at the same moment still end the session |
 | **Every query scoped by the signed-in user's organization** | Company data is isolated by construction; the organization never comes from the request | Shared tables rather than a schema per company |
@@ -71,7 +71,7 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **Swappable edges**: file storage (`@nestjs/storage`, local disk now), `GeoLocator` (local IP2Location LITE snapshot) | Country estimates use the public IPv4 network independently of browser language. The API makes no external lookup. | VPNs and relays can change the estimate. Native IPv6 and unknown addresses have no country. |
 | **Soft delete** (`deleted_at`) for products and categories | A deleted product's passport stays reachable as "withdrawn", with its scan history | Unique rules are partial indexes over live rows |
 | **Withdrawn, with a reason**: a passport is withdrawn because its product was deleted (`PRODUCT_DELETED`) or an administrator unpublished it (`UNPUBLISHED`) | Restoring a product reactivates only what its delete withdrew, so a passport unpublished on purpose stays offline; the back office can say "Product deleted" or "Unpublished" and offer Restore or Open editor | Restoring is refused while a live product has the same SKU and serial number: the partial unique index would be broken |
-| **Changes pending, by content**: a published product whose saved data differs from its live version | Publishing sets the product's `updatedAt` to the version's `publishedAt`, so only products edited since can differ; those few are compared by content (the snapshot without the issuer), so an undone edit or a delete and restore shows nothing pending | Each list page builds the snapshot of the products edited since their last publish; a new logo or brand colour isn't counted as pending, though it reaches each passport at its next publish |
+| **Changes pending, by content**: a published product whose saved data differs from its live version | Publishing sets the product's `updatedAt` to the version's `publishedAt`, so only products edited since can differ; those few are compared by content (the snapshot without the issuer), so an undone edit or a delete and restore shows nothing pending | Each page of the Products list builds the snapshot of every product edited since its last publish, to count them (the deleted list, and a list asking `pendingCount=skip`, check only the products they show); a new logo or brand colour isn't counted as pending, though it reaches each passport at its next publish. The API refuses a publish identical to the live version (409, by its content hash, the issuer included), so a new logo alone still publishes; the Compare page disables Publish when its comparison is empty |
 | **Versions compared in the browser**: the API serves any version as its passport page showed it (`GET /products/{id}/versions/{n}`), and the web app diffs two of them, or one and the preview of the saved changes | The API stays two plain reads of frozen snapshots; the wording of a change ("Elastane added · 2%", a word-level diff of the description) is presentation, tested as a pure function | Another client would have to diff for itself; a compare endpoint can be added if one needs it |
 | **Search in Postgres**: a generated, weighted `tsvector` (name, SKU and serial number above the description) with a GIN index, plus `pg_trgm` for parts of words and codes | No search service to run or keep in sync: "jackets" finds "Jacket" (English stemming), "fjell" finds "Fjellvind" (prefix), "JKT-20" finds a SKU (trigram `ILIKE`). Exact matches rank first, then those that start with the search, then the rest by text rank | No typo tolerance or synonyms; a dedicated engine (OpenSearch, Meilisearch) is the step up if the catalogue outgrows it |
 | **A list's search, filters, order and page live in the URL** (`?q=&status=&page=&rows=`) | A search can be shared, bookmarked and come back to with Back; typing replaces the history entry instead of adding one per word | Those pages read the request, so they render behind a Suspense boundary. The Users list keeps only its search there: it isn't paged, as an organization has tens of people and the page needs them all for its summary and the last-administrator rule |
@@ -83,12 +83,12 @@ per browser session), so every visit is counted once, as `QR` or `DIRECT`.
 | **Redis is optional and fails fast**: without `REDIS_URL` nothing is cached; while Redis is down, a call skips it when the client knows it is offline and otherwise gives up after 300 ms, and the page comes from the database | The cache can make the app faster but never take it down; `/health` reports the cache yet answers 503 only for the database | While Redis is down, every request reads the database and each API instance counts its own rate limits |
 | **Rate limits counted in Redis** (a `@nestjs/throttler` storage: one Lua script, a fixed window with blocking) | API instances share one count, so 5 sign-in attempts a minute means 5, not 5 per instance; the script makes the count and the block one atomic step | When Redis fails, each instance counts in memory until it is back |
 | **`@nestjs/cache-manager` with Keyv's Redis store**, one node-redis client shared with the throttler, no in-memory layer in front | The first-party package; a memory layer would keep entries another instance has already made stale | `@nestjs/resilience` isn't used: command timeouts and the offline check already fail fast, and a breaker would add little in front of one client |
-| **A cached passport keeps its "Verified" result** | The hash is checked when the entry is built, not on every view | A snapshot altered in SQL still shows as verified for up to an hour, or until the organization's next change. On a passport's first read its organization is known only after the database read, so the revision is read after it: a change committed in that instant can stay unseen for up to an hour |
+| **A cached passport keeps its "Verified" result** | The hash is checked when the entry is built, not on every view | A snapshot altered in SQL still shows as verified for up to an hour, or until the organization's next change. A passport's first read comes before its organization is known, so it is kept under a revision that matches none: the second view reads the revision, then the database. One more database read per passport each time its entry expires |
 | **Uploads sent with `XMLHttpRequest`, behind the same openapi-fetch client** | `fetch` can't report upload progress; the XHR transport stands in as the client's `fetch` for one call, so the typed request, the session refresh on a 401 and the error shape stay as they are. The refresh is one shared single-flight call, since a refresh token works once | Two transports to keep in step; an answer's body is read whole, fine for the small JSON the upload endpoints send |
 | **react-dropzone for the drop zones, dnd-kit for the gallery order** | Both are headless, so zones and cards keep the design's MUI look; dnd-kit sorts with the keyboard and announces each step in our own words. Dropzone's click and key handling is off: a real button opens the file picker | Two small libraries; `@dnd-kit/react`, the next major, is skipped while it is before 1.0 |
 | **One upload at a time, each one cancellable** | Progress is easy to follow, the API checks the gallery limit (12) at each file, and a cancelled file never half-lands: Cancel stops the upload while the file is still being sent, so the request is aborted and nothing is saved. Once the whole file is sent, the API saves it: the area says "Saving…" and Cancel is gone | Several images take a little longer than in parallel |
 | **Files checked in the browser with the API's rules, and again by the API** | A wrong type or a file too large is refused at once, before a byte is sent; the API still sniffs each file's bytes, so a renamed file is refused all the same, in the same words | The limits live in two places (`apps/web/src/lib/files/file-rules.ts` and the API's `files/uploads.ts`) |
-| **A request the client abandoned is logged, not answered** | A cancelled upload makes the stream fail; the error filter sees the closed socket and writes one info line instead of an error with a stack | An error that happens after the client left is logged as info too |
+| **A request the client abandoned is logged, not answered** | A cancelled upload makes the stream fail; the error filter sees the closed socket and the abort's own error (multer's `Request aborted` or `Request closed`, or `ECONNRESET`) and writes one info line instead of an error with a stack. Any other error after the client left, such as a database fault, is still logged as an error | An abort that fails some other way (a new multer message) is logged as an error: noisy, never hidden |
 | **The PDF is drawn by the web app, from the public passport** | A Next route handler (`/passport/{id}/pdf`) renders the public passport with `@react-pdf/renderer`, so the PDF can't show anything the page doesn't. It is made from the live version each time it's asked for (`no-store`), so it always matches the link | About half a second of the web server's CPU per PDF, on a public route |
 | **The public QR code also comes as a PNG** | react-pdf can't embed an SVG file; `GET /passport/{id}/qr?format=png` gives a 1024 px PNG from the same generator, so the PDF's code is the page's code | One more format on a public endpoint |
 | **sharp converts the cover and the logo** | react-pdf reads only JPEG and PNG, and covers may be WebP. The cover becomes a JPEG of at most 1200 px, on white and turned upright; the logo a PNG of at most 600 × 160 that keeps its transparency. A PDF stays around 80 KB | A native dependency; Next already ships the same version |
@@ -197,9 +197,12 @@ erDiagram
   | Public passport, QR redirect, view beacon, health | ✓ | ✓ | ✓ |
 
 - **Public limits:** per client address, QR scans and the view beacon share 60 a minute, so
-  no one inflates a passport's views, and a passport's QR code, drawn on request, allows 120.
-  The web server's own requests for a PDF pass the visitor's address on, so they count
-  against that visitor, not against everyone.
+  no one inflates a passport's views (past it a scan still opens the passport, unrecorded, and
+  the beacon answers 429); a passport's QR code, drawn on request, allows 120; the
+  passport itself 300 and its files 1,200 (a full passport shows 14), far above what a
+  visitor or the end-to-end tests ask for. The web server's own requests for a passport page
+  or its PDF pass the visitor's address on, so they count against that visitor, not against
+  everyone.
 - **CSRF:** writes are refused when the browser reports another site (`Sec-Fetch-Site`,
   `Origin`); the web app's origin is trusted explicitly. Cookies are `SameSite=Lax`, and
   `Secure` when the app is served over https.
@@ -239,7 +242,7 @@ erDiagram
   points to). Emails are unique across organizations, because sign-in is by email alone, so
   an administrator adding a user can learn that an address has an account elsewhere. Sign-in
   returns the access token in its body as well as the cookie, for API clients (Swagger,
-  `curl`).
+  `curl`); a refresh doesn't, so a script on the page can't get one without the password.
 - **Containers** run as a non-root user; the database and API ports bind to 127.0.0.1.
 
 ## 5. Scalability considerations
@@ -273,3 +276,5 @@ erDiagram
 - A storage quota per organization, and removal of uploaded files nothing points to any more.
 - A script policy (CSP with nonces) on the web app's pages, and a per-visitor limit on PDFs at
   the reverse proxy.
+- Each version's hash signed with a key the database never holds, so "Verified" also holds
+  against someone who can write to the database.

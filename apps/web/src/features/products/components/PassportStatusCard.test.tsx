@@ -22,6 +22,7 @@ const PRODUCT: Product = {
     version: 3,
     firstPublishedAt: '2026-12-09T12:00:00.000Z',
     publishedAt: '2026-12-13T08:46:00.000Z',
+    withdrawnAt: null,
   },
   views: 1234,
   changesPending: false,
@@ -79,6 +80,30 @@ describe('PassportStatusCard', () => {
         'Una nuova pubblicazione riattiva il passaporto come v4.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('says when a withdrawn passport was unpublished, in English and Italian', () => {
+    const product: Product = {
+      ...PRODUCT,
+      status: 'DRAFT',
+      passport: {
+        ...PRODUCT.passport!,
+        status: 'WITHDRAWN',
+        withdrawnAt: '2026-12-12T09:58:00.000Z',
+      },
+    };
+    const { unmount } = renderWithProviders(
+      <PassportStatusCard product={product} />,
+    );
+    expect(screen.getByText('Unpublished')).toBeInTheDocument();
+    expect(screen.getByText('12 Dec 2026')).toBeInTheDocument();
+    unmount();
+
+    renderWithProviders(<PassportStatusCard product={product} />, {
+      locale: 'it',
+    });
+    expect(screen.getByText('Ritiro')).toBeInTheDocument();
+    expect(screen.getByText('12 dic 2026')).toBeInTheDocument();
   });
 
   it('keeps the English wording and formats', () => {

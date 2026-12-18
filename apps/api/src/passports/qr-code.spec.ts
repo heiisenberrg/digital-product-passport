@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import { describe, expect, it } from 'vitest';
 import { renderQr, scanUrl } from './qr-code.js';
 
@@ -35,6 +36,17 @@ describe('renderQr', () => {
     expect(Buffer.isBuffer(body)).toBe(true);
     expect((body as Buffer).subarray(1, 4).toString()).toBe('PNG');
     expect(pngWidth(body as Buffer)).toBe(1024);
+  });
+
+  it('corrects errors at level Q (about 25%), so a scuffed label still scans', async () => {
+    const svg = String((await renderQr(URL, 'svg', 0)).body);
+    const modules = Number(/viewBox="0 0 (\d+) \d+"/.exec(svg)?.[1]);
+    const sizeAt = (errorCorrectionLevel: 'M' | 'Q') =>
+      QRCode.create(URL, { errorCorrectionLevel }).modules.size;
+
+    // A higher level needs a bigger code for the same address: 41 modules, not 33.
+    expect(sizeAt('Q')).not.toBe(sizeAt('M'));
+    expect(modules).toBe(sizeAt('Q'));
   });
 
   it('leaves a wider quiet zone for print', async () => {

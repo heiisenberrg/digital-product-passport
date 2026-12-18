@@ -39,9 +39,9 @@ export class AuditLogsController {
   @ApiOperation({
     summary: 'Read the audit log',
     description:
-      'Administrators only. Every change made in the back office, newest ' +
-      'first: who, when, what, the fields it changed, the request id and the ' +
-      'address it came from. Days are the organization’s.',
+      'Administrators only. Every change made in the back office, and every ' +
+      'sign-in, newest first: who, when, what, the fields it changed, the ' +
+      'request id and the address it came from. Days are the organization’s.',
   })
   @ApiQueryParams(auditLogQuerySchema)
   @ApiOkResponse({ standardSchema: auditLogSchema })

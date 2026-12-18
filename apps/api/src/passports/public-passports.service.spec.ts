@@ -51,17 +51,35 @@ const ROW = {
   },
 };
 
+/** The same passport published again, under a new name. */
+const REPUBLISHED = {
+  ...ROW,
+  currentVersion: {
+    ...ROW.currentVersion,
+    version: 2,
+    snapshot: {
+      ...ROW.currentVersion.snapshot,
+      product: {
+        ...ROW.currentVersion.snapshot.product,
+        name: 'Trail Jacket 2',
+      },
+    },
+  },
+};
+
 describe('PublicPassportsService', () => {
   const findUnique = vi.fn();
-  // A cache that keeps what it is given, under a revision that doesn't change.
+  // A cache that keeps what it is given, under the organization's revision:
+  // a change in the organization is a new revision.
   const values = new Map<string, unknown>();
+  let revision = 'rev-1';
   const cache = {
     get: (key: string) => Promise.resolve(values.get(key)),
     set: (key: string, value: unknown) => {
       values.set(key, structuredClone(value));
       return Promise.resolve(true);
     },
-    revision: () => Promise.resolve('rev-1'),
+    revision: () => Promise.resolve(revision),
   } as unknown as CacheService;
   const config = {
     get: () => 'http://localhost:3000',
@@ -73,17 +91,37 @@ describe('PublicPassportsService', () => {
 
   beforeEach(() => {
     values.clear();
+    revision = 'rev-1';
     findUnique.mockReset();
     findUnique.mockResolvedValue(ROW);
   });
 
   it('says whether the passport came from the cache', async () => {
     const first = await service.view(PUBLIC_ID);
+    // Its organization known, the second view reads the revision first.
     const second = await service.view(PUBLIC_ID);
+    const third = await service.view(PUBLIC_ID);
 
     expect(first.cache).toBe('miss');
-    expect(second.cache).toBe('hit');
-    expect(second.passport).toEqual(first.passport);
-    expect(findUnique).toHaveBeenCalledTimes(1);
+    expect(second.cache).toBe('miss');
+    expect(third.cache).toBe('hit');
+    expect(third.passport).toEqual(first.passport);
+    expect(findUnique).toHaveBeenCalledTimes(2);
+  });
+
+  it('never keeps a first read under a revision that came after it', async () => {
+    // The passport is published again just after the first view reads it.
+    findUnique.mockImplementationOnce(() => {
+      revision = 'rev-2';
+      return Promise.resolve(ROW);
+    });
+    findUnique.mockResolvedValue(REPUBLISHED);
+
+    const first = await service.view(PUBLIC_ID);
+    const second = await service.view(PUBLIC_ID);
+
+    expect(first.passport.product.name).toBe('Trail Jacket');
+    expect(second.cache).toBe('miss');
+    expect(second.passport.product.name).toBe('Trail Jacket 2');
   });
 });

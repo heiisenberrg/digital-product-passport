@@ -5,10 +5,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { COUNTRIES } from './data/countries.js';
 import { DEFAULT_CATEGORIES, ORGANIZATION } from './data/organization.js';
-import { SEED_COMPOSITIONS, SEED_PRODUCTS } from './data/products.js';
 import { SEED_USERS } from './data/users.js';
 import { recordSeededHistory } from './demo/history.js';
-import { seedDemo } from './demo/seed-demo.js';
+import { seedSamples } from './demo/seed-samples.js';
 import { validateSeedEnv } from './seed-env.js';
 
 /**
@@ -21,12 +20,13 @@ import { validateSeedEnv } from './seed-env.js';
  *   an admin archived is not brought back;
  * - each seeded person is created once, with the password from SEED_*_PASSWORD. After
  *   that their account is left alone, so a password changed in the app is kept;
- * - sample products (drafts, created by the seeded admin) go only to an organization
- *   that hasn't published yet, each one unless a product with its SKU and serial number
- *   was ever there, so a product someone deleted is not brought back;
- * - sample materials and sustainability figures go to a sample product that has none;
- * - the demo (demo/seed-demo.ts) goes to an organization that hasn't published yet:
- *   pictures, certificates and documents, eight published passports and their scans.
+ * - sample products (drafts, created by the seeded admin) with their materials and
+ *   sustainability figures, then the demo (demo/seed-demo.ts: pictures, certificates and
+ *   documents, eight published passports and their scans), go only to an organization
+ *   that has published nothing and whose products, deleted ones included, are all
+ *   samples (demo/seed-samples.ts). One with a product of its own is left alone. Each
+ *   step adds only what isn't there, so a first run cut off after the samples is
+ *   finished by the next, and a sample someone deleted is not brought back.
  */
 async function main(): Promise<void> {
   const env = validateSeedEnv(process.env);
@@ -99,94 +99,7 @@ async function main(): Promise<void> {
       where: { email: adminEmail },
       select: { id: true },
     });
-    const published = await prisma.passport.count({
-      where: { organizationId: organization.id },
-    });
-    if (published === 0) {
-      // Deleted products count too: one someone deleted stays deleted.
-      const existing = await prisma.product.findMany({
-        where: { organizationId: organization.id },
-        select: { sku: true, serialNumber: true },
-      });
-      const taken = new Set(
-        existing.map((product) => `${product.sku}/${product.serialNumber}`),
-      );
-      const categories = await prisma.category.findMany({
-        where: { organizationId: organization.id, deletedAt: null },
-        select: { id: true, name: true },
-      });
-      const categoryId = new Map(categories.map((c) => [c.name, c.id]));
-      const { count } = await prisma.product.createMany({
-        data: SEED_PRODUCTS.flatMap(
-          ({ category, productionDate, ...product }) => {
-            const inCategory = categoryId.get(category);
-            if (
-              !inCategory ||
-              taken.has(`${product.sku}/${product.serialNumber}`)
-            ) {
-              return [];
-            }
-            return [
-              {
-                ...product,
-                organizationId: organization.id,
-                categoryId: inCategory,
-                productionDate: productionDate
-                  ? new Date(`${productionDate}T00:00:00.000Z`)
-                  : null,
-                createdById: admin.id,
-                updatedById: admin.id,
-              },
-            ];
-          },
-        ),
-      });
-      console.log(
-        `products: created ${count}, kept the existing ${existing.length}`,
-      );
-    } else {
-      console.log('products: kept, the organization has published already');
-    }
-
-    // Per sample product, and only where nothing has been entered yet: an
-    // older database gets the figures, and someone's edits are never overwritten.
-    for (const composition of SEED_COMPOSITIONS) {
-      const product = await prisma.product.findFirst({
-        where: {
-          organizationId: organization.id,
-          sku: composition.sku,
-          serialNumber: composition.serialNumber,
-          deletedAt: null,
-        },
-        select: {
-          id: true,
-          name: true,
-          sustainability: { select: { productId: true } },
-          _count: { select: { materials: true } },
-        },
-      });
-      if (!product) continue;
-      if (product._count.materials === 0) {
-        await prisma.material.createMany({
-          data: composition.materials.map((material, sortOrder) => ({
-            ...material,
-            productId: product.id,
-            sortOrder,
-          })),
-        });
-        console.log(
-          `materials: created ${composition.materials.length} for ${product.name}`,
-        );
-      }
-      if (!product.sustainability) {
-        await prisma.productSustainability.create({
-          data: { productId: product.id, ...composition.sustainability },
-        });
-        console.log(`sustainability: created for ${product.name}`);
-      }
-    }
-
-    await seedDemo(prisma, {
+    await seedSamples(prisma, {
       organizationId: organization.id,
       adminId: admin.id,
       uploadsDir: resolve(env.UPLOADS_DIR),

@@ -21,6 +21,7 @@ const LIST: PassportList = {
       version: 3,
       firstPublishedAt: '2026-10-02T12:00:00.000Z',
       publishedAt: '2026-12-13T12:00:00.000Z',
+      withdrawnAt: null,
       withdrawal: null,
       product: {
         id: 'p1',
@@ -37,6 +38,7 @@ const LIST: PassportList = {
       version: 1,
       firstPublishedAt: '2026-09-01T12:00:00.000Z',
       publishedAt: '2026-09-01T12:00:00.000Z',
+      withdrawnAt: '2026-12-12T12:00:00.000Z',
       withdrawal: { reason: 'PRODUCT_DELETED', at: '2026-12-12T12:00:00.000Z' },
       product: {
         id: 'p2',

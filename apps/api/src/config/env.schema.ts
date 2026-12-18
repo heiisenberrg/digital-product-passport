@@ -3,6 +3,9 @@ import { z } from 'zod';
 /** How the example secrets in the .env.example files begin. */
 export const EXAMPLE_SECRET_PREFIX = 'local-only';
 
+/** Hostnames that lead back to the machine they are opened on (URL keeps IPv6 in brackets). */
+const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '[::1]'];
+
 /**
  * Every environment variable the API reads, checked once at startup.
  * If a value is missing or malformed, the app refuses to boot and says exactly what is wrong,
@@ -81,6 +84,25 @@ export const envSchema = z
       path: ['JWT_SECRET'],
       message:
         'is the published example value; set your own (openssl rand -base64 32) before serving over https',
+    },
+  )
+  /**
+   * PUBLIC_BASE_URL falls back to localhost, which suits a laptop. A site served over
+   * https is a real deployment, and QR codes printed with localhost in them lead nowhere.
+   * This runs even when PUBLIC_BASE_URL itself failed; a value that isn't a URL is left
+   * to that field's own message.
+   */
+  .refine(
+    (env) =>
+      !(
+        env.APP_ORIGIN.startsWith('https:') &&
+        URL.canParse(env.PUBLIC_BASE_URL) &&
+        LOCAL_HOSTNAMES.includes(new URL(env.PUBLIC_BASE_URL).hostname)
+      ),
+    {
+      path: ['PUBLIC_BASE_URL'],
+      message:
+        'is unset or points at localhost; set it to the address of the public passport pages before serving over https (QR codes start with it)',
     },
   );
 

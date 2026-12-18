@@ -69,6 +69,7 @@ export const PASSPORT: PublicPassport = {
     version: 3,
     firstPublishedAt: '2026-10-02T08:00:00.000Z',
     publishedAt: '2026-12-13T08:46:00.000Z',
+    withdrawnAt: null,
     createdOn: '2026-10-02',
     qrCode: '/passport/7c9e6679-7425-40de-944b-e07fc1f90ae7/qr',
     verification: { verified: true, contentHash: 'a'.repeat(64) },

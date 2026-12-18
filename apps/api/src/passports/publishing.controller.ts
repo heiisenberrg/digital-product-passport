@@ -83,10 +83,12 @@ export class PublishingController {
       'Freezes the saved data as the passport’s next version and makes it ' +
       'public. The first publish creates the passport ID, which its link and ' +
       'QR code keep for good. 422 naming each missing field when it isn’t ' +
-      'ready (GET /products/{id}/readiness says the same beforehand).',
+      'ready (GET /products/{id}/readiness says the same beforehand). 409 ' +
+      'when the live version already shows exactly this content, the ' +
+      'organization’s profile included.',
   })
   @ApiOkResponse({ standardSchema: passportBriefSchema })
-  @ApiErrorResponses(400, 401, 404, 422)
+  @ApiErrorResponses(400, 401, 404, 409, 422)
   publish(
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: productId }) id: string,

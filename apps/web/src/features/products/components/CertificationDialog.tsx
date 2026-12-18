@@ -103,7 +103,7 @@ export function CertificationDialog({
   const datesWrong =
     values.issueDate !== '' &&
     values.expiryDate !== '' &&
-    values.expiryDate <= values.issueDate;
+    values.expiryDate < values.issueDate;
   const errors: Errors = {
     name: tried && !values.name.trim() ? words.enterName : serverErrors.name,
     issuingAuthority:

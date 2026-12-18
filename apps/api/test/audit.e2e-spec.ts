@@ -499,6 +499,9 @@ describe('Audit log (e2e)', () => {
         'CATEGORY_RENAMED',
         'USER_UPDATED',
         'USER_CREATED',
+        // team()'s editor and administrator.
+        'SIGNED_IN',
+        'SIGNED_IN',
       ]);
       const [password, organization, archived, renamed, updated, user] =
         log.data;
@@ -539,6 +542,71 @@ describe('Audit log (e2e)', () => {
       expect(password?.ipAddress).toMatch(/^(127\.0\.0\.1|::1)$/);
     });
 
+    it('records each sign-in with who, the request id and the address; not a failed one', async () => {
+      const organization = await createOrganization(prisma);
+      const user = await createUser(prisma, organization.id, {
+        name: 'Elena Rossi',
+      });
+      const address = testClientAddress();
+      const login = (password: string) =>
+        http()
+          .post('/auth/login')
+          .set('X-Request-Id', 'req-sign-in')
+          .set('X-Forwarded-For', address)
+          .send({ email: user.email, password });
+
+      await login('not the password').expect(401);
+      await login(TEST_PASSWORD).expect(200);
+
+      const entries = await prisma.auditLog.findMany({
+        where: { organizationId: organization.id },
+      });
+      expect(entries).toEqual([
+        expect.objectContaining({
+          actorId: user.id,
+          action: 'SIGNED_IN',
+          entityType: 'USER',
+          entityId: user.id,
+          entityName: 'Elena Rossi',
+          requestId: 'req-sign-in',
+          ipAddress: address,
+        }),
+      ]);
+    });
+
+    it('shows sign-ins in the log, and leaves them out of the latest changes', async () => {
+      const { admin, editor, category } = await team();
+      await http()
+        .patch(`/categories/${category.id}`)
+        .set(admin.headers)
+        .send({ name: 'Outerwear' })
+        .expect(200);
+
+      const log = await auditLog(admin.headers);
+      expect(log.data.map((entry) => entry.action)).toEqual([
+        'CATEGORY_RENAMED',
+        'SIGNED_IN',
+        'SIGNED_IN',
+      ]);
+      expect(log.data[1]).toMatchObject({
+        actor: { id: editor.user.id, name: 'Marco Bianchi' },
+        entity: { type: 'user', id: editor.user.id, name: 'Marco Bianchi' },
+        details: {},
+        changes: [],
+      });
+      const signIns = await auditLog(admin.headers, '?type=signIns');
+      expect(signIns.data.map((entry) => entry.action)).toEqual([
+        'SIGNED_IN',
+        'SIGNED_IN',
+      ]);
+      // The dashboard's Recent activity: the latest N are N changes.
+      const changes = await auditLog(admin.headers, '?changesOnly=true');
+      expect(changes.data.map((entry) => entry.action)).toEqual([
+        'CATEGORY_RENAMED',
+      ]);
+      expect(changes.meta.total).toBe(1);
+    });
+
     it('filters by user, kind of change and days in the organization’s time zone', async () => {
       const { organizationId, admin, editor, category } = await team();
       const productId = await createProduct(editor.headers, category.id);
@@ -554,6 +622,7 @@ describe('Audit log (e2e)', () => {
       );
       expect(byEditor.data.map((entry) => entry.action)).toEqual([
         'PRODUCT_CREATED',
+        'SIGNED_IN',
       ]);
       const categories = await auditLog(admin.headers, '?type=categories');
       expect(categories.data.map((entry) => entry.action)).toEqual([
@@ -588,8 +657,8 @@ describe('Audit log (e2e)', () => {
         admin.headers,
         '?from=2026-12-10&pageSize=1',
       );
-      // Today's two, and the one at 00:30 on the 10th.
-      expect(sinceTenth.meta).toMatchObject({ total: 3, totalPages: 3 });
+      // Today's two sign-ins and two changes, and the one at 00:30 on the 10th.
+      expect(sinceTenth.meta).toMatchObject({ total: 5, totalPages: 5 });
     });
 
     it('is for administrators, and checks its filters', async () => {
@@ -621,6 +690,7 @@ describe('Audit log (e2e)', () => {
       const [entry] = await prisma.auditLog.findMany({
         where: { organizationId },
       });
+      const before = await count(organizationId);
 
       await expect(
         prisma.auditLog.update({
@@ -631,7 +701,7 @@ describe('Audit log (e2e)', () => {
       await expect(
         prisma.auditLog.deleteMany({ where: { organizationId } }),
       ).rejects.toThrow(/append-only/);
-      expect(await count(organizationId)).toBe(1);
+      expect(await count(organizationId)).toBe(before);
     });
 
     it('can’t be emptied in one statement either', async () => {

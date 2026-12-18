@@ -34,6 +34,15 @@ export const accessTokenSchema = z
   .meta({ id: 'AccessToken' });
 export type AccessTokenResponse = z.infer<typeof accessTokenSchema>;
 
+/**
+ * A refresh's answer. The new tokens are only in the cookies: a page script can
+ * call refresh too, and must not get a token it can read.
+ */
+export const refreshResponseSchema = accessTokenSchema
+  .pick({ expiresIn: true })
+  .meta({ id: 'RefreshResponse' });
+export type RefreshResponse = z.infer<typeof refreshResponseSchema>;
+
 export const signInResponseSchema = accessTokenSchema
   .extend({ user: currentUserSchema })
   .meta({ id: 'SignInResponse' });

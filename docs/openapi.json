@@ -132,7 +132,7 @@
     },
     "/auth/refresh": {
       "post": {
-        "description": "The refresh token is single use: this replaces both cookies. A token used twice revokes its whole sign-in (someone else holds it), unless it was replaced less than 30 seconds ago and its successor is unused: its answer was lost, and it is exchanged again. On any failure the cookies are cleared.",
+        "description": "The refresh token is single use: this replaces both cookies. The new access token is only in its cookie, which page scripts can't read. A token used twice revokes its whole sign-in (someone else holds it), unless it was replaced less than 30 seconds ago and its successor is unused: its answer was lost, and it is exchanged again. On any failure the cookies are cleared.",
         "operationId": "Auth_refresh",
         "parameters": [],
         "responses": {
@@ -141,7 +141,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccessToken"
+                  "$ref": "#/components/schemas/RefreshResponse"
                 }
               }
             }
@@ -1424,7 +1424,7 @@
     },
     "/products/{id}/publish": {
       "post": {
-        "description": "Freezes the saved data as the passport’s next version and makes it public. The first publish creates the passport ID, which its link and QR code keep for good. 422 naming each missing field when it isn’t ready (GET /products/{id}/readiness says the same beforehand).",
+        "description": "Freezes the saved data as the passport’s next version and makes it public. The first publish creates the passport ID, which its link and QR code keep for good. 422 naming each missing field when it isn’t ready (GET /products/{id}/readiness says the same beforehand). 409 when the live version already shows exactly this content, the organization’s profile included.",
         "operationId": "Publishing_publish",
         "parameters": [
           {
@@ -1471,6 +1471,16 @@
           },
           "404": {
             "description": "Not found (or it belongs to another organization).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already exists, or clashes with its current state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1598,7 +1608,7 @@
     },
     "/passport/{publicId}": {
       "get": {
-        "description": "The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published. The `X-Cache` header says whether the cache answered (`hit`) or the database (`miss`).",
+        "description": "The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published. The `X-Cache` header says whether the cache answered (`hit`) or the database (`miss`). 300 requests a minute per client address.",
         "operationId": "PublicPassports_view",
         "parameters": [
           {
@@ -1664,6 +1674,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests: wait and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "summary": "Get a published passport",
@@ -1674,7 +1694,7 @@
     },
     "/passport/{publicId}/files/{fileId}": {
       "get": {
-        "description": "Only files the live version shows: its images, certificates, documents and the organization’s logo. A withdrawn passport keeps only the logo.",
+        "description": "Only files the live version shows: its images, certificates, documents and the organization’s logo. A withdrawn passport keeps only the logo. 1200 requests a minute per client address, across files.",
         "operationId": "PublicPassports_file",
         "parameters": [
           {
@@ -1780,6 +1800,31 @@
           },
           "410": {
             "description": "Gone: it existed but was withdrawn.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: wait and try again.",
             "content": {
               "image/jpeg": {
                 "schema": {
@@ -2310,7 +2355,7 @@
     },
     "/q/{publicId}": {
       "get": {
-        "description": "What the code encodes. Records the scan (withdrawn passports’ too; an unknown passport records nothing) and forwards to the passport page with ?src=qr, which then doesn’t count the visit again.",
+        "description": "What the code encodes. Records the scan (withdrawn passports’ too; an unknown passport records nothing) and forwards to the passport page with ?src=qr, which then doesn’t count the visit again. Past 60 tracking requests a minute from one address it still forwards, without recording the scan.",
         "operationId": "Tracking_scan",
         "parameters": [
           {
@@ -2330,16 +2375,6 @@
           },
           "400": {
             "description": "Invalid input: `errors` lists each field at fault.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests: wait and try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2640,6 +2675,18 @@
               "type": "string",
               "enum": [
                 "only"
+              ]
+            }
+          },
+          {
+            "name": "pendingCount",
+            "required": false,
+            "in": "query",
+            "description": "skip: leave out counts.changesPending, for a list that doesn’t show it. Counting it reads every edited product of the organization. Each product’s own changesPending is still there.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "skip"
               ]
             }
           },
@@ -3989,7 +4036,7 @@
         ]
       },
       "post": {
-        "description": "multipart/form-data. The certificate must be a PDF (read from its bytes; 415 otherwise) up to 20 MB (413). The expiry date, if any, must be after the issue date (422).",
+        "description": "multipart/form-data. The certificate must be a PDF (read from its bytes; 415 otherwise) up to 20 MB (413). The expiry date, if any, must be on or after the issue date (422).",
         "operationId": "Certifications_add",
         "parameters": [
           {
@@ -4038,7 +4085,7 @@
                   },
                   "expiryDate": {
                     "type": "string",
-                    "description": "YYYY-MM-DD, after the issue date (422 otherwise). Blank or left out: it doesn’t expire.",
+                    "description": "YYYY-MM-DD, on or after the issue date (422 otherwise). Blank or left out: it doesn’t expire.",
                     "example": "2027-06-09"
                   }
                 }
@@ -4187,7 +4234,7 @@
                   },
                   "expiryDate": {
                     "type": "string",
-                    "description": "YYYY-MM-DD, after the issue date (422 otherwise). Blank: it doesn’t expire. Left out: unchanged.",
+                    "description": "YYYY-MM-DD, on or after the issue date (422 otherwise). Blank: it doesn’t expire. Left out: unchanged.",
                     "example": "2027-06-09"
                   }
                 }
@@ -4426,7 +4473,7 @@
         ]
       },
       "post": {
-        "description": "multipart/form-data. A PDF (read from its bytes; 415 otherwise) up to 20 MB (413). A PDF for a slot that has one replaces it and keeps its title; the old PDF stays for any published passport that links to it.",
+        "description": "multipart/form-data. A PDF (read from its bytes; 415 otherwise) up to 20 MB (413). A PDF for a slot that has one replaces it and keeps its title (200, not 201); the old PDF stays for any published passport that links to it.",
         "operationId": "Documents_upload",
         "parameters": [
           {
@@ -4476,8 +4523,18 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "The slot had a document: its PDF was replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDocument"
+                }
+              }
+            }
+          },
           "201": {
-            "description": "",
+            "description": "The slot was empty: a new document.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4717,7 +4774,7 @@
     },
     "/audit-logs": {
       "get": {
-        "description": "Administrators only. Every change made in the back office, newest first: who, when, what, the fields it changed, the request id and the address it came from. Days are the organization’s.",
+        "description": "Administrators only. Every change made in the back office, and every sign-in, newest first: who, when, what, the fields it changed, the request id and the address it came from. Days are the organization’s.",
         "operationId": "AuditLogs_log",
         "parameters": [
           {
@@ -4742,9 +4799,19 @@
                 "products",
                 "passports",
                 "users",
+                "signIns",
                 "categories",
                 "organization"
               ]
+            }
+          },
+          {
+            "name": "changesOnly",
+            "required": false,
+            "in": "query",
+            "description": "True to leave out sign-ins: only changes, as the dashboard’s Recent activity shows them.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -5189,12 +5256,9 @@
           "newPassword"
         ]
       },
-      "AccessToken": {
+      "RefreshResponse": {
         "type": "object",
         "properties": {
-          "accessToken": {
-            "type": "string"
-          },
           "expiresIn": {
             "type": "integer",
             "minimum": 0,
@@ -5203,7 +5267,6 @@
           }
         },
         "required": [
-          "accessToken",
           "expiresIn"
         ],
         "additionalProperties": false
@@ -5226,6 +5289,25 @@
           "currentPassword",
           "newPassword"
         ]
+      },
+      "AccessToken": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "accessToken",
+          "expiresIn"
+        ],
+        "additionalProperties": false
       },
       "CountryList": {
         "type": "object",
@@ -6125,6 +6207,13 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
             "description": "When the latest version was published."
           },
+          "withdrawnAt": {
+            "nullable": true,
+            "description": "When it was withdrawn; null while ACTIVE.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
           "createdOn": {
             "type": "string",
             "format": "date",
@@ -6164,6 +6253,7 @@
           "version",
           "firstPublishedAt",
           "publishedAt",
+          "withdrawnAt",
           "createdOn",
           "qrCode",
           "verification"
@@ -6212,6 +6302,13 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
             "description": "When the latest version was published."
+          },
+          "withdrawnAt": {
+            "nullable": true,
+            "description": "When it was withdrawn; null while ACTIVE.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
         "required": [
@@ -6220,7 +6317,8 @@
           "status",
           "version",
           "firstPublishedAt",
-          "publishedAt"
+          "publishedAt",
+          "withdrawnAt"
         ],
         "additionalProperties": false
       },
@@ -6421,6 +6519,13 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
             "description": "When the latest version was published."
           },
+          "withdrawnAt": {
+            "nullable": true,
+            "description": "When it was withdrawn; null while ACTIVE.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
           "withdrawal": {
             "nullable": true,
             "description": "Why and when it was withdrawn; null while ACTIVE.",
@@ -6489,6 +6594,7 @@
           "version",
           "firstPublishedAt",
           "publishedAt",
+          "withdrawnAt",
           "withdrawal",
           "product",
           "views"
@@ -7413,6 +7519,13 @@
               "only"
             ]
           },
+          "pendingCount": {
+            "description": "skip: leave out counts.changesPending, for a list that doesn’t show it. Counting it reads every edited product of the organization. Each product’s own changesPending is still there.",
+            "type": "string",
+            "enum": [
+              "skip"
+            ]
+          },
           "page": {
             "default": 1,
             "description": "Which page, from 1. A page past the end is empty.",
@@ -7619,11 +7732,11 @@
             "example": 4
           },
           "changesPending": {
+            "description": "Published products with changes pending (changesPending). Left out with deleted=only or pendingCount=skip.",
+            "example": 3,
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Published products with changes pending (changesPending).",
-            "example": 3
+            "maximum": 9007199254740991
           },
           "deleted": {
             "type": "integer",
@@ -7637,7 +7750,6 @@
           "all",
           "published",
           "draft",
-          "changesPending",
           "deleted"
         ],
         "additionalProperties": false
@@ -8288,9 +8400,14 @@
               "products",
               "passports",
               "users",
+              "signIns",
               "categories",
               "organization"
             ]
+          },
+          "changesOnly": {
+            "description": "True to leave out sign-ins: only changes, as the dashboard’s Recent activity shows them.",
+            "type": "string"
           },
           "from": {
             "description": "From the start of this day, in the organization’s time zone.",
@@ -8515,9 +8632,10 @@
           "CATEGORY_ARCHIVED",
           "ORGANIZATION_UPDATED",
           "LOGO_UPDATED",
-          "LOGO_REMOVED"
+          "LOGO_REMOVED",
+          "SIGNED_IN"
         ],
-        "description": "What was done. Products: PRODUCT_*, MATERIALS_UPDATED, SUSTAINABILITY_UPDATED, IMAGE*, CERTIFICATION_*, DOCUMENT_*. Passports: PASSPORT_*. Users: USER_*, PASSWORD_CHANGED. Categories: CATEGORY_*. Organization: ORGANIZATION_UPDATED, LOGO_*.",
+        "description": "What was done. Products: PRODUCT_*, MATERIALS_UPDATED, SUSTAINABILITY_UPDATED, IMAGE*, CERTIFICATION_*, DOCUMENT_*. Passports: PASSPORT_*. Users: USER_*, PASSWORD_CHANGED. Sign-ins: SIGNED_IN. Categories: CATEGORY_*. Organization: ORGANIZATION_UPDATED, LOGO_*.",
         "example": "MATERIALS_UPDATED"
       },
       "AuditChange": {

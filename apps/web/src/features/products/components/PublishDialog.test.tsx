@@ -12,6 +12,7 @@ const PASSPORT: PassportBrief = {
   version: 3,
   firstPublishedAt: '2026-12-09T12:00:00.000Z',
   publishedAt: '2026-12-13T08:46:00.000Z',
+  withdrawnAt: null,
 };
 
 /** Published as version 3, with saved changes waiting. */

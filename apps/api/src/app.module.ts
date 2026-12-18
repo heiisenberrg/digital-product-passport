@@ -51,9 +51,12 @@ import { UsersModule } from './users/users.module.js';
     // instance), in memory otherwise. Only routes with a ThrottlerGuard are
     // limited, each guard by its own throttlers: SignInThrottlerGuard (5 a
     // minute per IP and email, and 20 a minute per IP whatever the email),
-    // TrackingThrottlerGuard (60 a minute per IP), PasswordThrottlerGuard
-    // (5 password changes a minute per signed-in person) and
-    // PublicThrottlerGuard (120 a minute per IP, on the passport's QR code).
+    // TrackingThrottlerGuard and ScanThrottlerGuard (60 a minute per IP, the
+    // view beacon and QR scans together; past it a scan forwards unrecorded),
+    // PasswordThrottlerGuard (5 password changes a minute per signed-in
+    // person) and
+    // PublicThrottlerGuard (per IP, each route on its own: 120 a minute for
+    // the passport's QR code, 300 for the passport, 1,200 for its files).
     ThrottlerModule.forRootAsync({
       imports: [RedisModule],
       inject: [RedisConnection],

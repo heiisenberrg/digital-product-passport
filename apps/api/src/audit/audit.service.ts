@@ -45,7 +45,10 @@ const NEWEST_FIRST = [
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** One page of the log, filtered by who, what kind of change and which days. */
+  /**
+   * One page of the log, filtered by who, what kind of change and which days;
+   * without sign-ins when only changes are wanted.
+   */
   async log(
     organizationId: string,
     query: AuditLogQuery,
@@ -58,6 +61,7 @@ export class AuditService {
       ...(query.type && {
         action: { in: [...AUDIT_ACTION_TYPES[query.type]] },
       }),
+      ...(query.changesOnly && { NOT: { action: 'SIGNED_IN' } }),
       ...(createdAt && { createdAt }),
     };
     const [rows, total] = await this.page(where, query);

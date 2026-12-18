@@ -19,8 +19,8 @@ import { QrCodeDialog, QrCodeImage } from './QrCodeDialog';
  * The rail's "Product passport" card. Before the first publish: a placeholder
  * where the QR code will be, and what publishing will create. After it: the
  * QR code, the version, when it was first published, and the passport ID
- * with its link. Once unpublished: the code greyed, the last version, the
- * passport ID it keeps, and what publishing again does.
+ * with its link. Once unpublished: the code greyed, when it was unpublished,
+ * the last version, the passport ID it keeps, and what publishing again does.
  */
 export function PassportStatusCard({ product }: { product?: Product }) {
   const t = useMessages();
@@ -174,6 +174,7 @@ function Withdrawn({
   passport: PassportBrief;
 }) {
   const t = useMessages();
+  const fmt = useFormats();
   const words = t.publishing.statusCard;
   return (
     <>
@@ -213,6 +214,12 @@ function Withdrawn({
               </StatusPill>
             </dd>
           </div>
+          {passport.withdrawnAt && (
+            <div>
+              <dt>{words.unpublished}</dt>
+              <dd>{fmt.shortDate(new Date(passport.withdrawnAt))}</dd>
+            </div>
+          )}
           <div>
             <dt>{words.lastVersion}</dt>
             <dd>v{passport.version}</dd>

@@ -20,6 +20,7 @@ export const ACTION_TYPES = [
   'products',
   'passports',
   'users',
+  'signIns',
   'categories',
   'organization',
 ] as const;
@@ -28,6 +29,8 @@ export type ActionType = (typeof ACTION_TYPES)[number];
 export interface AuditLogFilters {
   userId?: string;
   type?: ActionType;
+  /** "true": changes only, without sign-ins (the dashboard's Recent activity). */
+  changesOnly?: 'true';
   /** "2026-12-01", a day in the organization's time zone. */
   from?: string;
   to?: string;

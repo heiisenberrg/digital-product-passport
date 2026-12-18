@@ -253,7 +253,7 @@ describe('Tracking (e2e)', () => {
     expect(item.views).toBe(3);
   });
 
-  it('allows 60 tracking requests a minute per address, then answers 429', async () => {
+  it('counts 60 tracking requests a minute per address; past that a scan still forwards, uncounted, and a visit answers 429', async () => {
     const { publicId } = await published();
     const ip = nextIp();
     // Scans and visits share the one limit.
@@ -262,15 +262,20 @@ describe('Tracking (e2e)', () => {
       await view(publicId, ip).expect(204);
     }
 
-    const limited = await scan(publicId, ip).expect(429);
+    // The person scanning still gets the passport.
+    const scanned = await scan(publicId, ip).expect(302);
+    expect(scanned.headers['location']).toBe(
+      `${publicBaseUrl}/passport/${publicId}?src=qr`,
+    );
+    const limited = await view(publicId, ip).expect(429);
     expect(limited.body).toMatchObject({
       status: 429,
       detail: 'Too many requests. Try again in a minute.',
     });
-    await view(publicId, ip).expect(429);
     expect(await eventsOf(publicId)).toHaveLength(60);
 
     // Another visitor is not affected.
     await scan(publicId).expect(302);
+    expect(await eventsOf(publicId)).toHaveLength(61);
   });
 });

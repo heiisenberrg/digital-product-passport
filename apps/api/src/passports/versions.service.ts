@@ -112,6 +112,7 @@ export class VersionsService {
             status: true,
             currentVersionId: true,
             firstPublishedAt: true,
+            withdrawnAt: true,
             versions: {
               where: { version },
               select: { ...VERSION_FIELDS, snapshot: true },
@@ -139,6 +140,7 @@ export class VersionsService {
           version: row.version,
           firstPublishedAt: passport.firstPublishedAt.toISOString(),
           publishedAt: summary.publishedAt,
+          withdrawnAt: passport.withdrawnAt?.toISOString() ?? null,
           createdOn: dayIn(timeZone, passport.firstPublishedAt),
           qrCode: `/products/${productId}/qr`,
           verification: {

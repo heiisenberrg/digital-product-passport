@@ -130,7 +130,7 @@ export function ProductsView() {
                 t.catalogue.list.productCount(counts.all),
                 t.catalogue.list.publishedCount(counts.published),
                 t.catalogue.list.draftCount(counts.draft),
-                ...(counts.changesPending > 0
+                ...(counts.changesPending
                   ? [
                       t.catalogue.list.changesPendingCount(
                         counts.changesPending,

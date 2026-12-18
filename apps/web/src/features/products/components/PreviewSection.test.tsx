@@ -22,6 +22,7 @@ const PRODUCT: Product = {
     version: 1,
     firstPublishedAt: '2026-12-09T12:00:00.000Z',
     publishedAt: '2026-12-09T12:00:00.000Z',
+    withdrawnAt: null,
   },
   views: 0,
   changesPending: true,

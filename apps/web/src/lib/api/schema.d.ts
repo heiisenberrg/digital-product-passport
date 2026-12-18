@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Trade the refresh token cookie for a new token pair
-         * @description The refresh token is single use: this replaces both cookies. A token used twice revokes its whole sign-in (someone else holds it), unless it was replaced less than 30 seconds ago and its successor is unused: its answer was lost, and it is exchanged again. On any failure the cookies are cleared.
+         * @description The refresh token is single use: this replaces both cookies. The new access token is only in its cookie, which page scripts can't read. A token used twice revokes its whole sign-in (someone else holds it), unless it was replaced less than 30 seconds ago and its successor is unused: its answer was lost, and it is exchanged again. On any failure the cookies are cleared.
          */
         post: operations["Auth_refresh"];
         delete?: never;
@@ -352,7 +352,7 @@ export interface paths {
         put?: never;
         /**
          * Publish the product
-         * @description Freezes the saved data as the passport’s next version and makes it public. The first publish creates the passport ID, which its link and QR code keep for good. 422 naming each missing field when it isn’t ready (GET /products/{id}/readiness says the same beforehand).
+         * @description Freezes the saved data as the passport’s next version and makes it public. The first publish creates the passport ID, which its link and QR code keep for good. 422 naming each missing field when it isn’t ready (GET /products/{id}/readiness says the same beforehand). 409 when the live version already shows exactly this content, the organization’s profile included.
          */
         post: operations["Publishing_publish"];
         delete?: never;
@@ -390,7 +390,7 @@ export interface paths {
         };
         /**
          * Get a published passport
-         * @description The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published. The `X-Cache` header says whether the cache answered (`hit`) or the database (`miss`).
+         * @description The live version, exactly as it was published, for the public page. `passport.verification.verified` is false if the stored version no longer hashes to the value saved when it was published. The `X-Cache` header says whether the cache answered (`hit`) or the database (`miss`). 300 requests a minute per client address.
          */
         get: operations["PublicPassports_view"];
         put?: never;
@@ -410,7 +410,7 @@ export interface paths {
         };
         /**
          * Get a file of a published passport
-         * @description Only files the live version shows: its images, certificates, documents and the organization’s logo. A withdrawn passport keeps only the logo.
+         * @description Only files the live version shows: its images, certificates, documents and the organization’s logo. A withdrawn passport keeps only the logo. 1200 requests a minute per client address, across files.
          */
         get: operations["PublicPassports_file"];
         put?: never;
@@ -530,7 +530,7 @@ export interface paths {
         };
         /**
          * Open a scanned QR code
-         * @description What the code encodes. Records the scan (withdrawn passports’ too; an unknown passport records nothing) and forwards to the passport page with ?src=qr, which then doesn’t count the visit again.
+         * @description What the code encodes. Records the scan (withdrawn passports’ too; an unknown passport records nothing) and forwards to the passport page with ?src=qr, which then doesn’t count the visit again. Past 60 tracking requests a minute from one address it still forwards, without recording the scan.
          */
         get: operations["Tracking_scan"];
         put?: never;
@@ -789,7 +789,7 @@ export interface paths {
         put?: never;
         /**
          * Add a certification with its PDF
-         * @description multipart/form-data. The certificate must be a PDF (read from its bytes; 415 otherwise) up to 20 MB (413). The expiry date, if any, must be after the issue date (422).
+         * @description multipart/form-data. The certificate must be a PDF (read from its bytes; 415 otherwise) up to 20 MB (413). The expiry date, if any, must be on or after the issue date (422).
          */
         post: operations["Certifications_add"];
         delete?: never;
@@ -837,7 +837,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a document
-         * @description multipart/form-data. A PDF (read from its bytes; 415 otherwise) up to 20 MB (413). A PDF for a slot that has one replaces it and keeps its title; the old PDF stays for any published passport that links to it.
+         * @description multipart/form-data. A PDF (read from its bytes; 415 otherwise) up to 20 MB (413). A PDF for a slot that has one replaces it and keeps its title (200, not 201); the old PDF stays for any published passport that links to it.
          */
         post: operations["Documents_upload"];
         delete?: never;
@@ -876,7 +876,7 @@ export interface paths {
         };
         /**
          * Read the audit log
-         * @description Administrators only. Every change made in the back office, newest first: who, when, what, the fields it changed, the request id and the address it came from. Days are the organization’s.
+         * @description Administrators only. Every change made in the back office, and every sign-in, newest first: who, when, what, the fields it changed, the request id and the address it came from. Days are the organization’s.
          */
         get: operations["AuditLogs_log"];
         put?: never;
@@ -983,13 +983,16 @@ export interface components {
             password: string;
             newPassword: string;
         };
-        AccessToken: {
-            accessToken: string;
+        RefreshResponse: {
             expiresIn: number;
         };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        AccessToken: {
+            accessToken: string;
+            expiresIn: number;
         };
         CountryList: {
             /** @description Sorted by name. */
@@ -1297,6 +1300,11 @@ export interface components {
              */
             publishedAt: string;
             /**
+             * Format: date-time
+             * @description When it was withdrawn; null while ACTIVE.
+             */
+            withdrawnAt: string | null;
+            /**
              * Format: date
              * @description The day of the first publish where the organization is (its timezone).
              */
@@ -1343,6 +1351,11 @@ export interface components {
              * @description When the latest version was published.
              */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When it was withdrawn; null while ACTIVE.
+             */
+            withdrawnAt: string | null;
         };
         WithdrawnPassportError: {
             /** @example urn:dpp:error:validation-failed */
@@ -1434,6 +1447,11 @@ export interface components {
              * @description When the latest version was published.
              */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When it was withdrawn; null while ACTIVE.
+             */
+            withdrawnAt: string | null;
             /** @description Why and when it was withdrawn; null while ACTIVE. */
             withdrawal: {
                 reason: components["schemas"]["WithdrawalReason"];
@@ -1788,6 +1806,11 @@ export interface components {
              */
             deleted?: "only";
             /**
+             * @description skip: leave out counts.changesPending, for a list that doesn’t show it. Counting it reads every edited product of the organization. Each product’s own changesPending is still there.
+             * @enum {string}
+             */
+            pendingCount?: "skip";
+            /**
              * @description Which page, from 1. A page past the end is empty.
              * @default 1
              */
@@ -1866,10 +1889,10 @@ export interface components {
             /** @example 4 */
             draft: number;
             /**
-             * @description Published products with changes pending (changesPending).
+             * @description Published products with changes pending (changesPending). Left out with deleted=only or pendingCount=skip.
              * @example 3
              */
-            changesPending: number;
+            changesPending?: number;
             /**
              * @description Deleted products, which an administrator can restore.
              * @example 2
@@ -2116,7 +2139,9 @@ export interface components {
              * @description Only this kind of change (see AuditAction).
              * @enum {string}
              */
-            type?: "products" | "passports" | "users" | "categories" | "organization";
+            type?: "products" | "passports" | "users" | "signIns" | "categories" | "organization";
+            /** @description True to leave out sign-ins: only changes, as the dashboard’s Recent activity shows them. */
+            changesOnly?: string;
             /**
              * Format: date
              * @description From the start of this day, in the organization’s time zone.
@@ -2204,11 +2229,11 @@ export interface components {
             ipAddress: string | null;
         };
         /**
-         * @description What was done. Products: PRODUCT_*, MATERIALS_UPDATED, SUSTAINABILITY_UPDATED, IMAGE*, CERTIFICATION_*, DOCUMENT_*. Passports: PASSPORT_*. Users: USER_*, PASSWORD_CHANGED. Categories: CATEGORY_*. Organization: ORGANIZATION_UPDATED, LOGO_*.
+         * @description What was done. Products: PRODUCT_*, MATERIALS_UPDATED, SUSTAINABILITY_UPDATED, IMAGE*, CERTIFICATION_*, DOCUMENT_*. Passports: PASSPORT_*. Users: USER_*, PASSWORD_CHANGED. Sign-ins: SIGNED_IN. Categories: CATEGORY_*. Organization: ORGANIZATION_UPDATED, LOGO_*.
          * @example MATERIALS_UPDATED
          * @enum {string}
          */
-        AuditAction: "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "PRODUCT_DELETED" | "PRODUCT_RESTORED" | "MATERIALS_UPDATED" | "SUSTAINABILITY_UPDATED" | "IMAGE_ADDED" | "IMAGE_REPLACED" | "IMAGE_UPDATED" | "IMAGE_REMOVED" | "IMAGES_REORDERED" | "CERTIFICATION_ADDED" | "CERTIFICATION_UPDATED" | "CERTIFICATION_REMOVED" | "DOCUMENT_ADDED" | "DOCUMENT_REPLACED" | "DOCUMENT_UPDATED" | "DOCUMENT_REMOVED" | "PASSPORT_PUBLISHED" | "PASSPORT_UNPUBLISHED" | "USER_CREATED" | "USER_UPDATED" | "PASSWORD_CHANGED" | "CATEGORY_CREATED" | "CATEGORY_RENAMED" | "CATEGORY_ARCHIVED" | "ORGANIZATION_UPDATED" | "LOGO_UPDATED" | "LOGO_REMOVED";
+        AuditAction: "PRODUCT_CREATED" | "PRODUCT_UPDATED" | "PRODUCT_DELETED" | "PRODUCT_RESTORED" | "MATERIALS_UPDATED" | "SUSTAINABILITY_UPDATED" | "IMAGE_ADDED" | "IMAGE_REPLACED" | "IMAGE_UPDATED" | "IMAGE_REMOVED" | "IMAGES_REORDERED" | "CERTIFICATION_ADDED" | "CERTIFICATION_UPDATED" | "CERTIFICATION_REMOVED" | "DOCUMENT_ADDED" | "DOCUMENT_REPLACED" | "DOCUMENT_UPDATED" | "DOCUMENT_REMOVED" | "PASSPORT_PUBLISHED" | "PASSPORT_UNPUBLISHED" | "USER_CREATED" | "USER_UPDATED" | "PASSWORD_CHANGED" | "CATEGORY_CREATED" | "CATEGORY_RENAMED" | "CATEGORY_ARCHIVED" | "ORGANIZATION_UPDATED" | "LOGO_UPDATED" | "LOGO_REMOVED" | "SIGNED_IN";
         AuditChange: {
             /** @example carbon footprint */
             field: string;
@@ -2434,7 +2459,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccessToken"];
+                    "application/json": components["schemas"]["RefreshResponse"];
                 };
             };
             /** @description Not signed in, or the session expired. */
@@ -3363,6 +3388,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Already exists, or clashes with its current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Breaks a business rule: `errors` lists the fields at fault. */
             422: {
                 headers: {
@@ -3488,6 +3522,15 @@ export interface operations {
                     "application/json": components["schemas"]["WithdrawnPassportError"];
                 };
             };
+            /** @description Too many requests: wait and try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     PublicPassports_file: {
@@ -3540,6 +3583,18 @@ export interface operations {
             };
             /** @description Gone: it existed but was withdrawn. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ErrorResponse"];
+                    "image/png": components["schemas"]["ErrorResponse"];
+                    "image/webp": components["schemas"]["ErrorResponse"];
+                    "application/pdf": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests: wait and try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3856,15 +3911,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Too many requests: wait and try again. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     Tracking_view: {
@@ -4019,6 +4065,8 @@ export interface operations {
                 order?: "asc" | "desc";
                 /** @description only: the deleted products instead of the live ones, most recently deleted first unless a search or sort says otherwise. Administrators only (403). */
                 deleted?: "only";
+                /** @description skip: leave out counts.changesPending, for a list that doesn’t show it. Counting it reads every edited product of the organization. Each product’s own changesPending is still there. */
+                pendingCount?: "skip";
                 /** @description Which page, from 1. A page past the end is empty. */
                 page?: number;
                 /** @description Rows per page, up to 100. The back office offers 25, 50 and 100. */
@@ -4954,7 +5002,7 @@ export interface operations {
                      */
                     issueDate: string;
                     /**
-                     * @description YYYY-MM-DD, after the issue date (422 otherwise). Blank or left out: it doesn’t expire.
+                     * @description YYYY-MM-DD, on or after the issue date (422 otherwise). Blank or left out: it doesn’t expire.
                      * @example 2027-06-09
                      */
                     expiryDate?: string;
@@ -5102,7 +5150,7 @@ export interface operations {
                      */
                     issueDate?: string;
                     /**
-                     * @description YYYY-MM-DD, after the issue date (422 otherwise). Blank: it doesn’t expire. Left out: unchanged.
+                     * @description YYYY-MM-DD, on or after the issue date (422 otherwise). Blank: it doesn’t expire. Left out: unchanged.
                      * @example 2027-06-09
                      */
                     expiryDate?: string;
@@ -5250,6 +5298,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The slot had a document: its PDF was replaced. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDocument"];
+                };
+            };
+            /** @description The slot was empty: a new document. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -5412,7 +5470,9 @@ export interface operations {
                 /** @description Only what this user did. */
                 userId?: string;
                 /** @description Only this kind of change (see AuditAction). */
-                type?: "products" | "passports" | "users" | "categories" | "organization";
+                type?: "products" | "passports" | "users" | "signIns" | "categories" | "organization";
+                /** @description True to leave out sign-ins: only changes, as the dashboard’s Recent activity shows them. */
+                changesOnly?: string;
                 /** @description From the start of this day, in the organization’s time zone. */
                 from?: string;
                 /** @description Up to the end of this day, in the organization’s time zone. */

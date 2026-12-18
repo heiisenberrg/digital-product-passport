@@ -65,6 +65,18 @@ describe('actionSummary', () => {
     ).toBe('Created user Sofia Lindqvist · Editor');
   });
 
+  it('says plainly that someone signed in, naming no one else', () => {
+    const signIn = entry('SIGNED_IN', { entity: user('Elena Rossi') });
+
+    expect(actionSummary(signIn)).toBe('Signed in');
+    expect(actionSummary(signIn, 'it')).toBe('Accesso effettuato');
+    expect(activity(signIn)).toEqual({ lead: 'signed in', entity: false });
+    expect(activity(signIn, 'it')).toEqual({
+      lead: 'ha effettuato l’accesso',
+      entity: false,
+    });
+  });
+
   it('says which change a user’s update was, when it was one', () => {
     const update = (changes: ProductHistoryEntry['changes']) =>
       actionSummary(

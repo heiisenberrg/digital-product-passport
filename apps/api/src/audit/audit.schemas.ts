@@ -7,8 +7,8 @@ export const auditActionSchema = z
   .describe(
     'What was done. Products: PRODUCT_*, MATERIALS_UPDATED, ' +
       'SUSTAINABILITY_UPDATED, IMAGE*, CERTIFICATION_*, DOCUMENT_*. Passports: ' +
-      'PASSPORT_*. Users: USER_*, PASSWORD_CHANGED. Categories: CATEGORY_*. ' +
-      'Organization: ORGANIZATION_UPDATED, LOGO_*.',
+      'PASSPORT_*. Users: USER_*, PASSWORD_CHANGED. Sign-ins: SIGNED_IN. ' +
+      'Categories: CATEGORY_*. Organization: ORGANIZATION_UPDATED, LOGO_*.',
   )
   .meta({ id: 'AuditAction', example: 'MATERIALS_UPDATED' });
 export type AuditActionName = z.infer<typeof auditActionSchema>;
@@ -37,6 +37,7 @@ export const AUDIT_ACTION_TYPES = {
   ],
   passports: ['PASSPORT_PUBLISHED', 'PASSPORT_UNPUBLISHED'],
   users: ['USER_CREATED', 'USER_UPDATED', 'PASSWORD_CHANGED'],
+  signIns: ['SIGNED_IN'],
   categories: ['CATEGORY_CREATED', 'CATEGORY_RENAMED', 'CATEGORY_ARCHIVED'],
   organization: ['ORGANIZATION_UPDATED', 'LOGO_UPDATED', 'LOGO_REMOVED'],
 } as const satisfies Record<string, readonly AuditActionName[]>;
@@ -63,10 +64,17 @@ export const auditLogQuerySchema = z
     type: z
       .enum(
         actionTypes,
-        'Choose products, passports, users, categories or organization.',
+        'Choose products, passports, users, signIns, categories or organization.',
       )
       .optional()
       .describe('Only this kind of change (see AuditAction).'),
+    changesOnly: z
+      .stringbool({ error: 'Use true or false.' })
+      .default(false)
+      .describe(
+        'True to leave out sign-ins: only changes, as the dashboard’s ' +
+          'Recent activity shows them.',
+      ),
     from: day('From the start of this day'),
     to: day('Up to the end of this day'),
     ...pageQueryShape,

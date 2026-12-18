@@ -83,8 +83,10 @@ export class ErrorResponseFilter implements ExceptionFilter {
     const response = http.getResponse<Response>();
 
     // The client hung up mid-request (a cancelled upload, a closed tab): there
-    // is no one to answer, and it isn't a fault of ours to log as one.
-    if (request.socket?.destroyed) {
+    // is no one to answer. The abort itself isn't a fault of ours to log as
+    // one; any other error still is, with its stack.
+    const clientGone = request.socket?.destroyed === true;
+    if (clientGone && isAbort(exception)) {
       this.logger.log(
         `The client closed the connection before the answer (${errorMessage(exception)}).`,
       );
@@ -96,7 +98,7 @@ export class ErrorResponseFilter implements ExceptionFilter {
       this.logger.error(exception);
     }
 
-    if (response.headersSent) return;
+    if (clientGone || response.headersSent) return;
 
     const body: ErrorResponse = {
       ...error,
@@ -200,6 +202,19 @@ function fromPrismaError(
     default:
       return undefined;
   }
+}
+
+/**
+ * What a request fails with when its client hangs up: multer's errors for an
+ * upload cut short, or the request stream's when the socket is reset.
+ */
+function isAbort(exception: unknown): boolean {
+  if (!(exception instanceof Error)) return false;
+  return (
+    exception.message === 'Request aborted' ||
+    exception.message === 'Request closed' ||
+    (exception as NodeJS.ErrnoException).code === 'ECONNRESET'
+  );
 }
 
 function errorMessage(exception: unknown): string {

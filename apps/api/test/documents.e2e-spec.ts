@@ -162,11 +162,12 @@ describe('Documents (e2e)', () => {
         }).expect(201)
       ).body as ProductDocument;
 
+      // 200, not 201: the document was there already.
       const second = (
         await upload(editor, productId, 'warranty', {
           file: pdf('Warranty 2027'),
           filename: 'warranty-2027.pdf',
-        }).expect(201)
+        }).expect(200)
       ).body as ProductDocument;
 
       expect(second).toMatchObject({

@@ -33,6 +33,16 @@ const ORGANIZATION_FIELDS = {
 } as const satisfies Prisma.OrganizationSelect;
 
 /**
+ * What a publish needs of the passport: its next version, and whether it
+ * would only repeat the live one.
+ */
+const PUBLISHED_FIELDS = {
+  id: true,
+  status: true,
+  currentVersion: { select: { version: true, contentHash: true } },
+} as const satisfies Prisma.PassportSelect;
+
+/**
  * Publishing a product: what it still needs, how its passport would look,
  * the publish itself, and unpublishing. Each publish freezes the product's
  * saved data as a new version of its passport. The first one also creates the
@@ -95,7 +105,8 @@ export class PublishingService {
 
   /**
    * Publishes the product's saved data as the next version (v1 the first
-   * time). 422 naming what's missing when it isn't ready.
+   * time). 422 naming what's missing when it isn't ready; 409 when the live
+   * version already shows exactly this (its content hash, issuer included).
    */
   async publish(user: AuthUser, productId: string): Promise<PassportBrief> {
     const { organizationId } = user;
@@ -124,15 +135,24 @@ export class PublishingService {
       if (!readiness.ready) throw notReadyError(readiness);
 
       const now = new Date();
+      const hash = contentHash(snapshot);
       const passport =
         (await tx.passport.findUnique({
           where: { productId },
-          select: { id: true, currentVersion: { select: { version: true } } },
+          select: PUBLISHED_FIELDS,
         })) ??
         (await tx.passport.create({
           data: { organizationId, productId, firstPublishedAt: now },
-          select: { id: true, currentVersion: { select: { version: true } } },
+          select: PUBLISHED_FIELDS,
         }));
+      // A withdrawn passport may go public again with the same content.
+      const live =
+        passport.status === 'ACTIVE' ? passport.currentVersion : null;
+      if (live?.contentHash === hash) {
+        throw new ConflictError(
+          `Nothing new to publish: v${live.version} already shows this.`,
+        );
+      }
 
       const versionNumber = (passport.currentVersion?.version ?? 0) + 1;
       const version = await tx.passportVersion.create({
@@ -140,7 +160,7 @@ export class PublishingService {
           passportId: passport.id,
           version: versionNumber,
           snapshot: snapshot as unknown as Prisma.InputJsonObject,
-          contentHash: contentHash(snapshot),
+          contentHash: hash,
           publishedById: user.id,
           publishedAt: now,
         },

@@ -34,6 +34,7 @@ const PUBLISHED: ProductSummary = {
     version: 2,
     firstPublishedAt: '2026-09-14T09:00:00Z',
     publishedAt: '2026-09-14T09:00:00Z',
+    withdrawnAt: null,
   },
   views: 1284,
   changesPending: true,

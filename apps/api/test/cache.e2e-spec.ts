@@ -167,6 +167,9 @@ describe('Cache and rate limits on Redis (e2e)', () => {
         }
       ).passport.verification.verified;
 
+    // The first view learns the organization; the second keeps the page
+    // under the revision it read first.
+    expect(await verified()).toBe(true);
     expect(await verified()).toBe(true);
     // Tampered with in the database: the cached page still says verified…
     await prisma.passportVersion.updateMany({
@@ -202,9 +205,13 @@ describe('Cache and rate limits on Redis (e2e)', () => {
 
     const first = await http().get(`/passport/${publicId}`).expect(200);
     const second = await http().get(`/passport/${publicId}`).expect(200);
+    const third = await http().get(`/passport/${publicId}`).expect(200);
 
+    // The first view doesn't know the organization yet, so what it read is
+    // never served; from the second on, the revision is read first.
     expect(first.headers['x-cache']).toBe('miss');
-    expect(second.headers['x-cache']).toBe('hit');
+    expect(second.headers['x-cache']).toBe('miss');
+    expect(third.headers['x-cache']).toBe('hit');
   });
 
   it('keeps one count of sign-in attempts for every API instance', async () => {

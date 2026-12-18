@@ -16,13 +16,13 @@ export function certificationStatus(
 
 /**
  * Why the dates can't be saved, or null when they can: an expiry date must
- * come after the issue date (the database checks it too).
+ * be on or after the issue date (the database checks it too).
  */
 export function datesError(
   issueDate: string,
   expiryDate: string | null,
 ): string | null {
-  return expiryDate !== null && expiryDate <= issueDate
+  return expiryDate !== null && expiryDate < issueDate
     ? EXPIRY_BEFORE_ISSUE
     : null;
 }

@@ -18,6 +18,7 @@ type Brief = {
   version: number;
   firstPublishedAt: string;
   publishedAt: string;
+  withdrawnAt: string | null;
 };
 
 /** A real 1×1 PNG. */
@@ -268,22 +269,86 @@ describe('Publishing (e2e)', () => {
       ]);
     });
 
-    it('gives simultaneous publishes consecutive versions', async () => {
+    it('lets one of simultaneous publishes of the same content through', async () => {
       const { editor, productId } = await draftProduct();
       await makeReady(editor, productId);
 
+      // Each waits for the one before: the first makes v1, which the others
+      // would only repeat.
       const results = await Promise.all([
         publish(editor, productId),
         publish(editor, productId),
         publish(editor, productId),
       ]);
-      expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
-      const versions = results
-        .map((r) => (r.body as Brief).version)
-        .sort((a, b) => a - b);
-      expect(versions).toEqual([1, 2, 3]);
-      const publicIds = new Set(results.map((r) => (r.body as Brief).publicId));
-      expect(publicIds.size).toBe(1);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        200, 409, 409,
+      ]);
+      expect(
+        await prisma.passportVersion.count({
+          where: { passport: { productId } },
+        }),
+      ).toBe(1);
+    });
+
+    it('refuses to repeat the live version, unless the passport was withdrawn', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+
+      const same = await publish(editor, productId).expect(409);
+      expect(same.body).toMatchObject({
+        status: 409,
+        type: 'urn:dpp:error:conflict',
+        detail: 'Nothing new to publish: v1 already shows this.',
+      });
+      expect(
+        await prisma.passportVersion.count({
+          where: { passport: { productId } },
+        }),
+      ).toBe(1);
+
+      // Withdrawn, the same content goes public again, as the next version.
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await http()
+        .post(`/products/${productId}/unpublish`)
+        .set(admin)
+        .expect(200);
+      const again = (await publish(editor, productId).expect(200))
+        .body as Brief;
+      expect(again).toMatchObject({ status: 'ACTIVE', version: 2 });
+    });
+
+    it('publishes a new brand colour or logo alone: the issuer is on the passport', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+
+      await http()
+        .patch('/organization')
+        .set(admin)
+        .send({ brandColor: '#2F3281' })
+        .expect(200);
+      expect((await publish(editor, productId).expect(200)).body).toMatchObject(
+        { version: 2 },
+      );
+
+      await http()
+        .post('/organization/logo')
+        .set(admin)
+        .attach('file', PNG, { filename: 'logo.png', contentType: 'image/png' })
+        .expect(200);
+      expect((await publish(editor, productId).expect(200)).body).toMatchObject(
+        { version: 3 },
+      );
+
+      // The timezone isn't on the passport.
+      await http()
+        .patch('/organization')
+        .set(admin)
+        .send({ timezone: 'Europe/Rome' })
+        .expect(200);
+      await publish(editor, productId).expect(409);
     });
 
     it('previews saved changes against the live passport, without a verification', async () => {
@@ -359,7 +424,11 @@ describe('Publishing (e2e)', () => {
       const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
 
       const response = await unpublish(admin, productId).expect(200);
-      expect(response.body).toEqual({ ...first, status: 'WITHDRAWN' });
+      expect(response.body).toEqual({
+        ...first,
+        status: 'WITHDRAWN',
+        withdrawnAt: expect.any(String),
+      });
       const product = await http()
         .get(`/products/${productId}`)
         .set(editor)
@@ -392,6 +461,30 @@ describe('Publishing (e2e)', () => {
         }),
       ).toEqual({ withdrawalReason: null, withdrawnAt: null });
       await http().get(`/passport/${first.publicId}`).expect(200);
+    });
+
+    it('dates the withdrawal on the product’s passport, null while it is active', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      const productPassport = async () =>
+        (
+          (await http().get(`/products/${productId}`).set(editor).expect(200))
+            .body as { passport: Brief }
+        ).passport;
+      expect((await productPassport()).withdrawnAt).toBeNull();
+
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      await unpublish(admin, productId).expect(200);
+
+      // The date the Passports page shows as "Unpublished".
+      const { withdrawnAt } = await prisma.passport.findUniqueOrThrow({
+        where: { productId },
+        select: { withdrawnAt: true },
+      });
+      expect((await productPassport()).withdrawnAt).toBe(
+        withdrawnAt?.toISOString(),
+      );
     });
 
     it('is for administrators, and only for a published product', async () => {
@@ -699,6 +792,46 @@ describe('Publishing (e2e)', () => {
         changesPending: true,
       });
       expect(body.counts.changesPending).toBe(1);
+    });
+
+    it('counts changes pending only for a list that shows the count', async () => {
+      const { organizationId, editor, productId } = await draftProduct();
+      await makeReady(editor, productId);
+      await publish(editor, productId).expect(200);
+      await saveMaterials(editor, productId, [60, 40]);
+      type List = {
+        data: { id: string; changesPending: boolean }[];
+        counts: Record<string, number>;
+      };
+
+      // A list that doesn't show the count: each match still says so, no count.
+      const quick = (
+        await http()
+          .get('/products')
+          .query({ q: 'NVK-JKT', pageSize: 5, pendingCount: 'skip' })
+          .set(editor)
+          .expect(200)
+      ).body as List;
+      expect(quick.data).toEqual([
+        expect.objectContaining({ id: productId, changesPending: true }),
+      ]);
+      expect(quick.counts).not.toHaveProperty('changesPending');
+
+      // The deleted products: none can have changes pending, no count.
+      const admin = await bearerFor(app, prisma, organizationId, 'ADMIN');
+      const deleted = (
+        await http()
+          .get('/products')
+          .query({ deleted: 'only' })
+          .set(admin)
+          .expect(200)
+      ).body as List;
+      expect(deleted.counts).not.toHaveProperty('changesPending');
+
+      // The Products page shows it.
+      const list = (await http().get('/products').set(editor).expect(200))
+        .body as List;
+      expect(list.counts.changesPending).toBe(1);
     });
 
     it('is “not found” for another organization’s or a deleted product', async () => {

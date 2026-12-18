@@ -131,6 +131,10 @@ export const passportBriefSchema = z
     publishedAt: z.iso
       .datetime()
       .describe('When the latest version was published.'),
+    withdrawnAt: z.iso
+      .datetime()
+      .nullable()
+      .describe('When it was withdrawn; null while ACTIVE.'),
   })
   .meta({ id: 'PassportBrief' });
 export type PassportBrief = z.infer<typeof passportBriefSchema>;
@@ -233,6 +237,15 @@ export const productListQuerySchema = z
           'deleted first unless a search or sort says otherwise. ' +
           'Administrators only (403).',
       ),
+    pendingCount: z
+      .enum(['skip'], 'Use pendingCount=skip, or leave it out.')
+      .optional()
+      .describe(
+        'skip: leave out counts.changesPending, for a list that doesn’t show ' +
+          'it. Counting it reads every edited ' +
+          'product of the organization. Each product’s own changesPending ' +
+          'is still there.',
+      ),
     ...pageQueryShape,
   })
   .meta({ id: 'ProductListQuery' });
@@ -253,7 +266,11 @@ export const productCountsSchema = z
       .number()
       .int()
       .min(0)
-      .describe('Published products with changes pending (changesPending).')
+      .optional()
+      .describe(
+        'Published products with changes pending (changesPending). Left ' +
+          'out with deleted=only or pendingCount=skip.',
+      )
       .meta({ example: 3 }),
     deleted: z
       .number()

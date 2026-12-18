@@ -19,6 +19,7 @@ interface Item {
   version: number;
   firstPublishedAt: string;
   publishedAt: string;
+  withdrawnAt: string | null;
   withdrawal: { reason: string; at: string } | null;
   product: { id: string; name: string; sku: string; deletedAt: string | null };
   views: number;
@@ -129,6 +130,12 @@ describe('Passports (e2e)', () => {
     );
     const { publicId } = await publish(org.admin, jacket);
     await publish(org.admin, backpack);
+    // A second version needs something new to show.
+    await http()
+      .patch(`/products/${jacket}`)
+      .set(org.admin)
+      .send({ description: 'A 3-layer waterproof shell with taped seams.' })
+      .expect(200);
     await publish(org.admin, jacket);
 
     const { data } = await list(org.admin);
@@ -144,6 +151,7 @@ describe('Passports (e2e)', () => {
       version: 2,
       firstPublishedAt: expect.any(String),
       publishedAt: expect.any(String),
+      withdrawnAt: null,
       withdrawal: null,
       product: {
         id: jacket,

@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Res,
   UploadedFile,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -23,6 +24,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { z } from 'zod';
 import type { AuthUser } from '../../auth/authenticated-user.js';
 import { ApiErrorResponses } from '../../common/openapi/api-error-responses.decorator.js';
@@ -73,23 +75,39 @@ export class DocumentsController {
     description:
       'multipart/form-data. A PDF (read from its bytes; 415 otherwise) up ' +
       'to 20 MB (413). A PDF for a slot that has one replaces it and keeps ' +
-      'its title; the old PDF stays for any published passport that links to it.',
+      'its title (200, not 201); the old PDF stays for any published ' +
+      'passport that links to it.',
   })
   @ApiBody({ schema: UPLOAD_DOCUMENT_BODY_DOC })
-  @ApiCreatedResponse({ standardSchema: productDocumentSchema })
+  @ApiCreatedResponse({
+    description: 'The slot was empty: a new document.',
+    standardSchema: productDocumentSchema,
+  })
+  @ApiOkResponse({
+    description: 'The slot had a document: its PDF was replaced.',
+    standardSchema: productDocumentSchema,
+  })
   @ApiErrorResponses(400, 401, 404, 413, 415)
-  upload(
+  async upload(
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: productId }) id: string,
     @UploadedFile() file: StoredUpload | undefined,
     @Body() body: unknown,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<ProductDocumentView> {
     const { upload, fields } = parseUpload(
       file,
       body,
       uploadDocumentFieldsSchema,
     );
-    return this.documents.upload(user, id, upload, fields);
+    const { document, replaced } = await this.documents.upload(
+      user,
+      id,
+      upload,
+      fields,
+    );
+    if (replaced) response.status(HttpStatus.OK);
+    return document;
   }
 
   @Patch(':documentId')

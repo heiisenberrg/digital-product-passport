@@ -182,7 +182,7 @@ export const en = {
   audit: {
     subtitle: (organization: string) =>
       `${organization} · visible to administrators only`,
-    intro: 'Every change in the back office.',
+    intro: 'Every change in the back office, and every sign-in.',
     loadFailed: 'Couldn’t load the audit log.',
     noMatch: 'No changes match',
     noChanges: 'No changes yet',
@@ -197,6 +197,8 @@ export const en = {
     deactivatedUser: (name: string) => `${name} (deactivated)`,
     actionType: 'Action type',
     allActions: 'All actions',
+    /** The Action type filter's option for sign-ins. */
+    signIns: 'Sign-ins',
     dateRange: 'Date range',
     from: 'From',
     to: 'To',
@@ -269,6 +271,7 @@ export const en = {
       ORGANIZATION_UPDATED: () => 'Updated organization profile',
       LOGO_UPDATED: () => 'Updated logo',
       LOGO_REMOVED: () => 'Removed logo',
+      SIGNED_IN: () => 'Signed in',
     } satisfies AuditSentences,
 
     /** A product's history, after the person's name. */
@@ -307,6 +310,7 @@ export const en = {
       ORGANIZATION_UPDATED: () => 'updated organization profile',
       LOGO_UPDATED: () => 'updated logo',
       LOGO_REMOVED: () => 'removed logo',
+      SIGNED_IN: () => 'signed in',
     } satisfies AuditSentences,
 
     /** The dashboard's Recent activity: the words before the entity's name. */
@@ -340,6 +344,7 @@ export const en = {
       ORGANIZATION_UPDATED: 'updated the organization profile',
       LOGO_UPDATED: 'updated the logo',
       LOGO_REMOVED: 'removed the logo',
+      SIGNED_IN: 'signed in',
     } satisfies Record<AuditAction, string>,
     /** After a published product's name. */
     publishedVersion: (version: number | undefined) => ` · version ${version}`,
@@ -473,7 +478,7 @@ export const it: typeof en = {
   audit: {
     subtitle: (organization) =>
       `${organization} · visibile solo agli amministratori`,
-    intro: 'Ogni modifica nel back office.',
+    intro: 'Ogni modifica nel back office e ogni accesso.',
     loadFailed: 'Impossibile caricare il registro attività.',
     noMatch: 'Nessuna modifica trovata',
     noChanges: 'Ancora nessuna modifica',
@@ -490,6 +495,7 @@ export const it: typeof en = {
     deactivatedUser: (name) => `${name} (account disattivato)`,
     actionType: 'Tipo di azione',
     allActions: 'Tutte le azioni',
+    signIns: 'Accessi',
     dateRange: 'Intervallo di date',
     from: 'Dal',
     to: 'Al',
@@ -576,6 +582,7 @@ export const it: typeof en = {
       ORGANIZATION_UPDATED: () => 'Profilo dell’organizzazione aggiornato',
       LOGO_UPDATED: () => 'Logo aggiornato',
       LOGO_REMOVED: () => 'Logo rimosso',
+      SIGNED_IN: () => 'Accesso effettuato',
     },
 
     // After the name, a whole verb: "Elena Rossi ha aggiornato i materiali".
@@ -636,6 +643,7 @@ export const it: typeof en = {
         'ha aggiornato il profilo dell’organizzazione',
       LOGO_UPDATED: () => 'ha aggiornato il logo',
       LOGO_REMOVED: () => 'ha rimosso il logo',
+      SIGNED_IN: () => 'ha effettuato l’accesso',
     },
 
     activity: {
@@ -668,6 +676,7 @@ export const it: typeof en = {
       ORGANIZATION_UPDATED: 'ha aggiornato il profilo dell’organizzazione',
       LOGO_UPDATED: 'ha aggiornato il logo',
       LOGO_REMOVED: 'ha rimosso il logo',
+      SIGNED_IN: 'ha effettuato l’accesso',
     },
     publishedVersion: (version) => ` · versione ${version}`,
     addedAs: (role) => ` come ${role}`,

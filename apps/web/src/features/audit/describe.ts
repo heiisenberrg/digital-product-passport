@@ -74,12 +74,13 @@ export interface Activity {
   after?: string;
 }
 
-/** The changes whose sentence names nothing: "changed their password". */
+/** The entries whose sentence names nothing: "changed their password", "signed in". */
 const UNNAMED: ReadonlySet<Entry['action']> = new Set([
   'PASSWORD_CHANGED',
   'ORGANIZATION_UPDATED',
   'LOGO_UPDATED',
   'LOGO_REMOVED',
+  'SIGNED_IN',
 ]);
 
 export function activity(entry: Entry, locale: Locale = 'en'): Activity {

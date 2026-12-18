@@ -767,11 +767,11 @@ describe('Products (e2e)', () => {
       ]);
       expect(Date.parse(deleted.data[0].deletedAt ?? '')).toBeGreaterThan(0);
       expect(deleted.meta.total).toBe(2);
+      // Changes pending aren't counted here: this list doesn't show them.
       expect(deleted.counts).toEqual({
         all: 1,
         published: 0,
         draft: 1,
-        changesPending: 0,
         deleted: 2,
       });
       // Searched and sorted like the live list.

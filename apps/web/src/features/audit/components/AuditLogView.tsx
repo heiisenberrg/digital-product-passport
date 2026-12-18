@@ -213,6 +213,7 @@ function Filters({
     products: t.common.products,
     passports: t.common.passports,
     users: t.common.users,
+    signIns: words.signIns,
     categories: t.common.categories,
     organization: t.common.organization,
   };

@@ -6,9 +6,11 @@ import { PASSPORT } from '@/test/fixtures';
 import { jsonResponse, renderWithProviders } from '@/test/render';
 import { CompareView } from './CompareView';
 
+/** The page's query: v2 against v3 unless a test says. */
+const page = vi.hoisted(() => ({ search: 'from=2&to=3' }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'p1' }),
-  useSearchParams: () => new URLSearchParams('from=2&to=3'),
+  useSearchParams: () => new URLSearchParams(page.search),
 }));
 
 /** v3: a lower carbon footprint, and Elastane swapped for a PU coating. */
@@ -42,6 +44,7 @@ const PRODUCT: Product = {
     version: 3,
     firstPublishedAt: '2026-10-02T08:00:00.000Z',
     publishedAt: '2026-12-13T08:46:00.000Z',
+    withdrawnAt: null,
   },
   views: 0,
   changesPending: false,
@@ -60,33 +63,49 @@ const summary = (version: number, live: boolean) => ({
   live,
 });
 
-/** What the API answers, by path. */
-const ANSWERS: Record<string, unknown> = {
-  '/api/products/p1': PRODUCT,
-  '/api/products/p1/versions': {
-    pendingChanges: null,
-    versions: [summary(3, true), summary(2, false)],
-  },
-};
-
-/** v2 and v3's content: the ones above unless a test says. */
+/**
+ * The product, v2 and v3's content, and the saved data: the ones above
+ * unless a test says.
+ */
+let product: Product = PRODUCT;
 let older: PublicPassport = PASSPORT;
 let newer: PublicPassport = V3;
+let saved: PublicPassport = V3;
 
 beforeEach(() => {
+  page.search = 'from=2&to=3';
+  product = PRODUCT;
   older = PASSPORT;
   newer = V3;
+  saved = V3;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
       const path = new URL(request.url).pathname;
+      if (path === '/api/products/p1') return jsonResponse(200, product);
+      if (path === '/api/products/p1/versions') {
+        // v3 is live while the passport is active.
+        const live = product.passport?.status === 'ACTIVE';
+        return jsonResponse(200, {
+          pendingChanges: product.changesPending
+            ? { savedAt: '2026-12-14T09:00:00.000Z', savedBy: 'Elena Rossi' }
+            : null,
+          versions: [summary(3, live), summary(2, false)],
+        });
+      }
+      if (path === '/api/products/p1/readiness') {
+        return jsonResponse(200, { ready: true, missing: 0 });
+      }
+      if (path === '/api/products/p1/preview') {
+        return jsonResponse(200, { ...saved, preview: true });
+      }
       if (path === '/api/products/p1/versions/2') {
         return jsonResponse(200, { ...summary(2, false), passport: older });
       }
       if (path === '/api/products/p1/versions/3') {
         return jsonResponse(200, { ...summary(3, true), passport: newer });
       }
-      return jsonResponse(200, ANSWERS[path]);
+      return jsonResponse(404, { status: 404 });
     }),
   );
 });
@@ -152,5 +171,92 @@ describe('CompareView', () => {
       'Recycled Polyamide · Name Recycled polyamide → Recycled Polyamide',
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('CompareView, the saved changes', () => {
+  beforeEach(() => {
+    page.search = '';
+  });
+
+  it('won’t publish again what the live version already shows, and says why', async () => {
+    renderWithProviders(<CompareView />);
+
+    const publish = await screen.findByRole('button', { name: 'Publish v4' });
+    expect(publish).toBeDisabled();
+    expect(
+      screen.getByLabelText('Nothing new to publish since v3.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says why in Italian', async () => {
+    renderWithProviders(<CompareView />, { locale: 'it' });
+
+    expect(
+      await screen.findByRole('button', { name: 'Pubblica v4' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByLabelText('Niente di nuovo da pubblicare rispetto alla v3.'),
+    ).toBeInTheDocument();
+  });
+
+  it('publishes saved changes', async () => {
+    product = { ...PRODUCT, changesPending: true };
+    saved = { ...V3, product: { ...V3.product, name: 'Test Shell Jacket II' } };
+    renderWithProviders(<CompareView />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Publish v4' }),
+    ).toBeEnabled();
+  });
+
+  it('publishes a new company profile, which no product change shows', async () => {
+    saved = {
+      ...V3,
+      organization: { ...V3.organization, brandColor: '#2F3281' },
+    };
+    renderWithProviders(<CompareView />);
+
+    expect(
+      await screen.findByRole('region', { name: 'Organization' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish v4' })).toBeEnabled();
+    // Nothing on the page says otherwise.
+    expect(
+      screen.queryByText(/nothing new to publish/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('publishes saved data that only an older version shows', async () => {
+    page.search = 'from=2';
+    saved = PASSPORT;
+    renderWithProviders(<CompareView />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Publish v4' }),
+    ).toBeEnabled();
+    expect(
+      screen.getByText('The saved data is what version 2 shows.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/nothing new to publish/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('publishes a withdrawn passport again, even with nothing changed', async () => {
+    product = {
+      ...PRODUCT,
+      status: 'DRAFT',
+      passport: {
+        ...PRODUCT.passport!,
+        status: 'WITHDRAWN',
+        withdrawnAt: '2026-12-14T09:00:00.000Z',
+      },
+    };
+    renderWithProviders(<CompareView />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Publish v4' }),
+    ).toBeEnabled();
   });
 });

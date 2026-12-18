@@ -3,6 +3,8 @@
 import CancelOutlined from '@mui/icons-material/CancelOutlined';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
+import Alert from '@mui/material/Alert';
+import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
@@ -11,7 +13,9 @@ import NextLink from 'next/link';
 import { useId, useState } from 'react';
 import { useFocusAfterRender } from '@/components/a11y/useFocusAfterRender';
 import { AppDialog } from '@/components/dialogs/AppDialog';
+import { ApiText } from '@/components/feedback/ApiText';
 import { CopyButton } from '@/components/feedback/CopyButton';
+import { errorMessage } from '@/components/feedback/error-message';
 import { useToast } from '@/components/feedback/Toaster';
 import { DrawIn } from '@/components/motion/DrawIn';
 import { Stamp } from '@/components/motion/Stamp';
@@ -44,8 +48,10 @@ interface PublishDialogProps {
  * What the header's Publish button opens. Ready: "Publish {name}?" the first
  * time, "Publish version 4?" after that, then "Version 4 is live". Not ready:
  * what's missing, each with a link to its tab. A publish the server refuses
- * (someone changed the product meanwhile) turns into the blocked list too.
- * Success shows the new QR code, with Download QR to get it in a file.
+ * (someone changed the product meanwhile) turns into the blocked list too;
+ * one it refuses as a conflict (the live version already shows all this)
+ * shows the API's reason. Success shows the new QR code, with Download QR to
+ * get it in a file.
  */
 export function PublishDialog({
   open,
@@ -63,8 +69,10 @@ export function PublishDialog({
   const focus = useFocusAfterRender();
   const descriptionId = useId();
   const openId = useId();
+  const closeId = useId();
   const [published, setPublished] = useState<PassportBrief | null>(null);
   const [refused, setRefused] = useState(false);
+  const [conflict, setConflict] = useState<ApiError | null>(null);
 
   const nextVersion = (product.passport?.version ?? 0) + 1;
   const confirm = () =>
@@ -77,6 +85,10 @@ export function PublishDialog({
       onError: (error) => {
         if (error instanceof ApiError && error.status === 422) {
           setRefused(true);
+        } else if (error instanceof ApiError && error.status === 409) {
+          setConflict(error);
+          // The Publish button is gone: Close takes the focus.
+          focus(closeId);
         } else {
           toast.error(error, words.failed);
         }
@@ -287,6 +299,7 @@ export function PublishDialog({
   }
 
   const first = !product.passport;
+  const refusal = conflict && errorMessage(conflict, locale);
   return (
     <AppDialog
       open={open}
@@ -301,30 +314,52 @@ export function PublishDialog({
       describedBy={descriptionId}
       busy={publish.isPending}
       actions={
-        <>
-          <Button
-            variant="outlined"
-            color="inherit"
-            onClick={onClose}
-            disabled={publish.isPending}
-          >
-            {t.common.cancel}
+        refusal ? (
+          <Button id={closeId} color="inverse" onClick={onClose}>
+            {t.common.close}
           </Button>
-          <Button
-            onClick={confirm}
-            loading={publish.isPending}
-            loadingPosition="start"
-          >
-            {publish.isPending
-              ? words.publishing
-              : t.publishing.publishV(nextVersion)}
-          </Button>
-        </>
+        ) : (
+          <>
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={onClose}
+              disabled={publish.isPending}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button
+              onClick={confirm}
+              loading={publish.isPending}
+              loadingPosition="start"
+            >
+              {publish.isPending
+                ? words.publishing
+                : t.publishing.publishV(nextVersion)}
+            </Button>
+          </>
+        )
       }
     >
-      <Typography id={descriptionId} sx={{ ...BODY, fontSize: 15 }}>
-        {first ? words.firstBody : words.nextBody}
-      </Typography>
+      {refusal ? (
+        <Box sx={BODY}>
+          {/* English shows the API's sentence; Italian puts a heading over it. */}
+          <Alert id={descriptionId} severity="info" sx={{ fontSize: 15 }}>
+            {refusal.detail ? (
+              <>
+                <AlertTitle>{refusal.title}</AlertTitle>
+                <ApiText>{refusal.detail}</ApiText>
+              </>
+            ) : (
+              refusal.title
+            )}
+          </Alert>
+        </Box>
+      ) : (
+        <Typography id={descriptionId} sx={{ ...BODY, fontSize: 15 }}>
+          {first ? words.firstBody : words.nextBody}
+        </Typography>
+      )}
     </AppDialog>
   );
 }

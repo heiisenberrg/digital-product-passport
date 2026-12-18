@@ -99,14 +99,23 @@ export class AuthUsersRepository {
     });
   }
 
-  /** Stamps the sign-in time; also stores a fresh hash when the cost was raised since the last one. */
-  async recordSignIn(id: string, rehashed?: string): Promise<void> {
-    await this.prisma.user.update({
-      where: { id },
-      data: {
-        lastLoginAt: new Date(),
-        ...(rehashed !== undefined && { passwordHash: rehashed }),
-      },
+  /**
+   * Stamps the sign-in time and records the sign-in in the audit log; also
+   * stores a fresh hash when the cost was raised since the last one.
+   */
+  recordSignIn(user: AuthUser, rehashed?: string): Promise<void> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          lastLoginAt: new Date(),
+          ...(rehashed !== undefined && { passwordHash: rehashed }),
+        },
+      });
+      await recordChange(tx, user, {
+        action: 'SIGNED_IN',
+        entity: { type: 'USER', id: user.id, name: user.name },
+      });
     });
   }
 

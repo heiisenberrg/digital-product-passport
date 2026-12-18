@@ -74,7 +74,7 @@ export class CertificationsController {
     description:
       'multipart/form-data. The certificate must be a PDF (read from its ' +
       'bytes; 415 otherwise) up to 20 MB (413). The expiry date, if any, ' +
-      'must be after the issue date (422).',
+      'must be on or after the issue date (422).',
   })
   @ApiBody({ schema: CREATE_CERTIFICATION_BODY_DOC })
   @ApiCreatedResponse({ standardSchema: certificationSchema })

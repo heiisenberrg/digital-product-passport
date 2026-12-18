@@ -20,14 +20,15 @@ describe('certificationStatus', () => {
 });
 
 describe('datesError', () => {
-  it('accepts an expiry after the issue date, or none', () => {
+  it('accepts an expiry on or after the issue date, or none', () => {
     expect(datesError('2026-06-10', '2027-06-09')).toBeNull();
     expect(datesError('2026-06-10', '2026-06-11')).toBeNull();
+    expect(datesError('2026-06-10', '2026-06-10')).toBeNull();
     expect(datesError('2026-06-10', null)).toBeNull();
   });
 
-  it('refuses an expiry on or before the issue date', () => {
-    expect(datesError('2026-06-10', '2026-06-10')).toBe(EXPIRY_BEFORE_ISSUE);
+  it('refuses an expiry before the issue date', () => {
+    expect(datesError('2026-06-10', '2026-06-09')).toBe(EXPIRY_BEFORE_ISSUE);
     expect(datesError('2026-06-10', '2026-06-01')).toBe(EXPIRY_BEFORE_ISSUE);
   });
 });

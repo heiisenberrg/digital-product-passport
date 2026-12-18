@@ -14,6 +14,9 @@ export const en = {
   versionN: (version: number) => `Version ${version}`,
   /** The publish button: "Publish v4". */
   publishV: (version: number) => `Publish v${version}`,
+  /** Why Publish is disabled: the live version already shows the saved data. */
+  nothingToPublish: (liveVersion: number) =>
+    `Nothing new to publish since v${liveVersion}.`,
 
   /** The header's Publish dialog: confirm, blocked, then live. */
   publishDialog: {
@@ -58,6 +61,7 @@ export const en = {
     showQr: 'Show QR code',
     firstPublished: 'First published',
     status: 'Status',
+    unpublished: 'Unpublished',
     lastVersion: 'Last version',
     passportIdKept: 'Passport ID · kept',
     publishAgain: (nextVersion: number) =>
@@ -144,11 +148,14 @@ export const en = {
     pendingSaved: (when: string, who: string) =>
       `saved ${when} by ${who} · not yet published`,
     nothingPending: 'saved changes · nothing new to publish',
+    /** Saved data a publish would change, though no product change is pending (a new company profile). */
+    savedChanges: 'saved changes',
     removed: 'Removed',
     added: 'Added',
     onlyChanged: 'Only changed sections are expanded.',
-    sameAsSaved: (from: number) =>
-      `The saved data is what version ${from} shows: nothing new to publish.`,
+    /** `live`: version `from` is the live one, so a publish would only repeat it. */
+    sameAsSaved: (from: number, live: boolean) =>
+      `The saved data is what version ${from} shows${live ? ': nothing new to publish' : ''}.`,
     sameContent: (from: number, to: number) =>
       `Versions ${from} and ${to} show the same content.`,
     noChanges: 'No changes',
@@ -234,6 +241,8 @@ export const it: typeof en = {
   versionHistory: 'Cronologia versioni',
   versionN: (version) => `Versione ${version}`,
   publishV: (version) => `Pubblica v${version}`,
+  nothingToPublish: (liveVersion) =>
+    `Niente di nuovo da pubblicare rispetto alla v${liveVersion}.`,
 
   publishDialog: {
     confirmFirst: (name) => `Vuoi pubblicare ${name}?`,
@@ -275,6 +284,7 @@ export const it: typeof en = {
     showQr: 'Mostra il codice QR',
     firstPublished: 'Prima pubblicazione',
     status: 'Stato',
+    unpublished: 'Ritiro',
     lastVersion: 'Ultima versione',
     passportIdKept: 'ID passaporto · mantenuto',
     publishAgain: (nextVersion) =>
@@ -358,11 +368,12 @@ export const it: typeof en = {
     pendingSaved: (when, who) =>
       `modifiche salvate ${when} da ${who} · non ancora pubblicate`,
     nothingPending: 'modifiche salvate · niente di nuovo da pubblicare',
+    savedChanges: 'modifiche salvate',
     removed: 'Rimosso',
     added: 'Aggiunto',
     onlyChanged: 'Solo le sezioni modificate sono espanse.',
-    sameAsSaved: (from) =>
-      `I dati salvati sono quelli della versione ${from}: niente di nuovo da pubblicare.`,
+    sameAsSaved: (from, live) =>
+      `I dati salvati sono quelli della versione ${from}${live ? ': niente di nuovo da pubblicare' : ''}.`,
     sameContent: (from, to) =>
       `Le versioni ${from} e ${to} hanno lo stesso contenuto.`,
     noChanges: 'Nessuna modifica',
