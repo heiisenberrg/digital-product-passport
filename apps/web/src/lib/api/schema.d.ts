@@ -1105,9 +1105,9 @@ export interface components {
         User: {
             /** Format: uuid */
             id: string;
-            /** @example Marco Bianchi */
+            /** @example Nordvik Editor */
             name: string;
-            /** @example marco.bianchi@nordvik.example */
+            /** @example editor@nordvik.io */
             email: string;
             /** @enum {string} */
             role: "ADMIN" | "EDITOR";
@@ -1517,7 +1517,7 @@ export interface components {
                 savedAt: string;
                 /**
                  * @description Who made the latest save.
-                 * @example Elena Rossi
+                 * @example Nordvik Admin
                  */
                 savedBy: string;
             } | null;
@@ -1531,7 +1531,7 @@ export interface components {
             publishedAt: string;
             /**
              * @description The name of the user who published it.
-             * @example Elena Rossi
+             * @example Nordvik Admin
              */
             publishedBy: string;
             /** @description Hex SHA-256 of the version’s content, saved when published. */
@@ -1546,7 +1546,7 @@ export interface components {
             publishedAt: string;
             /**
              * @description The name of the user who published it.
-             * @example Elena Rossi
+             * @example Nordvik Admin
              */
             publishedBy: string;
             /** @description Hex SHA-256 of the version’s content, saved when published. */
@@ -2186,7 +2186,7 @@ export interface components {
             actor: {
                 /** Format: uuid */
                 id: string;
-                /** @example Elena Rossi */
+                /** @example Nordvik Admin */
                 name: string;
             };
             action: components["schemas"]["AuditAction"];
@@ -2281,7 +2281,7 @@ export interface components {
             actor: {
                 /** Format: uuid */
                 id: string;
-                /** @example Elena Rossi */
+                /** @example Nordvik Admin */
                 name: string;
             };
             action: components["schemas"]["AuditAction"];

@@ -112,7 +112,7 @@ const historyEntryShape = {
   at: z.iso.datetime().meta({ example: '2026-12-13T09:39:12.000Z' }),
   actor: z.object({
     id: z.uuid(),
-    name: z.string().meta({ example: 'Elena Rossi' }),
+    name: z.string().meta({ example: 'Nordvik Admin' }),
   }),
   action: auditActionSchema,
   entity: z

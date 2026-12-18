@@ -5,8 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
  * database (`docker compose up`, or CI's services). Nothing is started here.
  *
  *   E2E_BASE_URL        the web app (default http://localhost:3000)
- *   E2E_ADMIN_EMAIL     the seeded administrator (default Elena Rossi)
- *   E2E_ADMIN_PASSWORD  her password: SEED_ADMIN_PASSWORD
+ *   E2E_ADMIN_EMAIL     the seeded administrator (default admin@nordvik.io)
+ *   E2E_ADMIN_PASSWORD  the administrator password (SEED_ADMIN_PASSWORD)
  */
 const CI = Boolean(process.env['CI']);
 

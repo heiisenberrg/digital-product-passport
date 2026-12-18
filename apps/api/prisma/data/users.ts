@@ -9,19 +9,19 @@ export interface SeedUser {
 }
 
 /**
- * The two people of the design: one of each role, so both can be tried.
- * Passwords never live in the code: the seed reads them from the environment.
+ * The local demo uses the same account names and emails as the hosted demo.
+ * Each environment supplies its own passwords.
  */
 export const SEED_USERS: readonly SeedUser[] = [
   {
-    name: 'Elena Rossi',
-    email: 'elena.rossi@nordvik.example',
+    name: 'Nordvik Admin',
+    email: 'admin@nordvik.io',
     role: 'ADMIN',
     passwordEnv: 'SEED_ADMIN_PASSWORD',
   },
   {
-    name: 'Marco Bianchi',
-    email: 'marco.bianchi@nordvik.example',
+    name: 'Nordvik Editor',
+    email: 'editor@nordvik.io',
     role: 'EDITOR',
     passwordEnv: 'SEED_EDITOR_PASSWORD',
   },

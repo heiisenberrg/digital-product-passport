@@ -2,8 +2,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { expect, type Page } from '@playwright/test';
 
 /** The seeded administrator (apps/api/prisma/seed.ts). */
-export const ADMIN_EMAIL =
-  process.env['E2E_ADMIN_EMAIL'] ?? 'elena.rossi@nordvik.example';
+export const ADMIN_EMAIL = process.env['E2E_ADMIN_EMAIL'] ?? 'admin@nordvik.io';
 
 export function adminPassword(): string {
   const password = process.env['E2E_ADMIN_PASSWORD'];

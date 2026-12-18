@@ -18,8 +18,8 @@ vi.mock('next/navigation', () => ({
 
 const ME = {
   id: 'u1',
-  email: 'elena.rossi@nordvik.example',
-  name: 'Elena Rossi',
+  email: 'admin@nordvik.io',
+  name: 'Nordvik Admin',
   role: 'ADMIN',
   organization: { id: 'o1', name: 'Nordvik Outdoor' },
 };
@@ -37,8 +37,8 @@ const USERS = [
   },
   {
     id: 'u2',
-    name: 'Marco Bianchi',
-    email: 'marco.bianchi@nordvik.example',
+    name: 'Nordvik Editor',
+    email: 'editor@nordvik.io',
     role: 'EDITOR',
     isActive: true,
     lastLoginAt: '2026-03-02T12:00:00Z',
@@ -122,17 +122,17 @@ describe('UsersView', () => {
     expect(screen.getByText('Amministratore')).toBeInTheDocument();
     expect(screen.getByText('Disattivato')).toBeInTheDocument();
     expect(screen.getByText('(tu)')).toBeInTheDocument();
-    // Marco's last sign-in, as an Italian date.
+    // The editor’s last sign-in, as an Italian date.
     expect(screen.getByText('2 mar 2026')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Riattiva Jonas Holm' }),
     ).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole('button', { name: 'Disattiva Marco Bianchi' }),
+      screen.getByRole('button', { name: 'Disattiva Nordvik Editor' }),
     );
     const dialog = await screen.findByRole('alertdialog', {
-      name: 'Disattivare Marco Bianchi?',
+      name: 'Disattivare Nordvik Editor?',
     });
     expect(
       within(dialog).getByRole('button', { name: 'Annulla' }),
@@ -143,10 +143,10 @@ describe('UsersView', () => {
     const { user } = renderWithProviders(<UsersView />, { locale: 'it' });
 
     await user.click(
-      await screen.findByRole('button', { name: 'Disattiva Elena Rossi' }),
+      await screen.findByRole('button', { name: 'Disattiva Nordvik Admin' }),
     );
     const dialog = await screen.findByRole('alertdialog', {
-      name: 'Non puoi disattivare Elena Rossi',
+      name: 'Non puoi disattivare Nordvik Admin',
     });
     expect(dialog).toHaveTextContent(
       'Non puoi disattivare l’ultimo amministratore attivo.',

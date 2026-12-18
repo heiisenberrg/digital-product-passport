@@ -54,3 +54,18 @@ test('pages forbid framing and sniffing; API answers keep their own', async ({
   expect(policies).toHaveLength(1);
   expect(policies[0]?.value).toContain("default-src 'self'");
 });
+
+test('the seeded editor can sign in directly and cannot list users', async ({
+  request,
+}) => {
+  const password = process.env['SEED_EDITOR_PASSWORD'];
+  test.skip(!password, 'Set SEED_EDITOR_PASSWORD to check the seeded editor.');
+  const login = await request.post('/api/auth/login', {
+    data: { email: 'editor@nordvik.io', password },
+  });
+  expect(login.status()).toBe(200);
+  expect(await login.json()).toMatchObject({ user: { role: 'EDITOR' } });
+  expect((await request.get('/api/dashboard')).status()).toBe(200);
+  expect((await request.get('/api/users')).status()).toBe(403);
+  expect((await request.post('/api/auth/logout')).status()).toBe(204);
+});

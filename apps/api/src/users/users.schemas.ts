@@ -57,8 +57,8 @@ export type UpdateUserBody = z.infer<typeof updateUserBodySchema>;
 export const userSchema = z
   .object({
     id: z.uuid(),
-    name: z.string().meta({ example: 'Marco Bianchi' }),
-    email: z.string().meta({ example: 'marco.bianchi@nordvik.example' }),
+    name: z.string().meta({ example: 'Nordvik Editor' }),
+    email: z.string().meta({ example: 'editor@nordvik.io' }),
     role: z.enum(['ADMIN', 'EDITOR']),
     isActive: z.boolean(),
     lastLoginAt: z.iso

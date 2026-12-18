@@ -5579,11 +5579,11 @@
           },
           "name": {
             "type": "string",
-            "example": "Marco Bianchi"
+            "example": "Nordvik Editor"
           },
           "email": {
             "type": "string",
-            "example": "marco.bianchi@nordvik.example"
+            "example": "editor@nordvik.io"
           },
           "role": {
             "type": "string",
@@ -6693,7 +6693,7 @@
               "savedBy": {
                 "type": "string",
                 "description": "Who made the latest save.",
-                "example": "Elena Rossi"
+                "example": "Nordvik Admin"
               }
             },
             "required": [
@@ -6733,7 +6733,7 @@
           "publishedBy": {
             "type": "string",
             "description": "The name of the user who published it.",
-            "example": "Elena Rossi"
+            "example": "Nordvik Admin"
           },
           "contentHash": {
             "type": "string",
@@ -6771,7 +6771,7 @@
           "publishedBy": {
             "type": "string",
             "description": "The name of the user who published it.",
-            "example": "Elena Rossi"
+            "example": "Nordvik Admin"
           },
           "contentHash": {
             "type": "string",
@@ -8489,7 +8489,7 @@
               },
               "name": {
                 "type": "string",
-                "example": "Elena Rossi"
+                "example": "Nordvik Admin"
               }
             },
             "required": [
@@ -8734,7 +8734,7 @@
               },
               "name": {
                 "type": "string",
-                "example": "Elena Rossi"
+                "example": "Nordvik Admin"
               }
             },
             "required": [

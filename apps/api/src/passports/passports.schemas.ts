@@ -293,7 +293,7 @@ export const passportVersionSummarySchema = z
     publishedBy: z
       .string()
       .describe('The name of the user who published it.')
-      .meta({ example: 'Elena Rossi' }),
+      .meta({ example: 'Nordvik Admin' }),
     contentHash: z
       .string()
       .regex(/^[0-9a-f]{64}$/)
@@ -318,7 +318,7 @@ export const versionHistorySchema = z
         savedBy: z
           .string()
           .describe('Who made the latest save.')
-          .meta({ example: 'Elena Rossi' }),
+          .meta({ example: 'Nordvik Admin' }),
       })
       .nullable()
       .describe(
