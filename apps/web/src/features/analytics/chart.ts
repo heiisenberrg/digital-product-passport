@@ -58,20 +58,20 @@ function parts(day: string) {
 }
 
 /** "Saturday" · "sabato": a 7-day period names its days. */
-export function weekdayOf(day: string, locale: Locale = 'en'): string {
+export function weekdayOf(day: string, locale: Locale): string {
   const { weekday, utc } = parts(day);
   return locale === 'it' ? IT_WEEKDAY.format(utc) : weekday;
 }
 
 /** "Sat" · "sab": under a week's bars. */
-export function shortWeekdayOf(day: string, locale: Locale = 'en'): string {
+export function shortWeekdayOf(day: string, locale: Locale): string {
   return locale === 'it'
     ? IT_SHORT_WEEKDAY.format(parts(day).utc)
-    : weekdayOf(day).slice(0, 3);
+    : weekdayOf(day, 'en').slice(0, 3);
 }
 
 /** "12 Dec" · "12 dic". */
-export function dayMonthOf(day: string, locale: Locale = 'en'): string {
+export function dayMonthOf(day: string, locale: Locale): string {
   const { date, month, utc } = parts(day);
   return locale === 'it' ? IT_DAY_MONTH.format(utc) : `${date} ${month}`;
 }
@@ -80,7 +80,7 @@ export function dayMonthOf(day: string, locale: Locale = 'en'): string {
  * The labels under the bars. Over 7 days every day is named, "Mon 7"; over
  * 30 or 90, seven dates spread across ("14 Nov"). The last is "Today".
  */
-export function axisLabels(days: string[], locale: Locale = 'en'): string[] {
+export function axisLabels(days: string[], locale: Locale): string[] {
   const { today } = messagesFor(locale).insights;
   const last = days.length - 1;
   if (days.length <= 7) {

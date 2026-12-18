@@ -52,6 +52,9 @@ export const en = {
     downloadPng: 'Download PNG',
     passportLink: 'Passport link',
     copyPassportLink: 'Copy passport link',
+    /** Beside a withdrawn passport's greyed code, where its downloads were. */
+    withdrawn:
+      'This passport is withdrawn: its QR code and link show ‘This passport is no longer available’.',
   },
 
   /** The editor rail's "Product passport" card. */
@@ -276,6 +279,8 @@ export const it: typeof en = {
     downloadPng: 'Scarica PNG',
     passportLink: 'Link del passaporto',
     copyPassportLink: 'Copia il link del passaporto',
+    withdrawn:
+      'Questo passaporto è ritirato: il codice QR e il link mostrano ‘Questo passaporto non è più disponibile’.',
   },
 
   statusCard: {

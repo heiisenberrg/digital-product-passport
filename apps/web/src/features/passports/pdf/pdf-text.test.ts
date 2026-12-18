@@ -11,12 +11,14 @@ import {
 
 describe('pdfFileName', () => {
   it('names the file after the SKU', () => {
-    expect(pdfFileName('NVK-JKT-2041')).toBe('NVK-JKT-2041-passport.pdf');
+    expect(pdfFileName('NVK-JKT-2041', 'en')).toBe('NVK-JKT-2041-passport.pdf');
   });
 
   it('keeps only what is safe in a file name', () => {
-    expect(pdfFileName(' NVK/JKT 2041"x ')).toBe('NVK-JKT-2041-x-passport.pdf');
-    expect(pdfFileName('///')).toBe('product-passport.pdf');
+    expect(pdfFileName(' NVK/JKT 2041"x ', 'en')).toBe(
+      'NVK-JKT-2041-x-passport.pdf',
+    );
+    expect(pdfFileName('///', 'en')).toBe('product-passport.pdf');
   });
 });
 
@@ -40,6 +42,7 @@ describe('the footer', () => {
         new Date(2026, 11, 13, 9, 30),
         3,
         'https://dpp.example.com/passport/7c9e6679',
+        'en',
       ),
     ).toBe(
       'Generated 13 Dec 2026 from passport version 3 · https://dpp.example.com/passport/7c9e6679',
@@ -47,7 +50,7 @@ describe('the footer', () => {
   });
 
   it('numbers the pages', () => {
-    expect(pageOf(1, 2)).toBe('Page 1 of 2');
+    expect(pageOf(1, 2, 'en')).toBe('Page 1 of 2');
   });
 });
 
@@ -69,13 +72,16 @@ describe('hardWrap', () => {
 describe('sustainabilityFigures', () => {
   it('words the four figures as the passport page does', () => {
     expect(
-      sustainabilityFigures({
-        carbonFootprintKgCo2e: 14.2,
-        waterConsumptionLiters: 1234.5,
-        recycledContentPct: 76,
-        repairabilityScore: 8.4,
-        isRecyclable: true,
-      }),
+      sustainabilityFigures(
+        {
+          carbonFootprintKgCo2e: 14.2,
+          waterConsumptionLiters: 1234.5,
+          recycledContentPct: 76,
+          repairabilityScore: 8.4,
+          isRecyclable: true,
+        },
+        'en',
+      ),
     ).toEqual([
       { label: 'Carbon footprint', value: '14.2 kg CO₂e' },
       { label: 'Water consumption', value: '1,234.5 litres' },
@@ -85,22 +91,25 @@ describe('sustainabilityFigures', () => {
   });
 
   it('says when one is missing', () => {
-    const [carbon] = sustainabilityFigures({
-      carbonFootprintKgCo2e: null,
-      waterConsumptionLiters: null,
-      recycledContentPct: null,
-      repairabilityScore: null,
-      isRecyclable: null,
-    });
+    const [carbon] = sustainabilityFigures(
+      {
+        carbonFootprintKgCo2e: null,
+        waterConsumptionLiters: null,
+        recycledContentPct: null,
+        repairabilityScore: null,
+        isRecyclable: null,
+      },
+      'en',
+    );
     expect(carbon?.value).toBe('Not filled in yet');
   });
 });
 
 describe('yesNo', () => {
   it('answers yes, no, or not stated', () => {
-    expect(yesNo(true)).toBe('Yes');
-    expect(yesNo(false)).toBe('No');
-    expect(yesNo(null)).toBe('Not stated');
+    expect(yesNo(true, 'en')).toBe('Yes');
+    expect(yesNo(false, 'en')).toBe('No');
+    expect(yesNo(null, 'en')).toBe('Not stated');
   });
 });
 

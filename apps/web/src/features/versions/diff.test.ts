@@ -173,7 +173,7 @@ describe('diffWords', () => {
 });
 
 describe('diffPassports', () => {
-  const diff = diffPassports(V2, V3);
+  const diff = diffPassports(V2, V3, 'en');
 
   it('lists each material added, removed or changed, with both totals', () => {
     expect(diff.materials.items).toEqual([
@@ -227,10 +227,14 @@ describe('diffPassports', () => {
       { key: 'images', changed: true },
       { key: 'sustainability', changed: false },
     ]);
-    const rebranded = diffPassports(V2, {
-      ...V2,
-      organization: { ...V2.organization, brandColor: '#D12D23' },
-    });
+    const rebranded = diffPassports(
+      V2,
+      {
+        ...V2,
+        organization: { ...V2.organization, brandColor: '#D12D23' },
+      },
+      'en',
+    );
     expect(rebranded.organization).toEqual([
       { label: 'Brand colour', before: '#2F3281', after: '#D12D23' },
     ]);
@@ -241,12 +245,16 @@ describe('diffPassports', () => {
   });
 
   it('compares figures, fields and a reordered gallery', () => {
-    const next = diffPassports(V2, {
-      ...V2,
-      product: { ...V2.product, productionDate: null, sku: 'NVK-JKT-2042' },
-      sustainability: { ...FIGURES, carbonFootprintKgCo2e: 13.8 },
-      gallery: [...V2.gallery].reverse(),
-    });
+    const next = diffPassports(
+      V2,
+      {
+        ...V2,
+        product: { ...V2.product, productionDate: null, sku: 'NVK-JKT-2042' },
+        sustainability: { ...FIGURES, carbonFootprintKgCo2e: 13.8 },
+        gallery: [...V2.gallery].reverse(),
+      },
+      'en',
+    );
     expect(next.general.fields).toEqual([
       { label: 'SKU', before: 'NVK-JKT-2041', after: 'NVK-JKT-2042' },
       { label: 'Production date', before: '14 Sep 2026', after: null },
@@ -263,13 +271,17 @@ describe('diffPassports', () => {
   });
 
   it('notices a gallery image’s new description, matched by its file', () => {
-    const described = diffPassports(V2, {
-      ...V2,
-      gallery: [
-        { url: '/files/g2', altText: 'Hood up' },
-        { url: '/files/g1', altText: null },
-      ],
-    });
+    const described = diffPassports(
+      V2,
+      {
+        ...V2,
+        gallery: [
+          { url: '/files/g2', altText: 'Hood up' },
+          { url: '/files/g1', altText: null },
+        ],
+      },
+      'en',
+    );
     expect(described.images.gallery.altTexts).toEqual([
       { url: '/files/g2', position: 1, before: null, after: 'Hood up' },
     ]);
@@ -280,14 +292,18 @@ describe('diffPassports', () => {
   });
 
   it('notices a material or certification renamed only in case', () => {
-    const renamed = diffPassports(V2, {
-      ...V2,
-      materials: [
-        { ...POLYAMIDE, name: 'Recycled Polyamide (face fabric)' },
-        ...V2.materials.slice(1),
-      ],
-      certifications: [{ ...V2.certifications[0]!, name: 'Bluesign' }],
-    });
+    const renamed = diffPassports(
+      V2,
+      {
+        ...V2,
+        materials: [
+          { ...POLYAMIDE, name: 'Recycled Polyamide (face fabric)' },
+          ...V2.materials.slice(1),
+        ],
+        certifications: [{ ...V2.certifications[0]!, name: 'Bluesign' }],
+      },
+      'en',
+    );
     expect(renamed.materials.items).toEqual([
       {
         kind: 'changed',

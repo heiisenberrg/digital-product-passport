@@ -40,7 +40,7 @@ async function fromApi(path: string, forwardedFor?: string): Promise<Buffer> {
 export async function renderPassportPdf(
   passport: PublicPassport,
   generatedAt: Date = new Date(),
-  locale: Locale = 'en',
+  locale: Locale,
   forwardedFor?: string,
 ): Promise<Buffer> {
   const record = passport.passport;

@@ -168,6 +168,32 @@ test.describe('layout', () => {
       await everyPageFits(page, testInfo, width, `${width} px`);
     });
   }
+
+  // The design's widest frame: the table and the selected passport side by
+  // side, and nothing scrolls sideways, not even the table inside its card.
+  test('the passports table fits beside its panel at 1440 px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/passports');
+    await settle(page);
+    await noHorizontalScroll(page);
+    await scrollingBoxesHoldTheirContent(page);
+
+    const table = page.getByRole('table', { name: 'Passports' });
+    const tableBox = await table.boundingBox();
+    const panelBox = await page.getByRole('complementary').boundingBox();
+    expect(panelBox!.x, 'the panel beside the table').toBeGreaterThan(
+      tableBox!.x,
+    );
+    const { scrollWidth, clientWidth } = await table.evaluate((element) => ({
+      scrollWidth: element.parentElement!.scrollWidth,
+      clientWidth: element.parentElement!.clientWidth,
+    }));
+    expect(scrollWidth, 'the table’s scroll box').toBeLessThanOrEqual(
+      clientWidth,
+    );
+  });
 });
 
 // A browser with scripts off gets the server's HTML and nothing else: the

@@ -7,13 +7,13 @@ import { SECTIONS, sectionLabel } from './sections';
 describe('the English kept in code', () => {
   it('matches the word file for each editor section', () => {
     for (const section of SECTIONS) {
-      expect(sectionLabel(section.key)).toBe(section.label);
+      expect(sectionLabel(section.key, 'en')).toBe(section.label);
     }
   });
 
   it('matches the word file for each document slot', () => {
     for (const kind of DOCUMENT_KINDS) {
-      expect(documentName(kind)).toBe(DOCUMENT_NAMES[kind]);
+      expect(documentName(kind, 'en')).toBe(DOCUMENT_NAMES[kind]);
     }
   });
 });

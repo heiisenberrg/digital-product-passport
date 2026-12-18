@@ -58,7 +58,7 @@ export function PassportPdf({
   cover,
   logo,
   generatedAt,
-  locale = 'en',
+  locale,
 }: {
   passport: PublicPassport;
   record: PassportRecord;
@@ -66,7 +66,7 @@ export function PassportPdf({
   cover: PdfImage | null;
   logo: PdfImage | null;
   generatedAt: Date;
-  locale?: Locale;
+  locale: Locale;
 }) {
   const t = messagesFor(locale);
   const fmt = formatsFor(locale);

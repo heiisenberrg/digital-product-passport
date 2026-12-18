@@ -108,7 +108,7 @@ export class PdfStore {
 export function pdfKey(
   passport: PublicPassport,
   day: string,
-  locale: Locale = 'en',
+  locale: Locale,
 ): string {
   return createHash('sha256')
     .update(locale)

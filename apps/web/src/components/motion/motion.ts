@@ -6,7 +6,7 @@
  *
  * The rules: only transform and opacity move (plus a tick's stroke and a QR
  * code's clip); a one-off takes 600 ms or less and plays once; only the
- * sign-in hero loops, slowly.
+ * sign-in hero repeats, slowly, and it stops within five seconds.
  */
 
 /**
@@ -122,12 +122,24 @@ export function play(frames: Keyframes, durationMs: number, delayMs = 0) {
   };
 }
 
-/** Repeats `keyframes` for good, softly: the sign-in hero only. */
+/**
+ * Motion that starts by itself, sits beside other content and lasts over
+ * five seconds needs a way to pause it (WCAG 2.2.2). The sign-in hero's
+ * stops within that time instead.
+ */
+export const MOTION_LIMIT = 5000;
+
+/**
+ * Repeats `keyframes` softly, as many times as fit in MOTION_LIMIT, then
+ * stops: the sign-in hero only. Its keyframes end where they start, so the
+ * stop shows no jump.
+ */
 export function loop(frames: Keyframes, durationMs: number) {
+  const times = Math.max(1, Math.floor(MOTION_LIMIT / durationMs));
   return {
     ...frames.rule,
     [MOTION_OK]: {
-      animation: `${frames.name} ${durationMs}ms ease-in-out infinite`,
+      animation: `${frames.name} ${Math.min(durationMs, MOTION_LIMIT)}ms ease-in-out ${times}`,
     },
   };
 }

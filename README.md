@@ -127,7 +127,7 @@ Run from the repository root.
 | `pnpm typecheck` | TypeScript in both apps and the Playwright tests |
 | `pnpm test` | Unit tests of both apps and the web app's component tests (Vitest) |
 | `pnpm test:int` | The API's integration tests: the real app on a real database (see *Tests*) |
-| `pnpm --filter api test:cov` | Both of the API's suites with coverage; fails below 80 % |
+| `pnpm --filter api test:cov` | Both of the API's suites with coverage; fails below 95 % (85 % of branches) |
 | `pnpm test:e2e` | Playwright: the running stack in a browser, with axe (see *Tests*) |
 | `pnpm format:check` | Prettier, as CI runs it (`pnpm --filter <app> format` fixes) |
 | `pnpm db:migrate` | Applies new migrations (`prisma migrate dev`), regenerates the client |
@@ -180,7 +180,7 @@ cache, rate limits counted in memory). Inside Docker the API uses the stack's ow
   automatically, so your data is never touched. Needs `docker compose up -d postgres redis`:
   the cache tests use database 15 of that Redis (or `REDIS_TEST_URL`); the others run
   without Redis. `pnpm --filter api test:cov` runs them with the unit tests and measures
-  coverage (about 97 % of statements); it fails below 80 %.
+  coverage (about 97 % of statements); it fails below 95 % (85 % of branches).
 - **End to end** (`pnpm test:e2e`): Playwright drives the running stack (`docker compose up`,
   or the apps built and started) in Chromium:
   - a journey: sign in, create a product, fill every tab (materials, sustainability, a cover
@@ -295,7 +295,8 @@ docker-compose.yml      the full stack, or only the database
   longer available; publishing again brings it back as the next version)
 - [x] Passport version history and diff: the editor's Version history lists every version
   (who published it, when, its content hash, which is live) and any saved changes not yet
-  published; each version opens as its passport page showed it, and Compare shows what
+  published, and the Passports page lists the selected passport's versions beside the
+  table; each version opens as its passport page showed it, and Compare shows what
   changed between two versions, or between the live one and the saved changes, section by
   section with a word-level diff of the description. Products with saved changes say
   "Published · changes pending" in the list and the editor, and the list counts them
@@ -330,7 +331,7 @@ docker-compose.yml      the full stack, or only the database
   as written, and the API's messages stay English (see ARCHITECTURE)
 - [x] Automated test suites and CI: component tests for the web app, a Playwright journey
   through the whole stack, axe on every page in light and dark, layouts at 375, 768 and
-  1280 px, and an 80 % coverage gate on the API (it is at about 97 %). GitHub Actions runs
+  1280 px, and a 95 % coverage gate on the API (it is at about 97 %). GitHub Actions runs
   all of it, plus lint, types, an OpenAPI drift check and both Docker images, on every pull
   request
 

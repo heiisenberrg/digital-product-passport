@@ -7,11 +7,11 @@ import type { PublicPassport } from '../components/PassportView';
  * The words of the passport's PDF that aren't the passport's own data, kept
  * apart from its layout so they can be tested. Also used by the browser (the
  * download's file name), so nothing here may be server-only. Each takes the
- * PDF's language last: English unless given.
+ * PDF's language last, always given.
  */
 
 /** "NVK-JKT-2041-passport.pdf" · "NVK-JKT-2041-passaporto.pdf": the SKU, safe in a file name. */
-export function pdfFileName(sku: string, locale: Locale = 'en'): string {
+export function pdfFileName(sku: string, locale: Locale): string {
   const safe = sku.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
   return `${safe || 'product'}-${messagesFor(locale).passport.pdf.fileWord}.pdf`;
 }
@@ -30,18 +30,14 @@ export function generatedLine(
   generatedAt: Date,
   version: number,
   url: string,
-  locale: Locale = 'en',
+  locale: Locale,
 ): string {
   const day = formatsFor(locale).shortDate(generatedAt);
   return messagesFor(locale).passport.pdf.generated(day, version, url);
 }
 
 /** "Page 1 of 2". */
-export function pageOf(
-  page: number,
-  total: number,
-  locale: Locale = 'en',
-): string {
+export function pageOf(page: number, total: number, locale: Locale): string {
   return messagesFor(locale).passport.pdf.pageOf(page, total);
 }
 
@@ -64,7 +60,7 @@ type Figures = NonNullable<PublicPassport['sustainability']>;
 /** The four figures as the passport page words them: "14.2 kg CO₂e", "86 litres", "76%", "8.4 / 10". */
 export function sustainabilityFigures(
   figures: Figures,
-  locale: Locale = 'en',
+  locale: Locale,
 ): { label: string; value: string }[] {
   const t = messagesFor(locale);
   const fmt = formatsFor(locale);
@@ -91,7 +87,7 @@ export function sustainabilityFigures(
 }
 
 /** "Yes", "No", or "Not stated" when it was left out (only in a preview). */
-export function yesNo(value: boolean | null, locale: Locale = 'en'): string {
+export function yesNo(value: boolean | null, locale: Locale): string {
   const t = messagesFor(locale);
   if (value === null) return t.passport.notStated;
   return value ? t.common.yes : t.common.no;

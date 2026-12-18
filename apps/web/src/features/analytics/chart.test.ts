@@ -33,7 +33,7 @@ describe('axisTop', () => {
 
 describe('axisLabels', () => {
   it('names every day of a week, today last', () => {
-    expect(axisLabels(daysTo13Dec(7))).toEqual([
+    expect(axisLabels(daysTo13Dec(7), 'en')).toEqual([
       'Mon 7',
       'Tue 8',
       'Wed 9',
@@ -45,7 +45,7 @@ describe('axisLabels', () => {
   });
 
   it('spreads seven dates evenly over a month', () => {
-    expect(axisLabels(daysTo13Dec(30))).toEqual([
+    expect(axisLabels(daysTo13Dec(30), 'en')).toEqual([
       '14 Nov',
       '19 Nov',
       '24 Nov',
@@ -57,7 +57,7 @@ describe('axisLabels', () => {
   });
 
   it('spreads seven dates over 90 days', () => {
-    const labels = axisLabels(daysTo13Dec(90));
+    const labels = axisLabels(daysTo13Dec(90), 'en');
     expect(labels).toHaveLength(7);
     expect(labels[0]).toBe('15 Sep');
     expect(labels[6]).toBe('Today');
@@ -66,8 +66,8 @@ describe('axisLabels', () => {
 
 describe('weekdayOf and dayMonthOf', () => {
   it('read the calendar day itself', () => {
-    expect(weekdayOf('2026-12-12')).toBe('Saturday');
-    expect(dayMonthOf('2026-09-01')).toBe('1 Sep');
+    expect(weekdayOf('2026-12-12', 'en')).toBe('Saturday');
+    expect(dayMonthOf('2026-09-01', 'en')).toBe('1 Sep');
   });
 });
 
@@ -111,6 +111,6 @@ describe('in Italian', () => {
     expect(weekdayOf('2026-12-12', 'it')).toBe('sabato');
     expect(shortWeekdayOf('2026-12-12', 'it')).toBe('sab');
     // English as before.
-    expect(shortWeekdayOf('2026-12-12')).toBe('Sat');
+    expect(shortWeekdayOf('2026-12-12', 'en')).toBe('Sat');
   });
 });

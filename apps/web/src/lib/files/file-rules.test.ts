@@ -35,7 +35,7 @@ describe('fileError', () => {
     [file('a.PNG', ''), IMAGE_RULE],
     [file('a.pdf', 'application/pdf', 20 * MB), PDF_RULE],
   ])('%#: accepts a file the API takes', (chosen, rule) => {
-    expect(fileError(chosen, rule)).toBeNull();
+    expect(fileError(chosen, rule, 'en')).toBeNull();
   });
 
   it.each([
@@ -65,7 +65,7 @@ describe('fileError', () => {
       'spec-sheet.pdf is 24 MB; PDFs can be up to 20 MB.',
     ],
   ])('%#: says why, in the design’s words', (chosen, rule, reason) => {
-    expect(fileError(chosen, rule)).toBe(reason);
+    expect(fileError(chosen, rule, 'en')).toBe(reason);
   });
 });
 
@@ -73,10 +73,10 @@ describe('refusalOf', () => {
   const pdf = file('manual.pdf', 'application/pdf', 2 * MB);
 
   it('reads a 415 as the wrong type and a 413 as too large', () => {
-    expect(refusalOf(pdf, PDF_RULE, apiError(415))).toBe(
+    expect(refusalOf(pdf, PDF_RULE, apiError(415), 'en')).toBe(
       'manual.pdf: only PDF files are accepted.',
     );
-    expect(refusalOf(pdf, PDF_RULE, apiError(413))).toBe(
+    expect(refusalOf(pdf, PDF_RULE, apiError(413), 'en')).toBe(
       'manual.pdf is 2 MB; PDFs can be up to 20 MB.',
     );
   });
@@ -87,12 +87,13 @@ describe('refusalOf', () => {
         pdf,
         PDF_RULE,
         apiError(422, [{ path: 'file', message: 'The gallery is full.' }]),
+        'en',
       ),
     );
     expect(container).toHaveTextContent('manual.pdf: The gallery is full.');
-    expect(refusalOf(pdf, PDF_RULE, new TypeError('Failed to fetch'))).toBe(
-      'manual.pdf: it couldn’t be uploaded.',
-    );
+    expect(
+      refusalOf(pdf, PDF_RULE, new TypeError('Failed to fetch'), 'en'),
+    ).toBe('manual.pdf: it couldn’t be uploaded.');
   });
 });
 

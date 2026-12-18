@@ -54,6 +54,7 @@ describe('the passport PDF', () => {
     renderToBuffer(
       <PassportPdf
         passport={shown}
+        locale="en"
         record={record}
         qrCode={qrCode}
         cover={withImages ? cover : null}

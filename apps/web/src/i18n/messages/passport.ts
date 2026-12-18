@@ -166,6 +166,9 @@ export const en = {
     downloadSvg: 'Download SVG',
     exportPdf: 'Export PDF',
     unpublish: 'Unpublish',
+    /** In place of a deleted product's version history. */
+    versionsAfterRestore:
+      'Its versions show again once the product is restored.',
     loading: 'Loading passports',
   },
 };
@@ -306,6 +309,8 @@ export const it: typeof en = {
     downloadSvg: 'Scarica SVG',
     exportPdf: 'Esporta PDF',
     unpublish: 'Ritira il passaporto',
+    versionsAfterRestore:
+      'Le versioni tornano visibili quando il prodotto viene ripristinato.',
     loading: 'Caricamento dei passaporti',
   },
 };

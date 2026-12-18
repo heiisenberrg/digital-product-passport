@@ -4,8 +4,8 @@ import { messagesFor } from '@/i18n/messages';
 import type { PublishReadiness } from './api';
 import type { EditorSection } from './sections';
 
-// Each function takes the interface's language last, English by default, so
-// a caller that passes none reads exactly as before.
+// Each function takes the interface's language last, always given: a caller
+// that forgets it doesn't compile, rather than showing English in Italian.
 
 /** One line of the rail's "Ready to publish" list. */
 export interface RequiredRow {
@@ -25,7 +25,7 @@ export interface OptionalRow {
 }
 
 /** 92 → "92%", 99.5 → "99.5%"; in Italian "99,5%". */
-export function formatPercent(value: number, locale: Locale = 'en'): string {
+export function formatPercent(value: number, locale: Locale): string {
   const rounded = Number(value.toFixed(2));
   return locale === 'en'
     ? `${rounded}%`
@@ -33,14 +33,14 @@ export function formatPercent(value: number, locale: Locale = 'en'): string {
 }
 
 /** "3 things needed to publish", "1 thing needed to publish". */
-export function thingsNeeded(count: number, locale: Locale = 'en'): string {
+export function thingsNeeded(count: number, locale: Locale): string {
   return messagesFor(locale).catalogue.readiness.thingsNeeded(count);
 }
 
 /** The required checks, in the rail's order. */
 export function requiredRows(
   readiness: PublishReadiness,
-  locale: Locale = 'en',
+  locale: Locale,
 ): RequiredRow[] {
   const words = messagesFor(locale).catalogue.readiness;
   const { details, coverImage, sustainability, materials } = readiness;
@@ -85,7 +85,7 @@ export function requiredRows(
 /** Certifications, documents and gallery: counted, never required. */
 export function optionalRows(
   readiness: PublishReadiness,
-  locale: Locale = 'en',
+  locale: Locale,
 ): OptionalRow[] {
   const words = messagesFor(locale).catalogue.readiness;
   const { certifications, documents, galleryImages } = readiness;
@@ -130,7 +130,7 @@ export function optionalRows(
 /** What the blocked publish dialog lists: only what's missing, each with its tab. */
 export function blockedItems(
   readiness: PublishReadiness,
-  locale: Locale = 'en',
+  locale: Locale,
 ): { label: string; section: EditorSection }[] {
   const words = messagesFor(locale).catalogue.readiness;
   const items: { label: string; section: EditorSection }[] = [];

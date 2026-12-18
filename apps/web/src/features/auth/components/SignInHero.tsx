@@ -53,7 +53,7 @@ export function SignInHero() {
           zIndex: -1,
           background:
             'radial-gradient(circle at 23% 82%, rgba(47, 50, 129, 0.9), rgba(47, 50, 129, 0) 49%)',
-          ...loop(KEYFRAMES.drift, 16000),
+          ...loop(KEYFRAMES.drift, 5000),
         },
       }}
     >
@@ -150,7 +150,7 @@ function PassportIllustration() {
           p: 4.5,
           display: 'flex',
           gap: 4,
-          ...loop(KEYFRAMES.float, 8000),
+          ...loop(KEYFRAMES.float, 2500),
         }}
       >
         <Box
@@ -219,7 +219,7 @@ function PassportIllustration() {
 }
 
 /**
- * The QR code, with a band of light sweeping down it every few seconds as if
+ * The QR code, with a band of light sweeping down it once on arrival as if
  * a phone were reading it. The band's last 3% is the bright line.
  */
 const SCANNED = {
@@ -235,7 +235,7 @@ const SCANNED = {
     background:
       'linear-gradient(to bottom, rgba(74, 79, 192, 0) 55%, rgba(74, 79, 192, 0.18) 97%, rgba(74, 79, 192, 0.9) 97%)',
     opacity: 0,
-    ...loop(KEYFRAMES.scan, 6000),
+    ...loop(KEYFRAMES.scan, 5000),
   },
 } as const;
 

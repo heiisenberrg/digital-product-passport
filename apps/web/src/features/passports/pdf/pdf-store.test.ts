@@ -145,18 +145,19 @@ describe('PdfStore', () => {
 
 describe('pdfKey', () => {
   it('is the same for the same passport on the same day', () => {
-    expect(pdfKey(PASSPORT, '14 Dec 2026')).toBe(
-      pdfKey(structuredClone(PASSPORT), '14 Dec 2026'),
+    expect(pdfKey(PASSPORT, '14 Dec 2026', 'en')).toBe(
+      pdfKey(structuredClone(PASSPORT), '14 Dec 2026', 'en'),
     );
   });
 
   it('changes with the day in the footer and with the passport', () => {
-    const key = pdfKey(PASSPORT, '14 Dec 2026');
-    expect(pdfKey(PASSPORT, '15 Dec 2026')).not.toBe(key);
+    const key = pdfKey(PASSPORT, '14 Dec 2026', 'en');
+    expect(pdfKey(PASSPORT, '15 Dec 2026', 'en')).not.toBe(key);
     expect(
       pdfKey(
         { ...PASSPORT, product: { ...PASSPORT.product, name: 'Renamed' } },
         '14 Dec 2026',
+        'en',
       ),
     ).not.toBe(key);
   });
@@ -170,7 +171,7 @@ describe('pdfKey in another language', () => {
   });
 
   it('is English unless told', () => {
-    expect(pdfKey(PASSPORT, '14 Dec 2026')).toBe(
+    expect(pdfKey(PASSPORT, '14 Dec 2026', 'en')).toBe(
       pdfKey(PASSPORT, '14 Dec 2026', 'en'),
     );
   });

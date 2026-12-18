@@ -26,9 +26,6 @@ export function sectionHref(productId: string, section: EditorSection): string {
 }
 
 /** The tab's name: "Materials", or "Materiali" with `locale` "it". */
-export function sectionLabel(
-  section: EditorSection,
-  locale: Locale = 'en',
-): string {
+export function sectionLabel(section: EditorSection, locale: Locale): string {
   return messagesFor(locale).catalogue.sections[section];
 }

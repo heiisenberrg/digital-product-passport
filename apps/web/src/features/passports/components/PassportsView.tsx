@@ -12,6 +12,7 @@ import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
+import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -22,6 +23,7 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import NextLink from 'next/link';
 import { useCallback, useId, useRef, useState } from 'react';
+import { visuallyHidden } from '@/components/a11y/visuallyHidden';
 import { Pagination } from '@/components/data/Pagination';
 import { SegmentedTabs } from '@/components/data/SegmentedTabs';
 import { CopyButton } from '@/components/feedback/CopyButton';
@@ -37,9 +39,12 @@ import {
   QrCodeImage,
   qrCodeSrc,
   type QrSubject,
+  WithdrawnNote,
 } from '@/features/products/components/QrCodeDialog';
 import { RestoreProductDialog } from '@/features/products/components/RestoreProductDialog';
 import { UnpublishDialog } from '@/features/products/components/UnpublishDialog';
+import { useVersionHistory } from '@/features/versions/api';
+import { VersionBadge } from '@/features/versions/components/VersionHistoryDrawer';
 import { useFormats, useMessages } from '@/i18n/I18nProvider';
 import { ApiError } from '@/lib/api/client';
 import { useSearchText } from '@/lib/search/useSearchText';
@@ -77,7 +82,11 @@ export function PassportsView() {
       setState({ ...state, page: 1, ...next }),
     [state, setState],
   );
-  const search = useCallback((q: string) => change({ q }), [change]);
+  // Typing replaces the history entry instead of adding one per word.
+  const search = useCallback(
+    (q: string) => setState({ ...state, page: 1, q }, 'replace'),
+    [state, setState],
+  );
   const [text, setText] = useSearchText(state.q, search);
   const resultsId = useId();
 
@@ -254,7 +263,14 @@ export function PassportsView() {
                   >
                     <Table
                       aria-label={t.common.passports}
-                      sx={{ minWidth: 960 }}
+                      sx={{
+                        // Beside the selected passport at 1440 px the card is
+                        // about 780 px wide: tighter cells, and headers that
+                        // wrap when they must, so every column fits in it.
+                        minWidth: 720,
+                        '& .MuiTableCell-root': { px: 2 },
+                        '& .MuiTableCell-head': { whiteSpace: 'normal' },
+                      }}
                     >
                       <TableHead>
                         <TableRow>
@@ -495,11 +511,13 @@ function PassportRow({
               borderRadius: '6px',
               bgcolor: 'common.white',
               overflow: 'hidden',
-              // A withdrawn passport's code, greyed: it leads to "no longer available".
-              '& img': { opacity: withdrawn ? 0.35 : 1 },
             }}
           >
-            <QrCodeImage productId={item.product.id} size={40} />
+            <QrCodeImage
+              productId={item.product.id}
+              size={40}
+              withdrawn={withdrawn}
+            />
           </ButtonBase>
           <ButtonBase
             aria-pressed={selected}
@@ -578,7 +596,16 @@ function PassportRow({
         <Typography variant="mono">{fmt.number(item.views)}</Typography>
       </TableCell>
       <TableCell align="right">
-        <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
+        {/* A narrow column puts Restore or Open editor under the icons, its
+            label on two lines if need be. */}
+        <Box
+          sx={{
+            display: 'inline-flex',
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            gap: 0.5,
+          }}
+        >
           <IconButton
             component="a"
             href={item.url}
@@ -588,12 +615,16 @@ function PassportRow({
           >
             <OpenInNewOutlined sx={{ fontSize: 20 }} />
           </IconButton>
-          <IconButton
-            aria-label={t.passport.list.downloadQr(name)}
-            onClick={onShowQr}
-          >
-            <DownloadOutlined sx={{ fontSize: 20 }} />
-          </IconButton>
+          {/* A withdrawn passport's code has nothing to download: the
+              thumbnail still opens it, greyed. */}
+          {!withdrawn && (
+            <IconButton
+              aria-label={t.passport.list.downloadQr(name)}
+              onClick={onShowQr}
+            >
+              <DownloadOutlined sx={{ fontSize: 20 }} />
+            </IconButton>
+          )}
           {deleted && onRestore && (
             <Button
               variant="outlined"
@@ -602,7 +633,7 @@ function PassportRow({
               startIcon={<RestoreOutlined />}
               aria-label={t.passport.list.restoreProductOf(name)}
               onClick={onRestore}
-              sx={{ ml: 1.5, px: 2.5 }}
+              sx={{ ml: 1.5, px: 2.5, whiteSpace: 'normal' }}
             >
               {t.passport.list.restoreProduct}
             </Button>
@@ -615,7 +646,7 @@ function PassportRow({
               color="inherit"
               size="small"
               aria-label={t.passport.list.openEditorFor(name)}
-              sx={{ ml: 1.5, px: 2.5 }}
+              sx={{ ml: 1.5, px: 2.5, whiteSpace: 'normal' }}
             >
               {t.passport.list.openEditor}
             </Button>
@@ -627,8 +658,10 @@ function PassportRow({
 }
 
 /**
- * Beside the table: the selected passport's code, link and downloads (its
- * PDF while it is active), and Unpublish for administrators while it is.
+ * Beside the table: the selected passport's code and link, its downloads and
+ * PDF while it is active, its versions, and Unpublish for administrators
+ * while it is. A withdrawn one's code is greyed, with a note on where it
+ * leads now.
  */
 function SelectedPassport({
   id,
@@ -642,6 +675,7 @@ function SelectedPassport({
   const t = useMessages();
   const headingId = useId();
   const productId = item.product.id;
+  const active = item.status === 'ACTIVE';
   return (
     <Card
       component="aside"
@@ -688,40 +722,153 @@ function SelectedPassport({
           bgcolor: 'common.white',
         }}
       >
-        <QrCodeImage productId={productId} size={168} />
+        <QrCodeImage productId={productId} size={168} withdrawn={!active} />
       </Box>
+      {!active && <WithdrawnNote />}
       <PassportLinkField url={item.url} singleLine />
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-        <Button
-          variant="outlined"
-          color="inherit"
-          href={qrCodeSrc(productId, { format: 'png' })}
-          download
-          sx={{ flex: '1 1 120px' }}
-        >
-          {t.passport.list.downloadPng}
-        </Button>
-        <Button
-          variant="outlined"
-          color="inherit"
-          href={qrCodeSrc(productId, { format: 'svg' })}
-          download
-          sx={{ flex: '1 1 120px' }}
-        >
-          {t.passport.list.downloadSvg}
-        </Button>
-      </Box>
-      {item.status === 'ACTIVE' && (
-        <PdfButton publicId={item.publicId} icon={<DescriptionOutlined />}>
-          {t.passport.list.exportPdf}
-        </PdfButton>
+      {active && (
+        <>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+            <Button
+              variant="outlined"
+              color="inherit"
+              href={qrCodeSrc(productId, { format: 'png' })}
+              download
+              sx={{ flex: '1 1 120px' }}
+            >
+              {t.passport.list.downloadPng}
+            </Button>
+            <Button
+              variant="outlined"
+              color="inherit"
+              href={qrCodeSrc(productId, { format: 'svg' })}
+              download
+              sx={{ flex: '1 1 120px' }}
+            >
+              {t.passport.list.downloadSvg}
+            </Button>
+          </Box>
+          <PdfButton publicId={item.publicId} icon={<DescriptionOutlined />}>
+            {t.passport.list.exportPdf}
+          </PdfButton>
+        </>
       )}
+      {/* One per product: while the next list loads, the hook keeps the
+          last one on screen, and it mustn't be another product's. */}
+      <PassportVersions key={productId} item={item} />
       {onUnpublish && (
         <Button variant="outlined" color="inherit" onClick={onUnpublish}>
           {t.passport.list.unpublish}
         </Button>
       )}
     </Card>
+  );
+}
+
+/**
+ * "Version history": every published version, newest first, each linking to
+ * its page, with when and by whom it was published. The API reads no
+ * versions of a deleted product, so its history waits for a restore.
+ */
+function PassportVersions({ item }: { item: PassportListItem }) {
+  const t = useMessages();
+  const fmt = useFormats();
+  const words = t.publishing.history;
+  const headingId = useId();
+  const { id, deletedAt } = item.product;
+  const history = useVersionHistory(
+    // The versions change when the passport is published or withdrawn.
+    { id, updatedAt: item.withdrawal?.at ?? item.publishedAt },
+    { enabled: deletedAt === null },
+  );
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Typography
+        id={headingId}
+        component="h3"
+        sx={{ m: 0, fontSize: 14, fontWeight: 600 }}
+      >
+        {t.publishing.versionHistory}
+      </Typography>
+      {deletedAt !== null ? (
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+          {t.passport.list.versionsAfterRestore}
+        </Typography>
+      ) : history.isPending ? (
+        <Stack
+          role="status"
+          aria-busy="true"
+          aria-label={words.loading}
+          sx={{ gap: 2.5, py: 2.5 }}
+        >
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} variant="rounded" height={24} />
+          ))}
+        </Stack>
+      ) : history.isError ? (
+        <Alert
+          severity="error"
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => void history.refetch()}
+            >
+              {t.common.retry}
+            </Button>
+          }
+        >
+          {words.failed}
+        </Alert>
+      ) : (
+        <Box
+          component="ol"
+          aria-labelledby={headingId}
+          sx={{ m: 0, p: 0, listStyle: 'none' }}
+        >
+          {history.data.versions.map((version) => (
+            <Box
+              component="li"
+              key={version.version}
+              sx={{
+                borderBottom: 1,
+                borderColor: 'dpp.separator',
+                '&:last-of-type': { borderBottom: 0 },
+              }}
+            >
+              <Link
+                component={NextLink}
+                href={`/products/${id}/versions/${version.version}`}
+                color="inherit"
+                underline="hover"
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  py: 2.5,
+                  fontSize: 13,
+                  lineHeight: '18px',
+                }}
+              >
+                <VersionBadge version={version.version} live={version.live} />
+                <span>
+                  <Box component="span" sx={visuallyHidden}>
+                    {t.publishing.versionN(version.version)} ·{' '}
+                  </Box>
+                  {version.live && (
+                    <Box component="strong" sx={{ fontWeight: 600 }}>
+                      {words.live} ·{' '}
+                    </Box>
+                  )}
+                  {fmt.dateTime(new Date(version.publishedAt))} ·{' '}
+                  {version.publishedBy}
+                </span>
+              </Link>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Box>
   );
 }
 

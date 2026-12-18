@@ -12,7 +12,7 @@ type Entry = Pick<
 
 // Each language words a sentence its own way, so the sentences live in the
 // word file (messages/insights.ts), one per kind of change. These functions
-// pick the sentence and what it names; `locale` is English unless given.
+// pick the sentence and what it names, in `locale`.
 
 /**
  * Which sentence tells an entry: its action, or for a user's update that
@@ -49,7 +49,7 @@ function partsOf({ entity, details }: Entry, locale: Locale): AuditParts {
  * The audit log's Action column: "Updated general information", "Published
  * passport v3", "Deleted product Fjord Fleece Mid Layer".
  */
-export function actionSummary(entry: Entry, locale: Locale = 'en'): string {
+export function actionSummary(entry: Entry, locale: Locale): string {
   const { summary } = messagesFor(locale).insights.audit;
   return summary[sentenceOf(entry)](partsOf(entry, locale));
 }
@@ -58,7 +58,7 @@ export function actionSummary(entry: Entry, locale: Locale = 'en'): string {
  * A product's history, after the person's name: "updated general
  * information", "published passport v3", "created the product".
  */
-export function historyPhrase(entry: Entry, locale: Locale = 'en'): string {
+export function historyPhrase(entry: Entry, locale: Locale): string {
   const { history } = messagesFor(locale).insights.audit;
   return history[sentenceOf(entry)](partsOf(entry, locale));
 }
@@ -83,7 +83,7 @@ const UNNAMED: ReadonlySet<Entry['action']> = new Set([
   'SIGNED_IN',
 ]);
 
-export function activity(entry: Entry, locale: Locale = 'en'): Activity {
+export function activity(entry: Entry, locale: Locale): Activity {
   const words = messagesFor(locale).insights.audit;
   const { action } = entry;
   const lead = words.activity[action];

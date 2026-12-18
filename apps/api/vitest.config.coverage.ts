@@ -2,9 +2,10 @@ import { defineConfig } from 'vitest/config';
 
 /**
  * Coverage of the unit and the integration suites together (`pnpm test:cov`),
- * each run with its own config. CI fails below 80 %. Needs what the
- * integration suite needs: the database (DATABASE_URL) and, for the cache
- * tests, Redis.
+ * each run with its own config. CI fails below 95 % (85 % of branches),
+ * just under today's figures, so coverage can't quietly slide. Needs what
+ * the integration suite needs: the database (DATABASE_URL) and, for the
+ * cache tests, Redis.
  */
 export default defineConfig({
   test: {
@@ -24,7 +25,7 @@ export default defineConfig({
         'src/openapi-export.ts',
       ],
       reporter: ['text-summary', 'html', 'json-summary'],
-      thresholds: { lines: 80, statements: 80, functions: 80, branches: 80 },
+      thresholds: { lines: 95, statements: 95, functions: 95, branches: 85 },
     },
   },
 });

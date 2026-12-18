@@ -57,12 +57,12 @@ const isSvg = (file: File) =>
 /**
  * Why a chosen or dropped file can't be uploaded, in the design's words, or
  * null. The API checks the bytes again; this only saves a pointless upload.
- * In English unless `locale` says otherwise.
+ * In `locale`.
  */
 export function fileError(
   file: File,
   rule: FileRule,
-  locale: Locale = 'en',
+  locale: Locale,
 ): string | null {
   const words = messagesFor(locale).shell.files;
   if (rule === IMAGE_RULE && isSvg(file)) {
@@ -92,7 +92,7 @@ export function refusalOf(
   file: File,
   rule: FileRule,
   error: unknown,
-  locale: Locale = 'en',
+  locale: Locale,
 ): ReactNode {
   const words = messagesFor(locale).shell.files;
   if (!(error instanceof ApiError)) {

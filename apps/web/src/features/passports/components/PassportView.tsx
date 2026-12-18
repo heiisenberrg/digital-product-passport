@@ -53,13 +53,13 @@ const src = (url: string) => `/api${url}`;
  */
 export function PassportView({
   passport,
-  locale = 'en',
+  locale,
   exportPdf = false,
   languageSwitch = false,
   animate = true,
 }: {
   passport: PublicPassport;
-  locale?: Locale;
+  locale: Locale;
   exportPdf?: boolean;
   languageSwitch?: boolean;
   animate?: boolean;

@@ -15,7 +15,7 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { StatusPill } from '@/components/feedback/StatusPill';
 import { useToast } from '@/components/feedback/Toaster';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -82,7 +82,9 @@ export function UsersView() {
   // searching, the people who match.
   const users = useUsers();
   const [q, setQ] = useUrlState(readSearch, writeSearch);
-  const [text, setText] = useSearchText(q, setQ);
+  // Typing replaces the history entry instead of adding one per word.
+  const search = useCallback((next: string) => setQ(next, 'replace'), [setQ]);
+  const [text, setText] = useSearchText(q, search);
   const matching = useUsers(q, { enabled: q !== '' });
   const me = useCurrentUser().data;
   const toast = useToast();

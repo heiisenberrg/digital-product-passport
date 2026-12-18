@@ -36,13 +36,16 @@ const user = (name: string) => ({
 
 describe('actionSummary', () => {
   it('says what was done, naming what the entity alone doesn’t', () => {
-    expect(actionSummary(entry('PRODUCT_UPDATED'))).toBe(
+    expect(actionSummary(entry('PRODUCT_UPDATED'), 'en')).toBe(
       'Updated general information',
     );
     expect(
-      actionSummary(entry('PASSPORT_PUBLISHED', { details: { version: 3 } })),
+      actionSummary(
+        entry('PASSPORT_PUBLISHED', { details: { version: 3 } }),
+        'en',
+      ),
     ).toBe('Published passport v3');
-    expect(actionSummary(entry('PRODUCT_DELETED'))).toBe(
+    expect(actionSummary(entry('PRODUCT_DELETED'), 'en')).toBe(
       'Deleted product Arctic Trail Shell Jacket',
     );
     expect(
@@ -50,10 +53,14 @@ describe('actionSummary', () => {
         entry('CERTIFICATION_ADDED', {
           details: { name: 'Global Recycled Standard (GRS)' },
         }),
+        'en',
       ),
     ).toBe('Added certification Global Recycled Standard (GRS)');
     expect(
-      actionSummary(entry('IMAGE_REPLACED', { details: { image: 'cover' } })),
+      actionSummary(
+        entry('IMAGE_REPLACED', { details: { image: 'cover' } }),
+        'en',
+      ),
     ).toBe('Replaced cover image');
     expect(
       actionSummary(
@@ -61,6 +68,7 @@ describe('actionSummary', () => {
           entity: user('Sofia Lindqvist'),
           details: { role: 'EDITOR' },
         }),
+        'en',
       ),
     ).toBe('Created user Sofia Lindqvist · Editor');
   });
@@ -68,9 +76,12 @@ describe('actionSummary', () => {
   it('says plainly that someone signed in, naming no one else', () => {
     const signIn = entry('SIGNED_IN', { entity: user('Elena Rossi') });
 
-    expect(actionSummary(signIn)).toBe('Signed in');
+    expect(actionSummary(signIn, 'en')).toBe('Signed in');
     expect(actionSummary(signIn, 'it')).toBe('Accesso effettuato');
-    expect(activity(signIn)).toEqual({ lead: 'signed in', entity: false });
+    expect(activity(signIn, 'en')).toEqual({
+      lead: 'signed in',
+      entity: false,
+    });
     expect(activity(signIn, 'it')).toEqual({
       lead: 'ha effettuato l’accesso',
       entity: false,
@@ -81,6 +92,7 @@ describe('actionSummary', () => {
     const update = (changes: ProductHistoryEntry['changes']) =>
       actionSummary(
         entry('USER_UPDATED', { entity: user('Luca Ferrari'), changes }),
+        'en',
       );
     expect(
       update([{ field: 'role', before: 'Editor', after: 'Administrator' }]),
@@ -99,22 +111,29 @@ describe('actionSummary', () => {
 
 describe('historyPhrase', () => {
   it('reads on from the person’s name', () => {
-    expect(historyPhrase(entry('MATERIALS_UPDATED'))).toBe('updated materials');
-    expect(historyPhrase(entry('PRODUCT_CREATED'))).toBe('created the product');
+    expect(historyPhrase(entry('MATERIALS_UPDATED'), 'en')).toBe(
+      'updated materials',
+    );
+    expect(historyPhrase(entry('PRODUCT_CREATED'), 'en')).toBe(
+      'created the product',
+    );
     expect(
-      historyPhrase(entry('PASSPORT_PUBLISHED', { details: { version: 1 } })),
+      historyPhrase(
+        entry('PASSPORT_PUBLISHED', { details: { version: 1 } }),
+        'en',
+      ),
     ).toBe('published passport v1');
   });
 });
 
 describe('activity', () => {
   it('puts the entity’s name where the sentence needs it', () => {
-    expect(activity(entry('PRODUCT_UPDATED'))).toEqual({
+    expect(activity(entry('PRODUCT_UPDATED'), 'en')).toEqual({
       lead: 'updated',
       entity: true,
     });
     expect(
-      activity(entry('PASSPORT_PUBLISHED', { details: { version: 3 } })),
+      activity(entry('PASSPORT_PUBLISHED', { details: { version: 3 } }), 'en'),
     ).toEqual({ lead: 'published', entity: true, after: ' · version 3' });
     expect(
       activity(
@@ -122,9 +141,10 @@ describe('activity', () => {
           entity: user('Sofia Lindqvist'),
           details: { role: 'EDITOR' },
         }),
+        'en',
       ),
     ).toEqual({ lead: 'added', entity: true, after: ' as Editor' });
-    expect(activity(entry('PASSWORD_CHANGED')).entity).toBe(false);
+    expect(activity(entry('PASSWORD_CHANGED'), 'en').entity).toBe(false);
   });
 });
 
@@ -257,8 +277,8 @@ describe('historyPhrase in English', () => {
             details: { name: 'GRS', version: 2, image, role: 'EDITOR' },
             changes,
           });
-          expect(historyPhrase(one)).toBe(
-            OWN[action] ?? lowerFirst(actionSummary(one)),
+          expect(historyPhrase(one, 'en')).toBe(
+            OWN[action] ?? lowerFirst(actionSummary(one, 'en')),
           );
         }
       }

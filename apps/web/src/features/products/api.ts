@@ -576,10 +576,7 @@ export const DOCUMENT_NAMES: Record<DocumentKind, string> = {
 };
 
 /** A slot's name in either language: "User manual" · "Manuale d’uso". */
-export function documentName(
-  kind: DocumentKind,
-  locale: Locale = 'en',
-): string {
+export function documentName(kind: DocumentKind, locale: Locale): string {
   return messagesFor(locale).catalogue.documentNames[kind];
 }
 

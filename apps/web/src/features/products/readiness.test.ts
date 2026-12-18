@@ -32,23 +32,27 @@ const BLOCKED: PublishReadiness = {
 
 describe('thingsNeeded', () => {
   it('counts in words, singular for one', () => {
-    expect(thingsNeeded(3)).toBe('3 things needed to publish');
-    expect(thingsNeeded(1)).toBe('1 thing needed to publish');
+    expect(thingsNeeded(3, 'en')).toBe('3 things needed to publish');
+    expect(thingsNeeded(1, 'en')).toBe('1 thing needed to publish');
   });
 });
 
 describe('formatPercent', () => {
   it('drops trailing zeros but keeps hundredths', () => {
-    expect(formatPercent(92)).toBe('92%');
-    expect(formatPercent(99.5)).toBe('99.5%');
-    expect(formatPercent(33.33)).toBe('33.33%');
+    expect(formatPercent(92, 'en')).toBe('92%');
+    expect(formatPercent(99.5, 'en')).toBe('99.5%');
+    expect(formatPercent(33.33, 'en')).toBe('33.33%');
   });
 });
 
 describe('requiredRows', () => {
   it('notes what is missing, as the design’s blocked rail does', () => {
     expect(
-      requiredRows(BLOCKED).map(({ label, ok, note }) => [label, ok, note]),
+      requiredRows(BLOCKED, 'en').map(({ label, ok, note }) => [
+        label,
+        ok,
+        note,
+      ]),
     ).toEqual([
       ['Name, SKU, serial number, category', true, ''],
       ['Description, production date, country of origin', true, ''],
@@ -59,17 +63,20 @@ describe('requiredRows', () => {
   });
 
   it('calls materials optional when there are none', () => {
-    const row = requiredRows({
-      ...READY,
-      materials: { ok: true, count: 0, totalPercent: 0 },
-    }).at(-1);
+    const row = requiredRows(
+      {
+        ...READY,
+        materials: { ok: true, count: 0, totalPercent: 0 },
+      },
+      'en',
+    ).at(-1);
     expect(row).toMatchObject({ ok: true, note: 'None added · optional' });
   });
 });
 
 describe('optionalRows', () => {
   it('counts each, warning about expired certifications', () => {
-    expect(optionalRows(READY)).toEqual([
+    expect(optionalRows(READY, 'en')).toEqual([
       {
         label: 'Certifications · 3',
         section: 'certifications',
@@ -93,7 +100,9 @@ describe('optionalRows', () => {
       documents: { count: 0 },
       galleryImages: { count: 0 },
     };
-    expect(optionalRows(empty).map((row) => [row.label, row.note])).toEqual([
+    expect(
+      optionalRows(empty, 'en').map((row) => [row.label, row.note]),
+    ).toEqual([
       ['Certifications', 'None'],
       ['Documents', 'None'],
       ['Gallery images', 'None'],
@@ -103,7 +112,7 @@ describe('optionalRows', () => {
 
 describe('blockedItems', () => {
   it('lists only what is missing, with the tab to fix it', () => {
-    expect(blockedItems(BLOCKED)).toEqual([
+    expect(blockedItems(BLOCKED, 'en')).toEqual([
       { label: 'Cover image', section: 'images' },
       {
         label: 'Sustainability · all 5 fields (now 0 of 5)',
@@ -114,13 +123,16 @@ describe('blockedItems', () => {
   });
 
   it('names the missing details in a sentence', () => {
-    const items = blockedItems({
-      ...READY,
-      details: {
-        ok: false,
-        missing: ['description', 'productionDate', 'originCountry'],
+    const items = blockedItems(
+      {
+        ...READY,
+        details: {
+          ok: false,
+          missing: ['description', 'productionDate', 'originCountry'],
+        },
       },
-    });
+      'en',
+    );
     expect(items).toEqual([
       {
         label: 'Description, production date and country of origin',

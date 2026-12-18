@@ -94,7 +94,11 @@ export function ProductsView() {
       setState({ ...state, page: 1, ...next }),
     [state, setState],
   );
-  const search = useCallback((q: string) => change({ q }), [change]);
+  // Typing replaces the history entry instead of adding one per word.
+  const search = useCallback(
+    (q: string) => setState({ ...state, page: 1, q }, 'replace'),
+    [state, setState],
+  );
   const [text, setText] = useSearchText(state.q, search);
 
   const [deleting, setDeleting] = useState<{

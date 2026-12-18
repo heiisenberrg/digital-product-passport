@@ -90,11 +90,11 @@ interface Wording {
   fmt: Formats;
 }
 
-/** Labels and values ("Production date", "14 Sep 2026") in `locale`; English by default. */
+/** Labels and values ("Production date", "14 Sep 2026") in `locale`. */
 export function diffPassports(
   before: PublicPassport,
   after: PublicPassport,
-  locale: Locale = 'en',
+  locale: Locale,
 ): PassportDiff {
   const wording: Wording = {
     w: messagesFor(locale).publishing.changes,

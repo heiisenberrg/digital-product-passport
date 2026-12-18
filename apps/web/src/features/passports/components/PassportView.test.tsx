@@ -10,7 +10,7 @@ const record = PASSPORT.passport!;
 
 function show(passport: PublicPassport, exportPdf = false) {
   return renderWithProviders(
-    <PassportView passport={passport} exportPdf={exportPdf} />,
+    <PassportView passport={passport} exportPdf={exportPdf} locale="en" />,
   );
 }
 
@@ -108,7 +108,7 @@ describe('PassportView’s motion', () => {
 
   it('stays still in the app, where the passport is looked at again and again', () => {
     const { container } = renderWithProviders(
-      <PassportView passport={PASSPORT} animate={false} />,
+      <PassportView passport={PASSPORT} animate={false} locale="en" />,
     );
 
     // No section waits to rise in, no figure counts, the tick doesn't draw.

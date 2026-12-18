@@ -29,13 +29,18 @@ export function qrCodeSrc(
   return download ? `${path}?format=${download.format}&download=true` : path;
 }
 
-/** A published product's QR code. Dark on white, in dark mode too: scanners expect it. */
+/**
+ * A published product's QR code. Dark on white, in dark mode too: scanners
+ * expect it. Greyed once withdrawn: it leads to "no longer available".
+ */
 export function QrCodeImage({
   productId,
   size,
+  withdrawn = false,
 }: {
   productId: string;
   size: number;
+  withdrawn?: boolean;
 }) {
   const t = useMessages();
   return (
@@ -45,14 +50,20 @@ export function QrCodeImage({
       alt={t.publishing.qrDialog.alt}
       width={size}
       height={size}
-      sx={{ display: 'block', width: size, height: size }}
+      sx={{
+        display: 'block',
+        width: size,
+        height: size,
+        opacity: withdrawn ? 0.35 : 1,
+      }}
     />
   );
 }
 
 /**
  * The QR code at a size to scan from the screen, the passport link with a copy
- * button, and the code as an SVG (scales for print) or a PNG to download.
+ * button, and the code as an SVG (scales for print) or a PNG to download. A
+ * withdrawn passport's code is greyed, with a note in place of the downloads.
  */
 export function QrCodeDialog({
   open,
@@ -65,6 +76,7 @@ export function QrCodeDialog({
 }) {
   const t = useMessages();
   const words = t.publishing.qrDialog;
+  const withdrawn = product.passport.status === 'WITHDRAWN';
   return (
     <AppDialog
       open={open}
@@ -74,24 +86,30 @@ export function QrCodeDialog({
       maxWidth={480}
       top={120}
       actions={
-        <>
-          <Button
-            variant="outlined"
-            color="inherit"
-            href={qrCodeSrc(product.id, { format: 'svg' })}
-            download
-            startIcon={<DownloadOutlined />}
-          >
-            {words.downloadSvg}
+        withdrawn ? (
+          <Button color="inverse" onClick={onClose}>
+            {t.common.close}
           </Button>
-          <Button
-            href={qrCodeSrc(product.id, { format: 'png' })}
-            download
-            startIcon={<DownloadOutlined />}
-          >
-            {words.downloadPng}
-          </Button>
-        </>
+        ) : (
+          <>
+            <Button
+              variant="outlined"
+              color="inherit"
+              href={qrCodeSrc(product.id, { format: 'svg' })}
+              download
+              startIcon={<DownloadOutlined />}
+            >
+              {words.downloadSvg}
+            </Button>
+            <Button
+              href={qrCodeSrc(product.id, { format: 'png' })}
+              download
+              startIcon={<DownloadOutlined />}
+            >
+              {words.downloadPng}
+            </Button>
+          </>
+        )
       }
     >
       <Box
@@ -112,11 +130,26 @@ export function QrCodeDialog({
             bgcolor: 'common.white',
           }}
         >
-          <QrCodeImage productId={product.id} size={220} />
+          <QrCodeImage
+            productId={product.id}
+            size={220}
+            withdrawn={withdrawn}
+          />
         </Box>
+        {withdrawn && <WithdrawnNote />}
         <PassportLinkField url={product.passport.url} />
       </Box>
     </AppDialog>
+  );
+}
+
+/** Under a withdrawn passport's greyed code: where the code leads now. */
+export function WithdrawnNote() {
+  const t = useMessages();
+  return (
+    <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+      {t.publishing.qrDialog.withdrawn}
+    </Typography>
   );
 }
 
